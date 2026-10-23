@@ -30,5 +30,6 @@ class ParticipanteResponse(ParticipanteBase):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    usuario_id: Optional[str] = None
     fecha_creacion: datetime
     fecha_actualizacion: datetime

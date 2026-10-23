@@ -6,6 +6,11 @@ class EstadoTorneo(str, enum.Enum):
     finalizado = "finalizado"
 
 
+class ModoJuego(str, enum.Enum):
+    manual = "manual"
+    cartas = "cartas"
+
+
 class EstadoCombate(str, enum.Enum):
     pendiente = "pendiente"
     finalizado = "finalizado"

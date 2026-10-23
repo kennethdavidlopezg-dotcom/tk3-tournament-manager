@@ -1,7 +1,8 @@
 from supabase import Client
 
 from app.schemas.participante import ParticipanteCreate, ParticipanteUpdate
-from app.services.errores import Conflicto
+from app.services.errores import Conflicto, Prohibido
+from app.services.permisos import puede_editar_participante
 
 
 class ParticipanteService:
@@ -23,6 +24,13 @@ class ParticipanteService:
     def obtener_participante(supabase: Client, participante_id: int) -> dict:
         data = supabase.table("participantes").select("*").eq("id", participante_id).execute()
         return data.data[0] if data.data else None
+
+    @staticmethod
+    def comprobar_permiso(supabase: Client, participante_id: int, usuario_id: str) -> None:
+        """Raise Prohibido if the user may not modify this participant (a missing one is left to the 404)."""
+        participante = ParticipanteService.obtener_participante(supabase, participante_id)
+        if participante and not puede_editar_participante(usuario_id, participante):
+            raise Prohibido("Solo su dueño puede modificar este participante")
 
     @staticmethod
     def obtener_todos_participantes(supabase: Client, solo_activos: bool = False) -> list[dict]:
