@@ -45,21 +45,25 @@
           <span class="nick">{{ p.nick }}</span>
         </div>
         <p class="estado-ficha">{{ p.activo ? 'Activo' : 'Inactivo' }}</p>
-        <div class="acciones">
-          <a class="boton boton-secundario" [routerLink]="['/participantes', p.id, 'editar']"
-            >Editar</a
-          >
-          <button
-            type="button"
-            class="boton"
-            [class.boton-peligro]="p.activo"
-            [class.boton-secundario]="!p.activo"
-            [disabled]="enCurso() === p.id"
-            (click)="alternarActivo(p)"
-          >
-            {{ p.activo ? 'Desactivar' : 'Activar' }}
-          </button>
-        </div>
+        @if (puedeEditar(p)) {
+          <div class="acciones">
+            <a class="boton boton-secundario" [routerLink]="['/participantes', p.id, 'editar']"
+              >Editar</a
+            >
+            <button
+              type="button"
+              class="boton"
+              [class.boton-peligro]="p.activo"
+              [class.boton-secundario]="!p.activo"
+              [disabled]="enCurso() === p.id"
+              (click)="alternarActivo(p)"
+            >
+              {{ p.activo ? 'Desactivar' : 'Activar' }}
+            </button>
+          </div>
+        } @else {
+          <p class="estado-ficha">Cuenta de otro jugador</p>
+        }
       </li>
     }
   </ul>

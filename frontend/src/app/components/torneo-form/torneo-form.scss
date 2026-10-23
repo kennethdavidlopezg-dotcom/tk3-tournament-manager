@@ -90,3 +90,48 @@
   content: ' ✓';
   color: var(--oro);
 }
+
+.modo {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 0.75rem;
+  border: 0;
+  margin: 0 0 1.75rem;
+  padding: 0;
+
+  legend {
+    font-weight: 600;
+    padding: 0;
+    margin-bottom: 0.5rem;
+  }
+}
+
+.opcion-modo {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  padding: 0.85rem 1rem;
+  background: var(--panel);
+  border: 1px solid var(--borde);
+  cursor: pointer;
+
+  &.elegida {
+    border-color: var(--oro);
+  }
+
+  &:focus-within {
+    outline: 2px solid var(--oro);
+    outline-offset: 2px;
+  }
+
+  input {
+    margin-top: 0.3rem;
+    accent-color: var(--oro);
+  }
+
+  small {
+    display: block;
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+}

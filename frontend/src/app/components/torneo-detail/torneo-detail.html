@@ -7,6 +7,7 @@
     <div>
       <h1>{{ t.nombre }}</h1>
       <p class="subtitulo">
+        {{ t.modo_juego === 'cartas' ? 'Partidas de cartas' : 'Resultados manuales' }}:
         {{ t.num_participantes }} participantes
         @if (t.cuadro_generado) {
           en un cuadro de {{ t.total_rondas }} {{ t.total_rondas === 1 ? 'ronda' : 'rondas' }}
@@ -31,13 +32,27 @@
   } @else if (progreso(); as p) {
     <p class="progreso">
       {{ p.ronda }}:
-      {{ p.pendientes === 1 ? 'queda 1 combate' : 'quedan ' + p.pendientes + ' combates' }}. Pulsa
-      sobre el ganador de un combate y confirma. Al completar la ronda se genera la siguiente.
+      {{ p.pendientes === 1 ? 'queda 1 combate' : 'quedan ' + p.pendientes + ' combates' }}.
+      @if (t.modo_juego === 'cartas') {
+        Cada combate se decide con una partida de cartas: pulsa «Jugar» en los tuyos.
+      } @else if (esCreador()) {
+        Pulsa sobre el ganador de un combate y confirma.
+      } @else {
+        El organizador registra los resultados.
+      }
+      Al completar la ronda se genera la siguiente.
     </p>
   }
 
   @if (t.cuadro_generado) {
-    <app-cuadro [torneo]="t" [ocupado]="procesando()" (resultado)="registrarResultado($event)" />
+    <app-cuadro
+      [torneo]="t"
+      [ocupado]="procesando()"
+      [puedeGestionar]="esCreador()"
+      [usuarioId]="auth.usuario()?.id ?? null"
+      (resultado)="registrarResultado($event)"
+      (jugar)="abrirPartida($event)"
+    />
     <app-historial [torneo]="t" />
   } @else {
     <section class="sin-cuadro">
@@ -51,14 +66,18 @@
             directamente a la segunda ronda.
           }
         </p>
-        <button
-          type="button"
-          class="boton boton-principal"
-          [disabled]="procesando()"
-          (click)="generarCuadro()"
-        >
-          {{ procesando() ? 'Generando…' : 'Generar cuadro' }}
-        </button>
+        @if (esCreador()) {
+          <button
+            type="button"
+            class="boton boton-principal"
+            [disabled]="procesando()"
+            (click)="generarCuadro()"
+          >
+            {{ procesando() ? 'Generando…' : 'Generar cuadro' }}
+          </button>
+        } @else {
+          <p class="nota">Solo quien creó el torneo puede generar el cuadro.</p>
+        }
       </div>
 
       <h2>Inscritos</h2>

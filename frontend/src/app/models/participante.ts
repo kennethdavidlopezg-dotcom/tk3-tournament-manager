@@ -3,6 +3,7 @@ export interface Participante {
   nick: string;
   logo: string | null;
   activo: boolean;
+  usuario_id: string | null;
   fecha_creacion: string;
   fecha_actualizacion: string;
 }

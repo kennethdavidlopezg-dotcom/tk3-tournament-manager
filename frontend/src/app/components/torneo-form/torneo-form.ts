@@ -2,7 +2,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { Participante } from '../../models/participante';
-import { tamanoCuadro } from '../../models/torneo';
+import { ModoJuego, tamanoCuadro } from '../../models/torneo';
 import { ParticipanteService } from '../../services/participante.service';
 import { TorneoService } from '../../services/torneo.service';
 import { mensajeError } from '../../services/mensaje-error';
@@ -28,6 +28,7 @@ export class TorneoForm implements OnInit {
 
   protected readonly form = inject(NonNullableFormBuilder).group({
     nombre: ['', [Validators.required, Validators.maxLength(255), Validators.pattern(/\S/)]],
+    modo_juego: ['manual' as ModoJuego],
   });
 
   protected readonly resumen = computed(() => {
@@ -84,6 +85,7 @@ export class TorneoForm implements OnInit {
       .crear({
         nombre: this.form.getRawValue().nombre.trim(),
         participante_ids: [...this.seleccion()],
+        modo_juego: this.form.getRawValue().modo_juego,
       })
       .subscribe({
         next: (torneo) => this.router.navigate(['/torneos', torneo.id]),

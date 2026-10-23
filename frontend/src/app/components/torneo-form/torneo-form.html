@@ -11,6 +11,27 @@
     }
   </div>
 
+  <fieldset class="modo">
+    <legend>Cómo se decide cada combate</legend>
+    <label class="opcion-modo" [class.elegida]="form.controls.modo_juego.value === 'manual'">
+      <input type="radio" formControlName="modo_juego" value="manual" />
+      <span>
+        <strong>Lo registra el organizador</strong>
+        <small>Tú marcas el ganador de cada combate.</small>
+      </span>
+    </label>
+    <label class="opcion-modo" [class.elegida]="form.controls.modo_juego.value === 'cartas'">
+      <input type="radio" formControlName="modo_juego" value="cartas" />
+      <span>
+        <strong>Partida de cartas Dragon Ball</strong>
+        <small
+          >Cada combate se juega con un mazo aleatorio, en este dispositivo o online si los dos
+          jugadores tienen cuenta.</small
+        >
+      </span>
+    </label>
+  </fieldset>
+
   <fieldset class="seleccion">
     <legend>Participantes</legend>
     <div class="barra-seleccion">
