@@ -1,0 +1,55 @@
+<a class="volver" routerLink="/torneos">Volver a torneos</a>
+
+@if (cargando()) {
+  <p class="estado" aria-live="polite">Cargando torneo…</p>
+} @else if (torneo(); as t) {
+  <header class="cabecera">
+    <div>
+      <h1>{{ t.nombre }}</h1>
+      <p class="subtitulo">
+        {{ t.num_participantes }} participantes
+        @if (t.cuadro_generado) {
+          en un cuadro de {{ t.total_rondas }} {{ t.total_rondas === 1 ? 'ronda' : 'rondas' }}
+        }
+      </p>
+    </div>
+  </header>
+
+  @if (error(); as mensaje) {
+    <div class="aviso aviso-error" role="alert">{{ mensaje }}</div>
+  }
+
+  @if (t.cuadro_generado) {
+    <app-cuadro [torneo]="t" />
+  } @else {
+    <section class="sin-cuadro">
+      <div class="generar">
+        <p>
+          El cuadro todavía no está generado. Los emparejamientos de la primera ronda se sortean al azar.
+          @if (byes()) {
+            Habrá {{ byes() }} {{ byes() === 1 ? 'BYE' : 'BYEs' }}: {{ byes() === 1 ? 'un participante pasa' : 'esos participantes pasan' }}
+            directamente a la segunda ronda.
+          }
+        </p>
+        <button type="button" class="boton boton-principal" [disabled]="procesando()" (click)="generarCuadro()">
+          {{ procesando() ? 'Generando…' : 'Generar cuadro' }}
+        </button>
+      </div>
+
+      <h2>Inscritos</h2>
+      <ul class="inscritos">
+        @for (p of t.participantes; track p.id) {
+          <li>
+            <app-participante-logo class="logo" [logo]="p.logo" [nick]="p.nick" />
+            {{ p.nick }}
+          </li>
+        }
+      </ul>
+    </section>
+  }
+} @else if (error(); as mensaje) {
+  <div class="aviso aviso-error" role="alert">
+    <span>{{ mensaje }}</span>
+    <button type="button" class="boton boton-secundario" (click)="cargar()">Reintentar</button>
+  </div>
+}

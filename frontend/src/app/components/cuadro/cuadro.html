@@ -1,0 +1,43 @@
+<div class="cuadro" role="region" aria-label="Cuadro del torneo" tabindex="0">
+  @for (ronda of rondas(); track ronda.numero; let ultima = $last) {
+    <section class="ronda" [class.ultima]="ultima">
+      <h3>{{ ronda.nombre }}</h3>
+      <ol class="combates">
+        @for (casilla of ronda.casillas; track $index) {
+          <li
+            class="combate"
+            [class.pendiente]="casilla.combate?.estado === 'pendiente'"
+            [class.prevista]="!casilla.combate"
+            [class.bye]="casilla.combate?.es_bye"
+          >
+            <ng-container *ngTemplateOutlet="plaza; context: { id: casilla.participante1_id, combate: casilla.combate }" />
+            <span class="vs" aria-hidden="true">VS</span>
+            @if (casilla.combate?.es_bye) {
+              <div class="plaza vacia">BYE (pase directo)</div>
+            } @else {
+              <ng-container *ngTemplateOutlet="plaza; context: { id: casilla.participante2_id, combate: casilla.combate }" />
+            }
+          </li>
+        }
+      </ol>
+    </section>
+  }
+</div>
+
+<ng-template #plaza let-id="id" let-combate="combate">
+  @if (id && participantes().get(id); as p) {
+    <div
+      class="plaza"
+      [class.ganador]="combate?.ganador_id === p.id"
+      [class.eliminado]="combate?.estado === 'finalizado' && combate?.ganador_id !== p.id"
+    >
+      <app-participante-logo class="logo" [logo]="p.logo" [nick]="p.nick" />
+      <span class="nick">{{ p.nick }}</span>
+      @if (combate?.ganador_id === p.id && !combate?.es_bye) {
+        <span class="marca-ganador">Gana</span>
+      }
+    </div>
+  } @else {
+    <div class="plaza vacia">Por decidir</div>
+  }
+</ng-template>

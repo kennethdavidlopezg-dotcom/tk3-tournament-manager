@@ -1,0 +1,43 @@
+.generar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  padding: 1.25rem;
+  margin-bottom: 2rem;
+  background: var(--panel);
+  border-left: 4px solid var(--oro);
+
+  p {
+    margin: 0;
+    max-width: 60ch;
+  }
+}
+
+h2 {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  margin: 0 0 1rem;
+}
+
+.inscritos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.5rem;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-weight: 600;
+  }
+}
+
+.logo {
+  width: 2.25rem;
+  font-size: 0.85rem;
+}
