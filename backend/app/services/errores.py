@@ -10,3 +10,15 @@ class NoEncontrado(Exception):
 
 class Conflicto(Exception):
     """The action is not allowed in the resource's current state (409)."""
+
+
+class NoAutenticado(Exception):
+    """Missing, invalid or expired session (401)."""
+
+
+class Prohibido(Exception):
+    """The user is logged in but may not perform this action (403)."""
+
+
+class ServicioNoDisponible(Exception):
+    """An external service needed for the action is unreachable (503)."""

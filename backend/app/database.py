@@ -1,7 +1,7 @@
 import os
 
 from dotenv import load_dotenv
-from supabase import Client, create_client
+from supabase import Client, ClientOptions, create_client
 
 load_dotenv()
 
@@ -17,3 +17,10 @@ supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
 def get_supabase():
     """Dependency injection for Supabase client"""
     return supabase
+
+
+def cliente_auth() -> Client:
+    """Fresh client for sign-in calls, so the shared client never switches to a user session"""
+    return create_client(
+        SUPABASE_URL, SUPABASE_KEY, options=ClientOptions(persist_session=False, auto_refresh_token=False)
+    )

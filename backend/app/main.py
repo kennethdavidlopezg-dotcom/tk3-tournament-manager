@@ -2,8 +2,14 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.routers import combates, informes, participantes, torneos
-from app.services.errores import Conflicto, NoEncontrado
+from app.routers import auth, combates, informes, participantes, torneos
+from app.services.errores import (
+    Conflicto,
+    NoAutenticado,
+    NoEncontrado,
+    Prohibido,
+    ServicioNoDisponible,
+)
 
 app = FastAPI(
     title="TK3 Tournament Manager API",
@@ -33,7 +39,20 @@ def no_encontrado(request: Request, exc: NoEncontrado):
 def conflicto(request: Request, exc: Conflicto):
     return JSONResponse(status_code=409, content={"detail": str(exc)})
 
+@app.exception_handler(NoAutenticado)
+def no_autenticado(request: Request, exc: NoAutenticado):
+    return JSONResponse(status_code=401, content={"detail": str(exc)})
+
+@app.exception_handler(Prohibido)
+def prohibido(request: Request, exc: Prohibido):
+    return JSONResponse(status_code=403, content={"detail": str(exc)})
+
+@app.exception_handler(ServicioNoDisponible)
+def servicio_no_disponible(request: Request, exc: ServicioNoDisponible):
+    return JSONResponse(status_code=503, content={"detail": str(exc)})
+
 # Include routers
+app.include_router(auth.router)
 app.include_router(participantes.router)
 app.include_router(torneos.router)
 app.include_router(combates.router)
