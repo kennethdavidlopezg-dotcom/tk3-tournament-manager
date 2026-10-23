@@ -1,0 +1,141 @@
+:root {
+  --fondo: #171a36;
+  --panel: #232850;
+  --panel-alto: #30366a;
+  --borde: #3a4078;
+  --texto: #eceef8;
+  --muted: #8a90b8;
+  --oro: #f2b632;
+  --rojo: #e5484d;
+  --font-display: 'Chakra Petch', system-ui, sans-serif;
+  --font-body: 'Barlow', system-ui, sans-serif;
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--fondo);
+  color: var(--texto);
+  font-family: var(--font-body);
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}
+
+h1 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(1.9rem, 4vw, 2.6rem);
+  line-height: 1.1;
+  margin: 0 0 0.4rem;
+}
+
+a {
+  color: var(--oro);
+}
+
+:focus-visible {
+  outline: 2px solid var(--oro);
+  outline-offset: 2px;
+}
+
+// Page header shared by list views
+.cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.75rem;
+}
+
+.subtitulo {
+  margin: 0;
+  color: var(--muted);
+}
+
+.boton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.95rem;
+  padding: 0.55rem 1.1rem;
+  border: 1px solid transparent;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: progress;
+  }
+}
+
+.boton-principal {
+  background: var(--oro);
+  color: var(--fondo);
+
+  &:hover:not(:disabled) {
+    background: #ffc84d;
+  }
+}
+
+.boton-secundario {
+  background: transparent;
+  color: var(--texto);
+  border-color: var(--borde);
+
+  &:hover:not(:disabled) {
+    border-color: var(--texto);
+  }
+}
+
+.boton-peligro {
+  background: transparent;
+  color: var(--rojo);
+  border-color: color-mix(in srgb, var(--rojo) 50%, transparent);
+
+  &:hover:not(:disabled) {
+    border-color: var(--rojo);
+  }
+}
+
+.aviso {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.8rem 1rem;
+  margin-bottom: 1.5rem;
+  border-left: 4px solid;
+  background: var(--panel);
+}
+
+.aviso-error {
+  border-color: var(--rojo);
+}
+
+.estado {
+  padding: 3rem 1rem;
+  text-align: center;
+  color: var(--muted);
+
+  p {
+    margin: 0 0 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}

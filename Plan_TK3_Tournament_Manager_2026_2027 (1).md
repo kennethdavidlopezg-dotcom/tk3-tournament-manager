@@ -50,7 +50,7 @@ Al finalizar el alumno debe ser capaz de:
 Tener la arquitectura base funcionando y la gestión completa de participantes.
 
 #### Tareas técnicas
-- [ ] Configurar proyecto Angular (estructura de carpetas, routing básico)
+- [x] Configurar proyecto Angular (estructura de carpetas, routing básico)
 - [x] Configurar backend Python (FastAPI o Flask + CORS)
 - [x] Crear base de datos MariaDB y conexión desde Python
 - [x] Modelo `Participante` (id, nick, logo, activo, fechas)
@@ -59,11 +59,11 @@ Tener la arquitectura base funcionando y la gestión completa de participantes.
   - `POST /participantes`
   - `PUT /participantes/{id}`
   - `PATCH /participantes/{id}/activar` y `/desactivar`
-- [ ] Componentes Angular:
+- [x] Componentes Angular:
   - Lista de participantes (con filtro activo/inactivo)
   - Formulario de alta/edición
   - Visualización del logo
-- [ ] Servicio Angular para comunicación con la API
+- [x] Servicio Angular para comunicación con la API
 - [x] Validaciones básicas (nick único, campos obligatorios)
 
 #### Resultado esperado al finalizar
@@ -98,7 +98,7 @@ Crear torneos, seleccionar participantes activos y generar el cuadro inicial de 
   - `POST /torneos` (crear + seleccionar participantes)
   - `GET /torneos` y `GET /torneos/{id}`
   - `POST /torneos/{id}/generar-cuadro`
-- [ ] Componentes Angular:
+- [x] Componentes Angular:
   - Formulario de creación de torneo
   - Selector de participantes activos
   - Visualización del cuadro (primera ronda)
@@ -133,7 +133,7 @@ Completar un torneo de principio a fin: registrar ganadores, avanzar rondas y de
   - Manejo correcto de BYEs (pase automático)
 - [ ] Estado final del torneo (`en_curso`, `finalizado`)
 - [ ] Bloqueo de modificaciones una vez finalizado
-- [ ] Componentes Angular:
+- [x] Componentes Angular:
   - Interfaz para registrar ganador
   - Actualización visual del cuadro en tiempo real
   - Indicador de campeón
