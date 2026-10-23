@@ -4,11 +4,12 @@ import { TorneoDetalle, nombreRonda, tamanoCuadro } from '../../models/torneo';
 import { TorneoService } from '../../services/torneo.service';
 import { mensajeError } from '../../services/mensaje-error';
 import { Cuadro, ResultadoElegido } from '../cuadro/cuadro';
+import { Historial } from '../historial/historial';
 import { ParticipanteLogo } from '../participante-logo/participante-logo';
 
 @Component({
   selector: 'app-torneo-detail',
-  imports: [RouterLink, Cuadro, ParticipanteLogo],
+  imports: [RouterLink, Cuadro, Historial, ParticipanteLogo],
   templateUrl: './torneo-detail.html',
   styleUrl: './torneo-detail.scss'
 })
