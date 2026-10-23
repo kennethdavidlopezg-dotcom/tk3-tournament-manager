@@ -1,0 +1,68 @@
+.tabla-contenedor {
+  overflow-x: auto;
+}
+
+.tabla {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+
+  th,
+  td {
+    padding: 0.6rem 0.9rem;
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  thead th {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--muted);
+    border-bottom: 1px solid var(--borde);
+  }
+
+  tbody tr {
+    border-bottom: 1px solid color-mix(in srgb, var(--borde) 50%, transparent);
+  }
+
+  tbody th {
+    font-weight: 600;
+  }
+
+  .num {
+    text-align: right;
+  }
+}
+
+.puesto {
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.titulos {
+  font-weight: 700;
+  color: var(--oro);
+}
+
+.participante {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.logo {
+  width: 2rem;
+  font-size: 0.75rem;
+}
+
+.etiqueta {
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.inactivo .logo {
+  filter: grayscale(1);
+  opacity: 0.5;
+}
