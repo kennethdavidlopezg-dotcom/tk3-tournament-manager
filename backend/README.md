@@ -23,6 +23,8 @@ pip install -r requirements.txt
 python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
+O bien `python -m app.main`, que usa `API_HOST` y `API_PORT` del `.env`.
+
 El servidor estará en `http://localhost:8000`
 
 ## Documentación de API
