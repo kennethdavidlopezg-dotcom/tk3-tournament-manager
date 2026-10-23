@@ -51,10 +51,10 @@ Tener la arquitectura base funcionando y la gestión completa de participantes.
 
 #### Tareas técnicas
 - [ ] Configurar proyecto Angular (estructura de carpetas, routing básico)
-- [ ] Configurar backend Python (FastAPI o Flask + CORS)
-- [ ] Crear base de datos MariaDB y conexión desde Python
-- [ ] Modelo `Participante` (id, nick, logo, activo, fechas)
-- [ ] Endpoints CRUD:
+- [x] Configurar backend Python (FastAPI o Flask + CORS)
+- [x] Crear base de datos MariaDB y conexión desde Python
+- [x] Modelo `Participante` (id, nick, logo, activo, fechas)
+- [x] Endpoints CRUD:
   - `GET /participantes`
   - `POST /participantes`
   - `PUT /participantes/{id}`
@@ -64,7 +64,7 @@ Tener la arquitectura base funcionando y la gestión completa de participantes.
   - Formulario de alta/edición
   - Visualización del logo
 - [ ] Servicio Angular para comunicación con la API
-- [ ] Validaciones básicas (nick único, campos obligatorios)
+- [x] Validaciones básicas (nick único, campos obligatorios)
 
 #### Resultado esperado al finalizar
 - Crear, editar, activar y desactivar participantes.
