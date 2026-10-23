@@ -54,6 +54,11 @@ El servidor estará en `http://localhost:8000`
 
 - `POST /combates/{id}/resultado` - Registrar ganador: `{"ganador_id": 3}`. Devuelve el torneo actualizado
 
+### Informes
+
+- `GET /informes/participantes` - Torneos jugados/ganados, combates, victorias y derrotas por participante (ordenado por títulos y victorias; los BYEs no cuentan)
+- `GET /torneos/{id}/historial` - Combates disputados del torneo, por ronda
+
 ### Códigos de error
 
 - `400` datos no válidos según las reglas de negocio (nick repetido, participante inactivo…)

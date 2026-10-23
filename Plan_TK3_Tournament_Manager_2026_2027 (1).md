@@ -158,18 +158,18 @@ Completar un torneo de principio a fin: registrar ganadores, avanzar rondas y de
 Cerrar la aplicación, añadir informes, corregir errores y preparar la demostración final.
 
 #### Tareas técnicas
-- [ ] Endpoints de informes:
+- [x] Endpoints de informes:
   - Estadísticas por participante (victorias / derrotas)
   - Historial de combates de un torneo
   - (Opcional) Número de torneos ganados
-- [ ] Componentes de informes y historial
-- [ ] Mejora de UX:
+- [x] Componentes de informes y historial
+- [x] Mejora de UX:
   - Mensajes de carga y error
   - Estados vacíos
   - Navegación coherente
   - Diseño visual limpio
-- [ ] Pruebas del recorrido completo (incluyendo caso con BYE)
-- [ ] Revisión de persistencia (reiniciar y verificar datos)
+- [x] Pruebas del recorrido completo (incluyendo caso con BYE)
+- [x] Revisión de persistencia (reiniciar y verificar datos)
 - [ ] Organización del código y limpieza
 - [ ] Grabación del vídeo de entrega (≥ 5 minutos)
 

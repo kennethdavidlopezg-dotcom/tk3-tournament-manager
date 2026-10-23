@@ -37,6 +37,7 @@
 
   @if (t.cuadro_generado) {
     <app-cuadro [torneo]="t" [ocupado]="procesando()" (resultado)="registrarResultado($event)" />
+    <app-historial [torneo]="t" />
   } @else {
     <section class="sin-cuadro">
       <div class="generar">
