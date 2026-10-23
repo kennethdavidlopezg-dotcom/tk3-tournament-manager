@@ -1,9 +1,9 @@
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { TorneoDetalle, tamanoCuadro } from '../../models/torneo';
+import { TorneoDetalle, nombreRonda, tamanoCuadro } from '../../models/torneo';
 import { TorneoService } from '../../services/torneo.service';
 import { mensajeError } from '../../services/mensaje-error';
-import { Cuadro } from '../cuadro/cuadro';
+import { Cuadro, ResultadoElegido } from '../cuadro/cuadro';
 import { ParticipanteLogo } from '../participante-logo/participante-logo';
 
 @Component({
@@ -27,6 +27,36 @@ export class TorneoDetail implements OnInit {
     const n = this.torneo()?.num_participantes ?? 0;
     return tamanoCuadro(n) - n;
   });
+
+  protected readonly campeon = computed(() => {
+    const t = this.torneo();
+    return t?.participantes.find((p) => p.id === t.ganador_id) ?? null;
+  });
+
+  /** Current round name and how many of its fights still need a winner. */
+  protected readonly progreso = computed(() => {
+    const t = this.torneo();
+    if (!t?.ronda_actual || t.estado === 'finalizado') {
+      return null;
+    }
+    const pendientes = t.combates.filter((c) => c.ronda === t.ronda_actual && c.estado === 'pendiente').length;
+    return { ronda: nombreRonda(t.ronda_actual, t.total_rondas), pendientes };
+  });
+
+  protected registrarResultado({ combate, ganadorId }: ResultadoElegido): void {
+    this.procesando.set(true);
+    this.error.set(null);
+    this.service.registrarResultado(combate.id, ganadorId).subscribe({
+      next: (t) => {
+        this.torneo.set(t);
+        this.procesando.set(false);
+      },
+      error: (err) => {
+        this.error.set(mensajeError(err));
+        this.procesando.set(false);
+      }
+    });
+  }
 
   ngOnInit(): void {
     this.cargar();

@@ -41,3 +41,68 @@ h2 {
   width: 2.25rem;
   font-size: 0.85rem;
 }
+
+.progreso {
+  margin: 0 0 1.5rem;
+  color: var(--muted);
+  max-width: 70ch;
+}
+
+// The one celebratory moment in the app: the champion reveal
+.campeon {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 1.5rem;
+  margin-bottom: 2rem;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--oro) 22%, var(--panel)), var(--panel) 60%);
+  border-left: 6px solid var(--oro);
+  animation: revelar 0.6s ease-out both;
+
+  .retrato {
+    width: 7rem;
+    flex-shrink: 0;
+    font-size: 2.5rem;
+    outline: 3px solid var(--oro);
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+.titulo-campeon {
+  font-weight: 600;
+  color: var(--oro);
+}
+
+.nick-campeon {
+  display: inline-block;
+  margin: 0.35rem 0 0.5rem -0.3rem !important;
+  padding: 0.1rem 1rem;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(1.8rem, 5vw, 2.8rem);
+  line-height: 1.2;
+  color: var(--fondo);
+  background: var(--oro);
+  transform: skewX(-12deg);
+}
+
+.nota {
+  color: var(--muted);
+}
+
+@keyframes revelar {
+  from {
+    opacity: 0;
+    transform: translateX(-1.5rem);
+  }
+}
+
+@media (max-width: 30rem) {
+  .campeon {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
