@@ -59,7 +59,7 @@ curl -X POST http://localhost:8000/participantes \
 ```
 backend/
 ├── app/
-│   ├── models/          # Modelos SQLAlchemy (referencia)
+│   ├── models/          # Enums de estado (torneo, combate)
 │   ├── schemas/         # Esquemas Pydantic
 │   ├── routers/         # Endpoints
 │   ├── services/        # Lógica de negocio
@@ -72,6 +72,5 @@ backend/
 
 ## Notas sobre Supabase
 
-- Los modelos SQLAlchemy se mantienen como referencia pero no se usan
 - Todas las operaciones van directamente a Supabase via API REST
 - Las fechas de creación/actualización las maneja Supabase automáticamente
