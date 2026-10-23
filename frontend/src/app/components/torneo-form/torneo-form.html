@@ -1,0 +1,69 @@
+<a class="volver" routerLink="/torneos">Volver a torneos</a>
+
+<h1>Nuevo torneo</h1>
+
+<form class="formulario" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+  <div class="campo">
+    <label for="nombre">Nombre del torneo</label>
+    <input id="nombre" type="text" formControlName="nombre" maxlength="255" autocomplete="off" />
+    @if (form.controls.nombre.touched && form.controls.nombre.invalid) {
+      <p class="error-campo">Escribe un nombre para el torneo.</p>
+    }
+  </div>
+
+  <fieldset class="seleccion">
+    <legend>Participantes</legend>
+    <div class="barra-seleccion">
+      <p class="cuenta" aria-live="polite">
+        {{ seleccion().size }} seleccionados@if (resumen(); as r) {<span class="detalle"
+            >: cuadro de {{ r.plazas }} plazas, {{ r.rondas }} {{ r.rondas === 1 ? 'ronda' : 'rondas' }}
+            @if (r.byes) {
+              y {{ r.byes }} {{ r.byes === 1 ? 'BYE' : 'BYEs' }} (pase directo a la siguiente ronda)
+            }
+          </span>
+        }
+      </p>
+      @if (activos().length) {
+        <div class="acciones-seleccion">
+          <button type="button" class="boton boton-secundario" (click)="seleccionarTodos()">Seleccionar todos</button>
+          <button type="button" class="boton boton-secundario" (click)="quitarTodos()">Quitar todos</button>
+        </div>
+      }
+    </div>
+
+    @if (cargando()) {
+      <p class="estado" aria-live="polite">Cargando participantes activos…</p>
+    } @else if (!activos().length) {
+      <div class="estado">
+        <p>No hay participantes activos. Necesitas al menos 2 para crear un torneo.</p>
+        <a class="boton boton-principal" routerLink="/participantes">Ir a participantes</a>
+      </div>
+    } @else {
+      <ul class="opciones">
+        @for (p of activos(); track p.id) {
+          <li>
+            <label class="opcion" [class.elegida]="seleccion().has(p.id)">
+              <input type="checkbox" [checked]="seleccion().has(p.id)" (change)="alternar(p.id)" />
+              <app-participante-logo class="mini" [logo]="p.logo" [nick]="p.nick" />
+              <span class="nick">{{ p.nick }}</span>
+            </label>
+          </li>
+        }
+      </ul>
+    }
+    @if (enviado() && seleccion().size < 2) {
+      <p class="error-campo">Selecciona al menos 2 participantes.</p>
+    }
+  </fieldset>
+
+  @if (error(); as mensaje) {
+    <div class="aviso aviso-error" role="alert">{{ mensaje }}</div>
+  }
+
+  <div class="pie">
+    <button type="submit" class="boton boton-principal" [disabled]="guardando()">
+      {{ guardando() ? 'Creando…' : 'Crear torneo' }}
+    </button>
+    <a class="boton boton-secundario" routerLink="/torneos">Cancelar</a>
+  </div>
+</form>

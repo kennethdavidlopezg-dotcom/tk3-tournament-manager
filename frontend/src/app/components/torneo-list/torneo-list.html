@@ -1,0 +1,43 @@
+<header class="cabecera">
+  <div>
+    <h1>Torneos</h1>
+    <p class="subtitulo">Eliminación directa: quien pierde un combate queda fuera.</p>
+  </div>
+  <a class="boton boton-principal" routerLink="/torneos/nuevo">Crear torneo</a>
+</header>
+
+@if (error(); as mensaje) {
+  <div class="aviso aviso-error" role="alert">
+    <span>{{ mensaje }}</span>
+    <button type="button" class="boton boton-secundario" (click)="cargar()">Reintentar</button>
+  </div>
+}
+
+@if (cargando()) {
+  <p class="estado" aria-live="polite">Cargando torneos…</p>
+} @else if (!torneos().length && !error()) {
+  <div class="estado">
+    <p>Todavía no hay torneos.</p>
+    <a class="boton boton-principal" routerLink="/torneos/nuevo">Crear el primero</a>
+  </div>
+} @else {
+  <ul class="torneos">
+    @for (t of torneos(); track t.id) {
+      <li>
+        <a class="torneo" [routerLink]="['/torneos', t.id]">
+          <span class="nombre">{{ t.nombre }}</span>
+          <span class="dato">{{ t.num_participantes }} participantes</span>
+          <span class="dato">{{ t.fecha_creacion | date: 'd MMM y' }}</span>
+          <span class="estado-torneo" [attr.data-estado]="t.estado === 'finalizado' ? 'fin' : t.cuadro_generado ? 'curso' : 'nuevo'">
+            {{ estado(t) }}
+          </span>
+          <span class="campeon">
+            @if (t.ganador_nick) {
+              Campeón: <strong>{{ t.ganador_nick }}</strong>
+            }
+          </span>
+        </a>
+      </li>
+    }
+  </ul>
+}
