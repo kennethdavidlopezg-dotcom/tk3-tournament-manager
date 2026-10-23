@@ -27,10 +27,8 @@ def usuario_actual(
 def usuario_opcional(
     authorization: str | None = Header(None), supabase: Client = Depends(get_supabase)
 ) -> Usuario | None:
+    """None for anonymous visitors; an invalid or expired token still gets 401 so the client refreshes it."""
     token = _token(authorization)
     if token is None:
         return None
-    try:
-        return AuthService.usuario_desde_token(supabase, token)
-    except NoAutenticado:
-        return None
+    return AuthService.usuario_desde_token(supabase, token)
