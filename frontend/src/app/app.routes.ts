@@ -7,6 +7,7 @@ import { TorneoForm } from './components/torneo-form/torneo-form';
 import { TorneoDetail } from './components/torneo-detail/torneo-detail';
 import { Informes } from './components/informes/informes';
 import { Login } from './components/login/login';
+import { Partida } from './components/partida/partida';
 import { Registro } from './components/registro/registro';
 
 export const routes: Routes = [
@@ -34,6 +35,7 @@ export const routes: Routes = [
     title: 'Nuevo torneo · TK3',
   },
   { path: 'torneos/:id', component: TorneoDetail, title: 'Torneo · TK3' },
+  { path: 'partidas/:id', component: Partida, title: 'Partida · TK3' },
   { path: 'informes', component: Informes, title: 'Informes · TK3' },
   { path: '**', redirectTo: 'participantes' },
 ];
