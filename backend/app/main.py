@@ -1,6 +1,8 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from app.routers import participantes
+from fastapi.responses import JSONResponse
+from app.routers import participantes, torneos
+from app.services.errores import Conflicto, NoEncontrado
 
 app = FastAPI(
     title="TK3 Tournament Manager API",
@@ -17,8 +19,22 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Business errors raised by services -> HTTP status codes
+@app.exception_handler(ValueError)
+def valor_invalido(request: Request, exc: ValueError):
+    return JSONResponse(status_code=400, content={"detail": str(exc)})
+
+@app.exception_handler(NoEncontrado)
+def no_encontrado(request: Request, exc: NoEncontrado):
+    return JSONResponse(status_code=404, content={"detail": str(exc)})
+
+@app.exception_handler(Conflicto)
+def conflicto(request: Request, exc: Conflicto):
+    return JSONResponse(status_code=409, content={"detail": str(exc)})
+
 # Include routers
 app.include_router(participantes.router)
+app.include_router(torneos.router)
 
 @app.get("/", tags=["Health"])
 def read_root():
