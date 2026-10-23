@@ -1,6 +1,8 @@
 from supabase import Client
+
 from app.schemas.participante import ParticipanteCreate, ParticipanteUpdate
 from app.services.errores import Conflicto
+
 
 class ParticipanteService:
     @staticmethod

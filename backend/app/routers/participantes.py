@@ -1,7 +1,12 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from supabase import Client
+
 from app.database import get_supabase
-from app.schemas.participante import ParticipanteCreate, ParticipanteUpdate, ParticipanteResponse
+from app.schemas.participante import (
+    ParticipanteCreate,
+    ParticipanteResponse,
+    ParticipanteUpdate,
+)
 from app.services.participante_service import ParticipanteService
 
 router = APIRouter(prefix="/participantes", tags=["Participantes"])
