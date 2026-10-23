@@ -11,7 +11,7 @@ const combate = (c: Partial<Combate>): Combate => ({
   ganador_id: null,
   estado: 'pendiente',
   es_bye: false,
-  ...c
+  ...c,
 });
 
 // 3 participants: one BYE (1 goes through) and one pending fight (2 vs 3)
@@ -29,9 +29,16 @@ const torneo: TorneoDetalle = {
   ronda_actual: 1,
   participantes: [1, 2, 3].map((id) => ({ id, nick: `P${id}`, logo: null, activo: true })),
   combates: [
-    combate({ id: 1, posicion: 1, participante1_id: 1, ganador_id: 1, estado: 'finalizado', es_bye: true }),
-    combate({ id: 2, posicion: 2, participante1_id: 2, participante2_id: 3 })
-  ]
+    combate({
+      id: 1,
+      posicion: 1,
+      participante1_id: 1,
+      ganador_id: 1,
+      estado: 'finalizado',
+      es_bye: true,
+    }),
+    combate({ id: 2, posicion: 2, participante1_id: 2, participante2_id: 3 }),
+  ],
 };
 
 describe('Cuadro', () => {

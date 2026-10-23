@@ -50,7 +50,9 @@
 }
 
 .retrato {
-  transition: filter 0.2s, opacity 0.2s;
+  transition:
+    filter 0.2s,
+    opacity 0.2s;
 }
 
 // Fighting-game nameplate: a skewed bar that overlaps the portrait

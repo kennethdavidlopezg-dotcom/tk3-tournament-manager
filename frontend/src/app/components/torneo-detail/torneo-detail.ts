@@ -11,7 +11,7 @@ import { ParticipanteLogo } from '../participante-logo/participante-logo';
   selector: 'app-torneo-detail',
   imports: [RouterLink, Cuadro, Historial, ParticipanteLogo],
   templateUrl: './torneo-detail.html',
-  styleUrl: './torneo-detail.scss'
+  styleUrl: './torneo-detail.scss',
 })
 export class TorneoDetail implements OnInit {
   private readonly service = inject(TorneoService);
@@ -40,7 +40,9 @@ export class TorneoDetail implements OnInit {
     if (!t?.ronda_actual || t.estado === 'finalizado') {
       return null;
     }
-    const pendientes = t.combates.filter((c) => c.ronda === t.ronda_actual && c.estado === 'pendiente').length;
+    const pendientes = t.combates.filter(
+      (c) => c.ronda === t.ronda_actual && c.estado === 'pendiente',
+    ).length;
     return { ronda: nombreRonda(t.ronda_actual, t.total_rondas), pendientes };
   });
 
@@ -55,7 +57,7 @@ export class TorneoDetail implements OnInit {
       error: (err) => {
         this.error.set(mensajeError(err));
         this.procesando.set(false);
-      }
+      },
     });
   }
 
@@ -74,7 +76,7 @@ export class TorneoDetail implements OnInit {
       error: (err) => {
         this.error.set(mensajeError(err));
         this.cargando.set(false);
-      }
+      },
     });
   }
 
@@ -89,7 +91,7 @@ export class TorneoDetail implements OnInit {
       error: (err) => {
         this.error.set(mensajeError(err));
         this.procesando.set(false);
-      }
+      },
     });
   }
 }

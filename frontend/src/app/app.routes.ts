@@ -10,10 +10,14 @@ export const routes: Routes = [
   { path: '', redirectTo: 'participantes', pathMatch: 'full' },
   { path: 'participantes', component: ParticipanteList, title: 'Participantes · TK3' },
   { path: 'participantes/nuevo', component: ParticipanteForm, title: 'Nuevo participante · TK3' },
-  { path: 'participantes/:id/editar', component: ParticipanteForm, title: 'Editar participante · TK3' },
+  {
+    path: 'participantes/:id/editar',
+    component: ParticipanteForm,
+    title: 'Editar participante · TK3',
+  },
   { path: 'torneos', component: TorneoList, title: 'Torneos · TK3' },
   { path: 'torneos/nuevo', component: TorneoForm, title: 'Nuevo torneo · TK3' },
   { path: 'torneos/:id', component: TorneoDetail, title: 'Torneo · TK3' },
   { path: 'informes', component: Informes, title: 'Informes · TK3' },
-  { path: '**', redirectTo: 'participantes' }
+  { path: '**', redirectTo: 'participantes' },
 ];

@@ -12,7 +12,7 @@ import { ParticipanteLogo } from '../participante-logo/participante-logo';
   selector: 'app-torneo-form',
   imports: [ReactiveFormsModule, RouterLink, ParticipanteLogo],
   templateUrl: './torneo-form.html',
-  styleUrl: './torneo-form.scss'
+  styleUrl: './torneo-form.scss',
 })
 export class TorneoForm implements OnInit {
   private readonly participanteService = inject(ParticipanteService);
@@ -27,7 +27,7 @@ export class TorneoForm implements OnInit {
   protected readonly error = signal<string | null>(null);
 
   protected readonly form = inject(NonNullableFormBuilder).group({
-    nombre: ['', [Validators.required, Validators.maxLength(255), Validators.pattern(/\S/)]]
+    nombre: ['', [Validators.required, Validators.maxLength(255), Validators.pattern(/\S/)]],
   });
 
   protected readonly resumen = computed(() => {
@@ -42,13 +42,15 @@ export class TorneoForm implements OnInit {
   ngOnInit(): void {
     this.participanteService.listar().subscribe({
       next: (lista) => {
-        this.activos.set(lista.filter((p) => p.activo).sort((a, b) => a.nick.localeCompare(b.nick)));
+        this.activos.set(
+          lista.filter((p) => p.activo).sort((a, b) => a.nick.localeCompare(b.nick)),
+        );
         this.cargando.set(false);
       },
       error: (err) => {
         this.error.set(mensajeError(err));
         this.cargando.set(false);
-      }
+      },
     });
   }
 
@@ -79,13 +81,16 @@ export class TorneoForm implements OnInit {
     this.guardando.set(true);
     this.error.set(null);
     this.torneoService
-      .crear({ nombre: this.form.getRawValue().nombre.trim(), participante_ids: [...this.seleccion()] })
+      .crear({
+        nombre: this.form.getRawValue().nombre.trim(),
+        participante_ids: [...this.seleccion()],
+      })
       .subscribe({
         next: (torneo) => this.router.navigate(['/torneos', torneo.id]),
         error: (err) => {
           this.error.set(mensajeError(err));
           this.guardando.set(false);
-        }
+        },
       });
   }
 }

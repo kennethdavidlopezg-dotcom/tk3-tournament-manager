@@ -5,7 +5,9 @@
     <div class="aviso aviso-error" role="alert">{{ mensaje }}</div>
   } @else if (historial()) {
     @if (!porRonda().length) {
-      <p class="vacio">Todavía no se ha disputado ningún combate. Los BYEs no aparecen aquí porque no se disputan.</p>
+      <p class="vacio">
+        Todavía no se ha disputado ningún combate. Los BYEs no aparecen aquí porque no se disputan.
+      </p>
     }
     @for (ronda of porRonda(); track ronda.nombre) {
       <h3>{{ ronda.nombre }}</h3>
@@ -13,12 +15,18 @@
         @for (c of ronda.combates; track c.id) {
           <li>
             <span class="enfrentamiento">
-              <span [class.gana]="c.ganador_nick === c.participante1_nick">{{ c.participante1_nick }}</span>
+              <span [class.gana]="c.ganador_nick === c.participante1_nick">{{
+                c.participante1_nick
+              }}</span>
               <span class="contra">contra</span>
-              <span [class.gana]="c.ganador_nick === c.participante2_nick">{{ c.participante2_nick }}</span>
+              <span [class.gana]="c.ganador_nick === c.participante2_nick">{{
+                c.participante2_nick
+              }}</span>
             </span>
             <span class="resultado">Gana {{ c.ganador_nick }}</span>
-            <time class="fecha" [attr.datetime]="c.fecha">{{ c.fecha | date: 'd MMM, HH:mm' }}</time>
+            <time class="fecha" [attr.datetime]="c.fecha">{{
+              c.fecha | date: 'd MMM, HH:mm'
+            }}</time>
           </li>
         }
       </ol>

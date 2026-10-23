@@ -12,7 +12,7 @@ const MAX_LOGO_KB = 200;
   selector: 'app-participante-form',
   imports: [ReactiveFormsModule, RouterLink, ParticipanteLogo],
   templateUrl: './participante-form.html',
-  styleUrl: './participante-form.scss'
+  styleUrl: './participante-form.scss',
 })
 export class ParticipanteForm implements OnInit {
   private readonly service = inject(ParticipanteService);
@@ -30,7 +30,7 @@ export class ParticipanteForm implements OnInit {
 
   protected readonly form = inject(NonNullableFormBuilder).group({
     nick: ['', [Validators.required, Validators.maxLength(100), Validators.pattern(/\S/)]],
-    activo: [true]
+    activo: [true],
   });
 
   ngOnInit(): void {
@@ -48,7 +48,7 @@ export class ParticipanteForm implements OnInit {
       error: (err) => {
         this.error.set(mensajeError(err));
         this.cargando.set(false);
-      }
+      },
     });
   }
 
@@ -92,7 +92,7 @@ export class ParticipanteForm implements OnInit {
       error: (err) => {
         this.error.set(mensajeError(err));
         this.guardando.set(false);
-      }
+      },
     });
   }
 }

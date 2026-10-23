@@ -9,7 +9,7 @@ import { ParticipanteLogo } from '../participante-logo/participante-logo';
   selector: 'app-participante-list',
   imports: [RouterLink, ParticipanteLogo],
   templateUrl: './participante-list.html',
-  styleUrl: './participante-list.scss'
+  styleUrl: './participante-list.scss',
 })
 export class ParticipanteList implements OnInit {
   private readonly service = inject(ParticipanteService);
@@ -23,7 +23,7 @@ export class ParticipanteList implements OnInit {
   protected readonly filtros: { valor: FiltroEstado; texto: string }[] = [
     { valor: 'todos', texto: 'Todos' },
     { valor: 'activos', texto: 'Activos' },
-    { valor: 'inactivos', texto: 'Inactivos' }
+    { valor: 'inactivos', texto: 'Inactivos' },
   ];
 
   protected readonly totales = computed(() => {
@@ -59,7 +59,7 @@ export class ParticipanteList implements OnInit {
       error: (err) => {
         this.error.set(mensajeError(err));
         this.cargando.set(false);
-      }
+      },
     });
   }
 
@@ -69,13 +69,15 @@ export class ParticipanteList implements OnInit {
     const peticion = p.activo ? this.service.desactivar(p.id) : this.service.activar(p.id);
     peticion.subscribe({
       next: (actualizado) => {
-        this.participantes.update((lista) => lista.map((x) => (x.id === actualizado.id ? actualizado : x)));
+        this.participantes.update((lista) =>
+          lista.map((x) => (x.id === actualizado.id ? actualizado : x)),
+        );
         this.enCurso.set(null);
       },
       error: (err) => {
         this.error.set(mensajeError(err));
         this.enCurso.set(null);
-      }
+      },
     });
   }
 }

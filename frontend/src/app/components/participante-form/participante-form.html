@@ -11,10 +11,16 @@
       <div class="logo-botones">
         <label class="boton boton-secundario">
           {{ logo() ? 'Cambiar logo' : 'Subir logo' }}
-          <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" (change)="elegirLogo($event)" />
+          <input
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/gif"
+            (change)="elegirLogo($event)"
+          />
         </label>
         @if (logo()) {
-          <button type="button" class="boton boton-secundario" (click)="logo.set(null)">Quitar logo</button>
+          <button type="button" class="boton boton-secundario" (click)="logo.set(null)">
+            Quitar logo
+          </button>
         }
         <p class="ayuda">Opcional. PNG, JPG, WEBP o GIF de hasta 200 KB.</p>
         @if (errorLogo(); as mensaje) {
@@ -28,7 +34,9 @@
       <input id="nick" type="text" formControlName="nick" maxlength="100" autocomplete="off" />
       @if (form.controls.nick.touched && form.controls.nick.invalid) {
         <p class="error-campo">
-          {{ form.controls.nick.hasError('maxlength') ? 'Máximo 100 caracteres.' : 'Escribe un nick.' }}
+          {{
+            form.controls.nick.hasError('maxlength') ? 'Máximo 100 caracteres.' : 'Escribe un nick.'
+          }}
         </p>
       }
     </div>

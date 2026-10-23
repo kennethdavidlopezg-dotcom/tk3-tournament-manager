@@ -1,7 +1,9 @@
 <header class="cabecera">
   <div>
     <h1>Informes</h1>
-    <p class="subtitulo">Clasificación por torneos ganados y victorias. Los BYEs no cuentan como combates.</p>
+    <p class="subtitulo">
+      Clasificación por torneos ganados y victorias. Los BYEs no cuentan como combates.
+    </p>
   </div>
 </header>
 
@@ -22,9 +24,16 @@
     </div>
   } @else {
     @if (!hayCombates()) {
-      <p class="aviso">Aún no se ha disputado ningún combate. Las estadísticas aparecerán al registrar resultados.</p>
+      <p class="aviso">
+        Aún no se ha disputado ningún combate. Las estadísticas aparecerán al registrar resultados.
+      </p>
     }
-    <div class="tabla-contenedor" role="region" aria-label="Estadísticas por participante" tabindex="0">
+    <div
+      class="tabla-contenedor"
+      role="region"
+      aria-label="Estadísticas por participante"
+      tabindex="0"
+    >
       <table class="tabla">
         <thead>
           <tr>

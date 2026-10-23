@@ -28,11 +28,13 @@ import { Component, computed, input } from '@angular/core';
       height: 100%;
       object-fit: cover;
     }
-  `
+  `,
 })
 export class ParticipanteLogo {
   readonly logo = input<string | null>(null);
   readonly nick = input('');
 
-  protected readonly iniciales = computed(() => this.nick().trim().slice(0, 2).toUpperCase() || '?');
+  protected readonly iniciales = computed(
+    () => this.nick().trim().slice(0, 2).toUpperCase() || '?',
+  );
 }
