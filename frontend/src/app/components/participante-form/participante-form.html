@@ -1,0 +1,52 @@
+<a class="volver" routerLink="/participantes">Volver a participantes</a>
+
+<h1>{{ esEdicion() ? 'Editar participante' : 'Nuevo participante' }}</h1>
+
+@if (cargando()) {
+  <p class="estado" aria-live="polite">Cargando participante…</p>
+} @else {
+  <form class="formulario" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+    <div class="logo-campo">
+      <app-participante-logo class="vista-logo" [logo]="logo()" [nick]="form.controls.nick.value" />
+      <div class="logo-botones">
+        <label class="boton boton-secundario">
+          {{ logo() ? 'Cambiar logo' : 'Subir logo' }}
+          <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" (change)="elegirLogo($event)" />
+        </label>
+        @if (logo()) {
+          <button type="button" class="boton boton-secundario" (click)="logo.set(null)">Quitar logo</button>
+        }
+        <p class="ayuda">Opcional. PNG, JPG, WEBP o GIF de hasta 200 KB.</p>
+        @if (errorLogo(); as mensaje) {
+          <p class="error-campo" role="alert">{{ mensaje }}</p>
+        }
+      </div>
+    </div>
+
+    <div class="campo">
+      <label for="nick">Nick</label>
+      <input id="nick" type="text" formControlName="nick" maxlength="100" autocomplete="off" />
+      @if (form.controls.nick.touched && form.controls.nick.invalid) {
+        <p class="error-campo">
+          {{ form.controls.nick.hasError('maxlength') ? 'Máximo 100 caracteres.' : 'Escribe un nick.' }}
+        </p>
+      }
+    </div>
+
+    <label class="casilla">
+      <input type="checkbox" formControlName="activo" />
+      Activo (puede inscribirse en torneos)
+    </label>
+
+    @if (error(); as mensaje) {
+      <div class="aviso aviso-error" role="alert">{{ mensaje }}</div>
+    }
+
+    <div class="pie">
+      <button type="submit" class="boton boton-principal" [disabled]="guardando()">
+        {{ guardando() ? 'Guardando…' : esEdicion() ? 'Guardar cambios' : 'Crear participante' }}
+      </button>
+      <a class="boton boton-secundario" routerLink="/participantes">Cancelar</a>
+    </div>
+  </form>
+}
