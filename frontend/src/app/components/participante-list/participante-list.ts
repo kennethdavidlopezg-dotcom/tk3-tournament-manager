@@ -1,0 +1,80 @@
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { FiltroEstado, Participante } from '../../models/participante';
+import { ParticipanteService, mensajeError } from '../../services/participante.service';
+import { ParticipanteLogo } from '../participante-logo/participante-logo';
+
+@Component({
+  selector: 'app-participante-list',
+  imports: [RouterLink, ParticipanteLogo],
+  templateUrl: './participante-list.html',
+  styleUrl: './participante-list.scss'
+})
+export class ParticipanteList implements OnInit {
+  private readonly service = inject(ParticipanteService);
+
+  protected readonly participantes = signal<Participante[]>([]);
+  protected readonly filtro = signal<FiltroEstado>('todos');
+  protected readonly cargando = signal(true);
+  protected readonly error = signal<string | null>(null);
+  protected readonly enCurso = signal<number | null>(null);
+
+  protected readonly filtros: { valor: FiltroEstado; texto: string }[] = [
+    { valor: 'todos', texto: 'Todos' },
+    { valor: 'activos', texto: 'Activos' },
+    { valor: 'inactivos', texto: 'Inactivos' }
+  ];
+
+  protected readonly totales = computed(() => {
+    const lista = this.participantes();
+    const activos = lista.filter((p) => p.activo).length;
+    return { todos: lista.length, activos, inactivos: lista.length - activos };
+  });
+
+  protected readonly visibles = computed(() => {
+    const lista = [...this.participantes()].sort((a, b) => a.nick.localeCompare(b.nick));
+    switch (this.filtro()) {
+      case 'activos':
+        return lista.filter((p) => p.activo);
+      case 'inactivos':
+        return lista.filter((p) => !p.activo);
+      default:
+        return lista;
+    }
+  });
+
+  ngOnInit(): void {
+    this.cargar();
+  }
+
+  protected cargar(): void {
+    this.cargando.set(true);
+    this.error.set(null);
+    this.service.listar().subscribe({
+      next: (lista) => {
+        this.participantes.set(lista);
+        this.cargando.set(false);
+      },
+      error: (err) => {
+        this.error.set(mensajeError(err));
+        this.cargando.set(false);
+      }
+    });
+  }
+
+  protected alternarActivo(p: Participante): void {
+    this.enCurso.set(p.id);
+    this.error.set(null);
+    const peticion = p.activo ? this.service.desactivar(p.id) : this.service.activar(p.id);
+    peticion.subscribe({
+      next: (actualizado) => {
+        this.participantes.update((lista) => lista.map((x) => (x.id === actualizado.id ? actualizado : x)));
+        this.enCurso.set(null);
+      },
+      error: (err) => {
+        this.error.set(mensajeError(err));
+        this.enCurso.set(null);
+      }
+    });
+  }
+}
