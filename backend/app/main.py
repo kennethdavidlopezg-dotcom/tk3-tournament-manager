@@ -1,7 +1,7 @@
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from app.routers import participantes, torneos
+from app.routers import combates, participantes, torneos
 from app.services.errores import Conflicto, NoEncontrado
 
 app = FastAPI(
@@ -35,6 +35,7 @@ def conflicto(request: Request, exc: Conflicto):
 # Include routers
 app.include_router(participantes.router)
 app.include_router(torneos.router)
+app.include_router(combates.router)
 
 @app.get("/", tags=["Health"])
 def read_root():
