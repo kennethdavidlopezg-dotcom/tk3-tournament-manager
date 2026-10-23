@@ -1,5 +1,6 @@
 from supabase import Client
 from app.schemas.participante import ParticipanteCreate, ParticipanteUpdate
+from app.services.errores import Conflicto
 
 class ParticipanteService:
     @staticmethod
@@ -65,6 +66,9 @@ class ParticipanteService:
     def eliminar_participante(supabase: Client, participante_id: int) -> bool:
         if not ParticipanteService.obtener_participante(supabase, participante_id):
             return False
+        # Deleting would null out their fights (ON DELETE SET NULL) and break tournament history
+        if supabase.table("participante_torneo").select("id").eq("participante_id", participante_id).limit(1).execute().data:
+            raise Conflicto("No se puede eliminar: el participante está inscrito en torneos. Desactívalo en su lugar.")
 
         supabase.table("participantes").delete().eq("id", participante_id).execute()
         return True

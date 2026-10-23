@@ -1,6 +1,6 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, effect, input, output, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { Combate, ParticipanteInscrito, TorneoDetalle } from '../../models/torneo';
+import { Combate, ParticipanteInscrito, TorneoDetalle, nombreRonda } from '../../models/torneo';
 import { ParticipanteLogo } from '../participante-logo/participante-logo';
 
 /** A bracket slot: the stored fight, or (if not generated yet) who already advanced into it. */
@@ -16,17 +16,9 @@ interface Ronda {
   casillas: Casilla[];
 }
 
-function nombreRonda(ronda: number, total: number): string {
-  switch (total - ronda) {
-    case 0:
-      return 'Final';
-    case 1:
-      return 'Semifinales';
-    case 2:
-      return 'Cuartos de final';
-    default:
-      return `Ronda ${ronda}`;
-  }
+export interface ResultadoElegido {
+  combate: Combate;
+  ganadorId: number;
 }
 
 @Component({
@@ -37,6 +29,38 @@ function nombreRonda(ronda: number, total: number): string {
 })
 export class Cuadro {
   readonly torneo = input.required<TorneoDetalle>();
+  /** Disables the winner buttons while a result is being saved. */
+  readonly ocupado = input(false);
+  readonly resultado = output<ResultadoElegido>();
+
+  /** Winner picked but not confirmed yet (results cannot be changed once saved). */
+  protected readonly propuesta = signal<ResultadoElegido | null>(null);
+
+  constructor() {
+    // A new tournament state (saved result, new round) discards any pending pick
+    effect(() => {
+      this.torneo();
+      this.propuesta.set(null);
+    });
+  }
+
+  protected readonly editable = computed(() => this.torneo().estado === 'en_curso');
+
+  protected esElegible(combate: Combate | null): boolean {
+    return (
+      this.editable() &&
+      combate?.estado === 'pendiente' &&
+      combate.participante1_id !== null &&
+      combate.participante2_id !== null
+    );
+  }
+
+  protected confirmar(): void {
+    const propuesta = this.propuesta();
+    if (propuesta) {
+      this.resultado.emit(propuesta);
+    }
+  }
 
   protected readonly participantes = computed(
     () => new Map<number, ParticipanteInscrito>(this.torneo().participantes.map((p) => [p.id, p]))

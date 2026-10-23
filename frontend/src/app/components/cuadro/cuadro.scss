@@ -91,6 +91,39 @@
   border: 0;
 }
 
+.elegible {
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--panel-alto);
+  }
+
+  &.propuesto {
+    background: color-mix(in srgb, var(--oro) 22%, transparent);
+    box-shadow: inset 3px 0 0 var(--oro);
+  }
+}
+
+.confirmacion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 0.6rem;
+  border-top: 1px solid var(--borde);
+  font-size: 0.9rem;
+
+  span {
+    flex-basis: 100%;
+    font-weight: 600;
+  }
+
+  .boton {
+    padding: 0.3rem 0.7rem;
+    font-size: 0.85rem;
+  }
+}
+
 .logo {
   width: 1.9rem;
   flex-shrink: 0;

@@ -51,3 +51,17 @@ export function tamanoCuadro(n: number): number {
   }
   return tamano;
 }
+
+/** Display name of a round counted from the final backwards. */
+export function nombreRonda(ronda: number, total: number): string {
+  switch (total - ronda) {
+    case 0:
+      return 'Final';
+    case 1:
+      return 'Semifinales';
+    case 2:
+      return 'Cuartos de final';
+    default:
+      return `Ronda ${ronda}`;
+  }
+}

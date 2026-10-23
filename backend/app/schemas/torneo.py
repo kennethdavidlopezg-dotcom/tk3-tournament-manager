@@ -46,3 +46,7 @@ class TorneoDetalle(TorneoResumen):
     combates: list[CombateResponse]
     total_rondas: int
     ronda_actual: Optional[int] = Field(None, description="Última ronda generada; null sin cuadro")
+
+
+class ResultadoCreate(BaseModel):
+    ganador_id: int = Field(..., description="ID del participante que gana el combate")

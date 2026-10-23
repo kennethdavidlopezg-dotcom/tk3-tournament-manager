@@ -4,7 +4,7 @@ from supabase import Client
 
 from app.models import EstadoCombate, EstadoTorneo
 from app.schemas.torneo import TorneoCreate
-from app.services.bracket import generar_primera_ronda, total_rondas
+from app.services.bracket import generar_primera_ronda, siguiente_ronda, total_rondas
 from app.services.errores import Conflicto, NoEncontrado
 
 
@@ -116,7 +116,71 @@ class TorneoService:
             if "duplicate key" in str(e).lower():
                 raise Conflicto("El cuadro de este torneo ya está generado")
             raise
+        _avanzar_si_ronda_completa(supabase, torneo_id, 1)
         return TorneoService.obtener_detalle(supabase, torneo_id)
+
+    @staticmethod
+    def registrar_resultado(supabase: Client, combate_id: int, ganador_id: int) -> dict:
+        data = supabase.table("combates").select("*").eq("id", combate_id).execute().data
+        if not data:
+            raise NoEncontrado("Combate no encontrado")
+        combate = data[0]
+
+        torneo = _obtener_torneo(supabase, combate["torneo_id"])
+        if torneo["estado"] == EstadoTorneo.finalizado.value:
+            raise Conflicto("El torneo está finalizado y no admite cambios")
+        if combate["estado"] == EstadoCombate.finalizado.value:
+            raise Conflicto("Este combate ya tiene ganador")
+        if ganador_id not in (combate["participante1_id"], combate["participante2_id"]):
+            raise ValueError("El ganador debe ser uno de los dos participantes del combate")
+
+        # Conditional update: if another request resolved it first, nothing is updated
+        actualizado = (
+            supabase.table("combates")
+            .update({"ganador_id": ganador_id, "estado": EstadoCombate.finalizado.value})
+            .eq("id", combate_id)
+            .eq("estado", EstadoCombate.pendiente.value)
+            .execute()
+            .data
+        )
+        if not actualizado:
+            raise Conflicto("Este combate ya tiene ganador")
+
+        _avanzar_si_ronda_completa(supabase, combate["torneo_id"], combate["ronda"])
+        return TorneoService.obtener_detalle(supabase, combate["torneo_id"])
+
+
+def _avanzar_si_ronda_completa(supabase: Client, torneo_id: int, ronda: int) -> None:
+    """When every fight of `ronda` has a winner: create the next round, or close the tournament after the final."""
+    combates = (
+        supabase.table("combates")
+        .select("posicion, ganador_id, estado")
+        .eq("torneo_id", torneo_id)
+        .eq("ronda", ronda)
+        .order("posicion")
+        .execute()
+        .data
+    )
+    if any(c["estado"] != EstadoCombate.finalizado.value for c in combates):
+        return
+
+    ganadores = [c["ganador_id"] for c in combates]
+    if len(ganadores) == 1:
+        supabase.table("torneos").update(
+            {"estado": EstadoTorneo.finalizado.value, "ganador_id": ganadores[0]}
+        ).eq("id", torneo_id).execute()
+        return
+
+    filas = [
+        {"torneo_id": torneo_id, "ronda": ronda + 1, "posicion": posicion, "participante1_id": p1, "participante2_id": p2}
+        for posicion, (p1, p2) in enumerate(siguiente_ronda(ganadores), start=1)
+    ]
+    try:
+        supabase.table("combates").insert(filas).execute()
+    except Exception as e:
+        # The unique (torneo_id, ronda, posicion) constraint stops a round from being created twice
+        if "duplicate key" not in str(e).lower():
+            raise
 
 
 def _obtener_torneo(supabase: Client, torneo_id: int) -> dict:

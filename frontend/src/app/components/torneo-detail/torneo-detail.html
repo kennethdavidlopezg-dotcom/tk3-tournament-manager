@@ -19,8 +19,24 @@
     <div class="aviso aviso-error" role="alert">{{ mensaje }}</div>
   }
 
+  @if (campeon(); as c) {
+    <section class="campeon" aria-live="polite">
+      <app-participante-logo class="retrato" [logo]="c.logo" [nick]="c.nick" />
+      <div>
+        <p class="titulo-campeon">Campeón del torneo</p>
+        <p class="nick-campeon">{{ c.nick }}</p>
+        <p class="nota">El torneo está finalizado y ya no admite cambios.</p>
+      </div>
+    </section>
+  } @else if (progreso(); as p) {
+    <p class="progreso">
+      {{ p.ronda }}: {{ p.pendientes === 1 ? 'queda 1 combate' : 'quedan ' + p.pendientes + ' combates' }}.
+      Pulsa sobre el ganador de un combate y confirma. Al completar la ronda se genera la siguiente.
+    </p>
+  }
+
   @if (t.cuadro_generado) {
-    <app-cuadro [torneo]="t" />
+    <app-cuadro [torneo]="t" [ocupado]="procesando()" (resultado)="registrarResultado($event)" />
   } @else {
     <section class="sin-cuadro">
       <div class="generar">
