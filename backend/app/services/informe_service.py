@@ -36,7 +36,11 @@ class InformeService:
             }
             for p in participantes
         ]
-        return sorted(estadisticas, key=lambda e: (-e["torneos_ganados"], -e["victorias"], e["derrotas"], e["nick"].lower()))
+        # Titles, then wins, then fewest losses; participants who never fought go last
+        return sorted(
+            estadisticas,
+            key=lambda e: (-e["torneos_ganados"], -e["victorias"], e["combates"] == 0, e["derrotas"], e["nick"].lower()),
+        )
 
     @staticmethod
     def historial_torneo(supabase: Client, torneo_id: int) -> dict:
