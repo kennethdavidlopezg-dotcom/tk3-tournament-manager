@@ -15,8 +15,11 @@
     <legend>Participantes</legend>
     <div class="barra-seleccion">
       <p class="cuenta" aria-live="polite">
-        {{ seleccion().size }} seleccionados@if (resumen(); as r) {<span class="detalle"
-            >: cuadro de {{ r.plazas }} plazas, {{ r.rondas }} {{ r.rondas === 1 ? 'ronda' : 'rondas' }}
+        {{ seleccion().size }} seleccionados
+        @if (resumen(); as r) {
+          <span class="detalle"
+            >: cuadro de {{ r.plazas }} plazas, {{ r.rondas }}
+            {{ r.rondas === 1 ? 'ronda' : 'rondas' }}
             @if (r.byes) {
               y {{ r.byes }} {{ r.byes === 1 ? 'BYE' : 'BYEs' }} (pase directo a la siguiente ronda)
             }
@@ -25,8 +28,12 @@
       </p>
       @if (activos().length) {
         <div class="acciones-seleccion">
-          <button type="button" class="boton boton-secundario" (click)="seleccionarTodos()">Seleccionar todos</button>
-          <button type="button" class="boton boton-secundario" (click)="quitarTodos()">Quitar todos</button>
+          <button type="button" class="boton boton-secundario" (click)="seleccionarTodos()">
+            Seleccionar todos
+          </button>
+          <button type="button" class="boton boton-secundario" (click)="quitarTodos()">
+            Quitar todos
+          </button>
         </div>
       }
     </div>

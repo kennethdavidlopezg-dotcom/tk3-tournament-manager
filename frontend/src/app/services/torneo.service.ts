@@ -28,7 +28,7 @@ export class TorneoService {
   /** Returns the whole tournament, since a result can create the next round or finish it. */
   registrarResultado(combateId: number, ganadorId: number): Observable<TorneoDetalle> {
     return this.http.post<TorneoDetalle>(`${API_URL}/combates/${combateId}/resultado`, {
-      ganador_id: ganadorId
+      ganador_id: ganadorId,
     });
   }
 }

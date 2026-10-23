@@ -10,7 +10,7 @@ import { ParticipanteLogo } from '../participante-logo/participante-logo';
   selector: 'app-informes',
   imports: [RouterLink, PercentPipe, ParticipanteLogo],
   templateUrl: './informes.html',
-  styleUrl: './informes.scss'
+  styleUrl: './informes.scss',
 })
 export class Informes implements OnInit {
   private readonly service = inject(InformeService);
@@ -36,7 +36,7 @@ export class Informes implements OnInit {
       error: (err) => {
         this.error.set(mensajeError(err));
         this.cargando.set(false);
-      }
+      },
     });
   }
 }

@@ -13,6 +13,6 @@ export const appConfig: ApplicationConfig = {
     provideBrowserGlobalErrorListeners(),
     { provide: LOCALE_ID, useValue: 'es' },
     provideHttpClient(),
-    provideRouter(routes, withComponentInputBinding())
-  ]
+    provideRouter(routes, withComponentInputBinding()),
+  ],
 };

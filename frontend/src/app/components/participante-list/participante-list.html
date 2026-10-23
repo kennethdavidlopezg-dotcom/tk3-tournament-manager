@@ -46,7 +46,9 @@
         </div>
         <p class="estado-ficha">{{ p.activo ? 'Activo' : 'Inactivo' }}</p>
         <div class="acciones">
-          <a class="boton boton-secundario" [routerLink]="['/participantes', p.id, 'editar']">Editar</a>
+          <a class="boton boton-secundario" [routerLink]="['/participantes', p.id, 'editar']"
+            >Editar</a
+          >
           <button
             type="button"
             class="boton"

@@ -1,6 +1,7 @@
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+
 from app.routers import combates, informes, participantes, torneos
 from app.services.errores import Conflicto, NoEncontrado
 
@@ -49,5 +50,8 @@ def health_check():
     return {"status": "ok"}
 
 if __name__ == "__main__":
+    import os
+
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    # .env is already loaded by app.database
+    uvicorn.run(app, host=os.getenv("API_HOST", "0.0.0.0"), port=int(os.getenv("API_PORT", "8000")))

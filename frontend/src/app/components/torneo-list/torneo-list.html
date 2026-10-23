@@ -28,7 +28,12 @@
           <span class="nombre">{{ t.nombre }}</span>
           <span class="dato">{{ t.num_participantes }} participantes</span>
           <span class="dato">{{ t.fecha_creacion | date: 'd MMM y' }}</span>
-          <span class="estado-torneo" [attr.data-estado]="t.estado === 'finalizado' ? 'fin' : t.cuadro_generado ? 'curso' : 'nuevo'">
+          <span
+            class="estado-torneo"
+            [attr.data-estado]="
+              t.estado === 'finalizado' ? 'fin' : t.cuadro_generado ? 'curso' : 'nuevo'
+            "
+          >
             {{ estado(t) }}
           </span>
           <span class="campeon">

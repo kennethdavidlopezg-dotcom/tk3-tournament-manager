@@ -9,7 +9,7 @@ import { mensajeError } from '../../services/mensaje-error';
   selector: 'app-torneo-list',
   imports: [RouterLink, DatePipe],
   templateUrl: './torneo-list.html',
-  styleUrl: './torneo-list.scss'
+  styleUrl: './torneo-list.scss',
 })
 export class TorneoList implements OnInit {
   private readonly service = inject(TorneoService);
@@ -33,7 +33,7 @@ export class TorneoList implements OnInit {
       error: (err) => {
         this.error.set(mensajeError(err));
         this.cargando.set(false);
-      }
+      },
     });
   }
 

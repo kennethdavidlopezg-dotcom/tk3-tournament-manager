@@ -170,7 +170,7 @@ Cerrar la aplicación, añadir informes, corregir errores y preparar la demostra
   - Diseño visual limpio
 - [x] Pruebas del recorrido completo (incluyendo caso con BYE)
 - [x] Revisión de persistencia (reiniciar y verificar datos)
-- [ ] Organización del código y limpieza
+- [x] Organización del código y limpieza
 - [ ] Grabación del vídeo de entrega (≥ 5 minutos)
 
 #### Calendario interno de la fase
@@ -273,6 +273,36 @@ tk3-tournament-manager/
 - Documenta (aunque sea con comentarios) las decisiones importantes del algoritmo de bracket.
 - Prueba siempre con números de participantes que no sean potencia de 2 (3, 5, 6, 7…) para validar BYEs.
 - Deja margen al final para grabar el vídeo con calma.
+
+---
+
+## 9. Respuestas a las preguntas de control
+
+### 1. ¿Qué funciona?
+
+- **Participantes**: alta, edición, activar/desactivar y logo (Base64). El nick es obligatorio y único (se ignoran espacios al principio y al final). La lista filtra por activos/inactivos.
+- **Torneos**: creación con 2 o más participantes activos y cuadro aleatorio. Los BYEs se reparten entre las dos mitades del cuadro y se resuelven solos.
+- **Resultados**: el ganador debe ser uno de los dos participantes. Al completar una ronda se genera la siguiente en el orden del cuadro; la final declara campeón y bloquea el torneo. No se pueden duplicar rondas ni resultados.
+- **Informes**: clasificación por participante (torneos, títulos, combates, victorias, derrotas, % victorias) e historial de combates de cada torneo. Los BYEs no cuentan como combates.
+- **Persistencia**: todo se guarda en Supabase; comprobado reiniciando el backend.
+- **Pruebas**: 42 tests unitarios del cuadro (pytest), 3 del frontend (Vitest) y recorrido completo en navegador con caso de BYE.
+
+### 2. ¿Qué responsabilidad tiene cada parte del sistema?
+
+- **Frontend (Angular)**: interfaz, navegación y validación inmediata de formularios. Muestra el estado que devuelve la API; no decide ninguna regla del torneo.
+- **Backend (FastAPI)**: reglas de negocio y validación definitiva: quién puede inscribirse, sorteo y BYEs, validar ganadores, avanzar rondas, cerrar el torneo y calcular estadísticas. Traduce los errores a códigos HTTP (400, 404, 409, 422).
+- **Base de datos (Supabase/Postgres)**: persistencia e integridad: claves foráneas, restricciones únicas (nick, inscripción, torneo + ronda + posición) y triggers de fecha de actualización.
+- **Flujo**: Angular → HTTP/JSON → FastAPI → supabase-py → Postgres.
+
+### 3. ¿Qué queda pendiente?
+
+- Grabar el vídeo de entrega (≥ 5 minutos).
+- Limitaciones conocidas (fuera del alcance del plan):
+  - La API REST de Supabase no tiene transacciones; un fallo de red a mitad de una operación podría dejarla incompleta.
+  - RLS desactivado y clave pública con permisos completos (aceptable sin autenticación, como indica el plan).
+  - El nick distingue mayúsculas (`Jin` y `JIN` son distintos).
+  - No se pueden borrar torneos desde la aplicación.
+- Mejora futura: mover las operaciones de varios pasos a funciones de Postgres (RPC) para que sean atómicas.
 
 ---
 

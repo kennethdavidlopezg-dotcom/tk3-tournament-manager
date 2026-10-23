@@ -10,21 +10,41 @@
             [class.prevista]="!casilla.combate"
             [class.bye]="casilla.combate?.es_bye"
           >
-            <ng-container *ngTemplateOutlet="plaza; context: { id: casilla.participante1_id, combate: casilla.combate }" />
+            <ng-container
+              *ngTemplateOutlet="
+                plaza;
+                context: { id: casilla.participante1_id, combate: casilla.combate }
+              "
+            />
             <span class="vs" aria-hidden="true">VS</span>
             @if (casilla.combate?.es_bye) {
               <div class="plaza vacia">BYE (pase directo)</div>
             } @else {
-              <ng-container *ngTemplateOutlet="plaza; context: { id: casilla.participante2_id, combate: casilla.combate }" />
+              <ng-container
+                *ngTemplateOutlet="
+                  plaza;
+                  context: { id: casilla.participante2_id, combate: casilla.combate }
+                "
+              />
             }
             @if (propuesta(); as prop) {
               @if (prop.combate.id === casilla.combate?.id) {
                 <div class="confirmacion">
                   <span>¿Gana {{ participantes().get(prop.ganadorId)?.nick }}?</span>
-                  <button type="button" class="boton boton-principal" [disabled]="ocupado()" (click)="confirmar()">
+                  <button
+                    type="button"
+                    class="boton boton-principal"
+                    [disabled]="ocupado()"
+                    (click)="confirmar()"
+                  >
                     {{ ocupado() ? 'Guardando…' : 'Confirmar' }}
                   </button>
-                  <button type="button" class="boton boton-secundario" [disabled]="ocupado()" (click)="propuesta.set(null)">
+                  <button
+                    type="button"
+                    class="boton boton-secundario"
+                    [disabled]="ocupado()"
+                    (click)="propuesta.set(null)"
+                  >
                     Cancelar
                   </button>
                 </div>
@@ -43,7 +63,9 @@
       <button
         type="button"
         class="plaza elegible"
-        [class.propuesto]="propuesta()?.combate?.id === combate.id && propuesta()?.ganadorId === p.id"
+        [class.propuesto]="
+          propuesta()?.combate?.id === combate.id && propuesta()?.ganadorId === p.id
+        "
         [disabled]="ocupado()"
         [attr.aria-label]="'Elegir a ' + p.nick + ' como ganador'"
         (click)="propuesta.set({ combate, ganadorId: p.id })"

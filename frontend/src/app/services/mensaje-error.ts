@@ -10,7 +10,9 @@ export function mensajeError(err: HttpErrorResponse): string {
     return detail;
   }
   if (Array.isArray(detail) && detail.length) {
-    return detail.map((d: { loc: string[]; msg: string }) => `${d.loc.at(-1)}: ${d.msg}`).join('. ');
+    return detail
+      .map((d: { loc: string[]; msg: string }) => `${d.loc.at(-1)}: ${d.msg}`)
+      .join('. ');
   }
   return `Error inesperado (${err.status}).`;
 }

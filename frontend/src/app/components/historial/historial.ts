@@ -10,7 +10,7 @@ import { mensajeError } from '../../services/mensaje-error';
   selector: 'app-historial',
   imports: [DatePipe],
   templateUrl: './historial.html',
-  styleUrl: './historial.scss'
+  styleUrl: './historial.scss',
 })
 export class Historial {
   private readonly service = inject(InformeService);
@@ -28,7 +28,7 @@ export class Historial {
     const rondas = [...new Set(h.combates.map((c) => c.ronda))];
     return rondas.map((ronda) => ({
       nombre: nombreRonda(ronda, h.total_rondas),
-      combates: h.combates.filter((c) => c.ronda === ronda)
+      combates: h.combates.filter((c) => c.ronda === ronda),
     }));
   });
 
@@ -39,7 +39,7 @@ export class Historial {
           this.historial.set(h);
           this.error.set(null);
         },
-        error: (err) => this.error.set(mensajeError(err))
+        error: (err) => this.error.set(mensajeError(err)),
       });
       onCleanup(() => sub.unsubscribe());
     });

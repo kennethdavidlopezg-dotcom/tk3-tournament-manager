@@ -25,7 +25,7 @@ export interface ResultadoElegido {
   selector: 'app-cuadro',
   imports: [NgTemplateOutlet, ParticipanteLogo],
   templateUrl: './cuadro.html',
-  styleUrl: './cuadro.scss'
+  styleUrl: './cuadro.scss',
 })
 export class Cuadro {
   readonly torneo = input.required<TorneoDetalle>();
@@ -63,7 +63,7 @@ export class Cuadro {
   }
 
   protected readonly participantes = computed(
-    () => new Map<number, ParticipanteInscrito>(this.torneo().participantes.map((p) => [p.id, p]))
+    () => new Map<number, ParticipanteInscrito>(this.torneo().participantes.map((p) => [p.id, p])),
   );
 
   protected readonly rondas = computed<Ronda[]>(() => {
@@ -75,13 +75,17 @@ export class Cuadro {
       const casillas = Array.from({ length: plazas / 2 ** numero }, (_, j): Casilla => {
         const combate = combates.find((c) => c.ronda === numero && c.posicion === j + 1) ?? null;
         if (combate) {
-          return { combate, participante1_id: combate.participante1_id, participante2_id: combate.participante2_id };
+          return {
+            combate,
+            participante1_id: combate.participante1_id,
+            participante2_id: combate.participante2_id,
+          };
         }
         // Fight k is fed by fights 2k-1 and 2k of the previous round
         return {
           combate: null,
           participante1_id: anterior?.[2 * j].combate?.ganador_id ?? null,
-          participante2_id: anterior?.[2 * j + 1].combate?.ganador_id ?? null
+          participante2_id: anterior?.[2 * j + 1].combate?.ganador_id ?? null,
         };
       });
       rondas.push({ numero, nombre: nombreRonda(numero, total_rondas), casillas });
