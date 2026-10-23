@@ -79,10 +79,20 @@ class TorneoService:
             .data
         )
         nicks = {p["id"]: p["nick"] for p in participantes}
+        partidas = {}
+        if combates:
+            partidas = {
+                p["combate_id"]: p["id"]
+                for p in supabase.table("partidas")
+                .select("id, combate_id")
+                .in_("combate_id", [c["id"] for c in combates])
+                .execute()
+                .data
+            }
         return {
             **_resumen(torneo, len(participantes), bool(combates), nicks.get(torneo["ganador_id"])),
             "participantes": participantes,
-            "combates": [_combate(c) for c in combates],
+            "combates": [{**_combate(c), "partida_id": partidas.get(c["id"])} for c in combates],
             "total_rondas": total_rondas(len(participantes)) if len(participantes) >= 2 else 0,
             "ronda_actual": combates[-1]["ronda"] if combates else None,
         }

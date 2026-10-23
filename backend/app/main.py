@@ -2,7 +2,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.routers import auth, combates, informes, participantes, torneos
+from app.routers import auth, combates, informes, participantes, partidas, torneos
 from app.services.errores import (
     Conflicto,
     NoAutenticado,
@@ -56,6 +56,7 @@ app.include_router(auth.router)
 app.include_router(participantes.router)
 app.include_router(torneos.router)
 app.include_router(combates.router)
+app.include_router(partidas.router)
 app.include_router(informes.router)
 
 @app.get("/", tags=["Health"])

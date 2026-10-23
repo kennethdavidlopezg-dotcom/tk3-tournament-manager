@@ -43,6 +43,7 @@ class CombateResponse(BaseModel):
     ganador_id: Optional[int]
     estado: EstadoCombate
     es_bye: bool
+    partida_id: Optional[int] = None
 
 
 class TorneoDetalle(TorneoResumen):
