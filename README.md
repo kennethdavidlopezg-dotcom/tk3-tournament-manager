@@ -34,7 +34,7 @@ Flujo: Angular → HTTP/JSON → API FastAPI → Supabase.
 ## Estado
 
 - [x] Fase 1 · Base del proyecto y participantes
-- [ ] Fase 2 · Creación de torneos y cuadro KO
+- [x] Fase 2 · Creación de torneos y cuadro KO
 - [ ] Fase 3 · Resultados, avance de rondas y campeón
 - [ ] Fase 4 · Informes, revisión y entrega
 

@@ -134,6 +134,59 @@ a {
   }
 }
 
+// Forms
+.volver {
+  display: inline-block;
+  margin-bottom: 1rem;
+  color: var(--muted);
+}
+
+.formulario {
+  margin-top: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+
+  label {
+    font-weight: 600;
+  }
+
+  input {
+    font: inherit;
+    color: var(--texto);
+    background: var(--panel);
+    border: 1px solid var(--borde);
+    padding: 0.65rem 0.8rem;
+
+    &:focus {
+      outline: 2px solid var(--oro);
+      outline-offset: 0;
+    }
+
+    &.ng-touched.ng-invalid {
+      border-color: var(--rojo);
+    }
+  }
+}
+
+.error-campo {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--rojo);
+}
+
+.pie {
+  display: flex;
+  gap: 0.75rem;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;

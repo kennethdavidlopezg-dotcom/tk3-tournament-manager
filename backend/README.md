@@ -30,7 +30,7 @@ El servidor estará en `http://localhost:8000`
 - **Swagger UI:** http://localhost:8000/docs
 - **ReDoc:** http://localhost:8000/redoc
 
-## Endpoints Disponibles (Fase 1)
+## Endpoints
 
 ### Participantes
 
@@ -43,6 +43,20 @@ El servidor estará en `http://localhost:8000`
 - `PATCH /participantes/{id}/desactivar` - Desactivar
 - `DELETE /participantes/{id}` - Eliminar
 
+### Torneos
+
+- `GET /torneos` - Listar (más reciente primero)
+- `POST /torneos` - Crear inscribiendo participantes activos: `{"nombre": "Copa", "participante_ids": [1, 2, 3]}`
+- `GET /torneos/{id}` - Detalle con participantes y combates
+- `POST /torneos/{id}/generar-cuadro` - Sortear la primera ronda (una sola vez)
+
+### Códigos de error
+
+- `400` datos no válidos según las reglas de negocio (nick repetido, participante inactivo…)
+- `404` recurso inexistente
+- `409` acción no permitida en el estado actual (cuadro ya generado…)
+- `422` cuerpo de la petición con formato incorrecto (validación Pydantic)
+
 ### Ejemplo: Crear participante
 ```bash
 curl -X POST http://localhost:8000/participantes \
@@ -54,24 +68,41 @@ curl -X POST http://localhost:8000/participantes \
   }'
 ```
 
+## Cuadro KO y BYEs
+
+La lógica está en `app/services/bracket.py` (funciones puras, sin acceso a BD):
+
+- El cuadro tiene tantas plazas como la potencia de 2 inmediatamente superior al número de participantes.
+- Las plazas sobrantes son BYEs y se reparten de forma uniforme en la primera ronda; un combate con BYE se da por resuelto al generarse.
+- El combate `k` de la ronda `r + 1` lo disputan los ganadores de los combates `2k - 1` y `2k` de la ronda `r`.
+
+## Tests
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
 ## Estructura del Proyecto
 
 ```
 backend/
 ├── app/
-│   ├── models/          # Modelos SQLAlchemy (referencia)
+│   ├── models/          # Enums de estado (torneo, combate)
 │   ├── schemas/         # Esquemas Pydantic
 │   ├── routers/         # Endpoints
 │   ├── services/        # Lógica de negocio
 │   ├── database.py      # Cliente Supabase
 │   └── main.py          # Aplicación FastAPI
+├── tests/               # Tests unitarios (pytest)
 ├── .env                 # Variables de entorno
 ├── .env.example         # Template
-└── requirements.txt     # Dependencias
+├── requirements.txt     # Dependencias
+└── requirements-dev.txt # Dependencias de desarrollo (pytest)
 ```
 
 ## Notas sobre Supabase
 
-- Los modelos SQLAlchemy se mantienen como referencia pero no se usan
-- Todas las operaciones van directamente a Supabase via API REST
+- Todas las operaciones van directamente a Supabase vía API REST (supabase-py)
+- La API REST no ofrece transacciones: si falla la inscripción al crear un torneo, el torneo se elimina para no dejarlo vacío
 - Las fechas de creación/actualización las maneja Supabase automáticamente

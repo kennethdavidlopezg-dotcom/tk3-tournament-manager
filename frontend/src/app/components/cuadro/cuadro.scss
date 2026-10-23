@@ -1,0 +1,135 @@
+// Rounds are columns of equal height; space-around puts each fight halfway
+// between the two fights that feed it, so the bracket lines up without math.
+.cuadro {
+  display: flex;
+  gap: 2rem;
+  overflow-x: auto;
+  padding: 0.25rem 0.25rem 1rem;
+}
+
+.ronda {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 15rem;
+
+  h3 {
+    margin: 0 0 0.75rem;
+    font-family: var(--font-display);
+    font-size: 1rem;
+    color: var(--muted);
+  }
+}
+
+.combates {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  gap: 1rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.combate {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border-left: 3px solid var(--borde);
+
+  &.pendiente {
+    border-left-color: var(--oro);
+  }
+
+  // Not generated yet: only shows who has already advanced
+  &.prevista {
+    background: transparent;
+    outline: 1px dashed var(--borde);
+    outline-offset: -1px;
+  }
+
+  // Stub towards the next round
+  &::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    right: -2rem;
+    width: 2rem;
+    border-top: 1px solid var(--borde);
+  }
+}
+
+.ultima .combate::after {
+  display: none;
+}
+
+.vs {
+  align-self: flex-start;
+  margin: -0.55rem 0 -0.55rem 2.9rem;
+  padding: 0 0.35rem;
+  font-family: var(--font-display);
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--muted);
+  background: var(--fondo);
+  position: relative;
+  z-index: 1;
+}
+
+.plaza {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.6rem;
+  width: 100%;
+  font: inherit;
+  color: var(--texto);
+  text-align: left;
+  background: none;
+  border: 0;
+}
+
+.logo {
+  width: 1.9rem;
+  flex-shrink: 0;
+  font-size: 0.75rem;
+}
+
+.nick {
+  flex: 1;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vacia {
+  color: var(--muted);
+  font-style: italic;
+  font-size: 0.9rem;
+  padding-left: 0.9rem;
+}
+
+.ganador {
+  background: color-mix(in srgb, var(--oro) 14%, transparent);
+
+  .nick {
+    color: var(--oro);
+  }
+}
+
+.marca-ganador {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--oro);
+}
+
+.eliminado {
+  opacity: 0.45;
+
+  .nick {
+    text-decoration: line-through;
+  }
+}

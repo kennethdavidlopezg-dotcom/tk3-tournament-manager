@@ -85,16 +85,16 @@ Tener la arquitectura base funcionando y la gestión completa de participantes.
 Crear torneos, seleccionar participantes activos y generar el cuadro inicial de enfrentamientos.
 
 #### Tareas técnicas
-- [ ] Modelos:
+- [x] Modelos:
   - `Torneo` (id, nombre, estado, fecha_creación…)
   - `ParticipanteTorneo` (relación muchos a muchos)
   - `Combate` / `Enfrentamiento` (ronda, posición, participante1, participante2, ganador, estado)
-- [ ] Lógica de generación de bracket:
+- [x] Lógica de generación de bracket:
   - Solo participantes activos
   - Emparejamiento aleatorio
   - Cálculo de BYEs cuando el número no es potencia de 2
   - Generación de la primera ronda
-- [ ] Endpoints:
+- [x] Endpoints:
   - `POST /torneos` (crear + seleccionar participantes)
   - `GET /torneos` y `GET /torneos/{id}`
   - `POST /torneos/{id}/generar-cuadro`

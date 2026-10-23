@@ -1,7 +1,8 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FiltroEstado, Participante } from '../../models/participante';
-import { ParticipanteService, mensajeError } from '../../services/participante.service';
+import { ParticipanteService } from '../../services/participante.service';
+import { mensajeError } from '../../services/mensaje-error';
 import { ParticipanteLogo } from '../participante-logo/participante-logo';
 
 @Component({

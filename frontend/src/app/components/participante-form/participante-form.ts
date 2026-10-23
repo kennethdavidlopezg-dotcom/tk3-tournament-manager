@@ -1,7 +1,8 @@
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { ParticipanteService, mensajeError } from '../../services/participante.service';
+import { ParticipanteService } from '../../services/participante.service';
+import { mensajeError } from '../../services/mensaje-error';
 import { ParticipanteLogo } from '../participante-logo/participante-logo';
 
 const TIPOS_LOGO = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];

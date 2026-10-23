@@ -1,0 +1,73 @@
+.torneos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.torneo {
+  display: grid;
+  grid-template-columns: minmax(10rem, 2fr) 9rem 7rem 7rem minmax(9rem, 1.5fr);
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  background: var(--panel);
+  border-left: 4px solid transparent;
+  color: var(--texto);
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    border-left-color: var(--oro);
+  }
+}
+
+.nombre {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.15rem;
+}
+
+.dato,
+.campeon {
+  color: var(--muted);
+}
+
+.campeon strong {
+  color: var(--oro);
+}
+
+.estado-torneo {
+  justify-self: start;
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 0.15rem 0.6rem;
+  border: 1px solid var(--borde);
+  color: var(--muted);
+
+  &[data-estado='curso'] {
+    color: var(--texto);
+    border-color: var(--texto);
+  }
+
+  &[data-estado='fin'] {
+    color: var(--fondo);
+    background: var(--oro);
+    border-color: var(--oro);
+  }
+}
+
+@media (max-width: 48rem) {
+  .torneo {
+    grid-template-columns: 1fr auto;
+    gap: 0.25rem 1rem;
+  }
+
+  .estado-torneo {
+    grid-row: 1;
+    grid-column: 2;
+    justify-self: end;
+  }
+}
