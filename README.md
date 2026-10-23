@@ -35,7 +35,7 @@ Flujo: Angular → HTTP/JSON → API FastAPI → Supabase.
 
 - [x] Fase 1 · Base del proyecto y participantes
 - [x] Fase 2 · Creación de torneos y cuadro KO
-- [ ] Fase 3 · Resultados, avance de rondas y campeón
+- [x] Fase 3 · Resultados, avance de rondas y campeón
 - [ ] Fase 4 · Informes, revisión y entrega
 
 Plan completo: [`Plan_TK3_Tournament_Manager_2026_2027 (1).md`](<Plan_TK3_Tournament_Manager_2026_2027 (1).md>)

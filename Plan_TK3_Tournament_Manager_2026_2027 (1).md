@@ -124,15 +124,15 @@ Crear torneos, seleccionar participantes activos y generar el cuadro inicial de 
 Completar un torneo de principio a fin: registrar ganadores, avanzar rondas y declarar campeón.
 
 #### Tareas técnicas
-- [ ] Endpoint para registrar resultado de un combate
+- [x] Endpoint para registrar resultado de un combate
   - Validar que el ganador sea uno de los dos participantes
   - Actualizar estado del combate
-- [ ] Lógica de avance de ronda:
+- [x] Lógica de avance de ronda:
   - Solo cuando todos los combates de la ronda están resueltos
   - Generar la siguiente ronda respetando el orden del cuadro
   - Manejo correcto de BYEs (pase automático)
-- [ ] Estado final del torneo (`en_curso`, `finalizado`)
-- [ ] Bloqueo de modificaciones una vez finalizado
+- [x] Estado final del torneo (`en_curso`, `finalizado`)
+- [x] Bloqueo de modificaciones una vez finalizado
 - [x] Componentes Angular:
   - Interfaz para registrar ganador
   - Actualización visual del cuadro en tiempo real
