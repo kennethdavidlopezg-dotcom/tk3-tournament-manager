@@ -18,7 +18,7 @@ Desarrollar una aplicación web completa para **crear y gestionar torneos de eli
 - Registro de resultados de combates y avance automático/manual de rondas
 - Obtención de un campeón
 - Consulta de estadísticas (victorias/derrotas) e historial de combates
-- Persistencia real en MariaDB
+- Persistencia real en Supabase (Postgres)
 
 ### Arquitectura
 | Capa              | Tecnología     | Responsabilidad                                      |
@@ -52,7 +52,7 @@ Tener la arquitectura base funcionando y la gestión completa de participantes.
 #### Tareas técnicas
 - [x] Configurar proyecto Angular (estructura de carpetas, routing básico)
 - [x] Configurar backend Python (FastAPI o Flask + CORS)
-- [x] Crear base de datos MariaDB y conexión desde Python
+- [x] Crear base de datos en Supabase y conexión desde Python
 - [x] Modelo `Participante` (id, nick, logo, activo, fechas)
 - [x] Endpoints CRUD:
   - `GET /participantes`
@@ -233,7 +233,7 @@ tk3-tournament-manager/
 | Arquitectura general         | Diferenciación frontend / backend / BD             |
 | Diseño y usabilidad          | Navegación, estados y cuadro claros                |
 | Funcionamiento completo      | Flujo participantes → campeón → informes           |
-| Persistencia                 | Datos reales en MariaDB                            |
+| Persistencia                 | Datos reales en Supabase                           |
 | Organización interna         | Separación correcta de responsabilidades           |
 | Claridad de la exposición    | Explicación ordenada y comprensible                |
 | Requisitos formales          | Vídeo ≥ 5 min, narración + pantalla                |
@@ -245,7 +245,7 @@ tk3-tournament-manager/
 ## 7. Contenido mínimo del vídeo de entrega (5+ minutos)
 
 1. **Presentación y arquitectura**  
-   Qué resuelve TK3 y el papel de Angular, Python y MariaDB.
+   Qué resuelve TK3 y el papel de Angular, Python y Supabase.
 
 2. **Recorrido completo**  
    - Gestionar participantes (activar/desactivar)  
