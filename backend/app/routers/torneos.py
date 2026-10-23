@@ -2,7 +2,9 @@ from fastapi import APIRouter, Depends
 from supabase import Client
 
 from app.database import get_supabase
+from app.schemas.informe import HistorialTorneo
 from app.schemas.torneo import TorneoCreate, TorneoDetalle, TorneoResumen
+from app.services.informe_service import InformeService
 from app.services.torneo_service import TorneoService
 
 router = APIRouter(prefix="/torneos", tags=["Torneos"])
@@ -30,3 +32,9 @@ def obtener_torneo(torneo_id: int, supabase: Client = Depends(get_supabase)):
 def generar_cuadro(torneo_id: int, supabase: Client = Depends(get_supabase)):
     """Generar la primera ronda aleatoria (con BYEs si hace falta)"""
     return TorneoService.generar_cuadro(supabase, torneo_id)
+
+
+@router.get("/{torneo_id}/historial", response_model=HistorialTorneo)
+def historial_torneo(torneo_id: int, supabase: Client = Depends(get_supabase)):
+    """Combates disputados en un torneo (sin BYEs), por ronda"""
+    return InformeService.historial_torneo(supabase, torneo_id)
