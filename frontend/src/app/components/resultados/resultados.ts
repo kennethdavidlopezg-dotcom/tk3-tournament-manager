@@ -42,7 +42,7 @@ export class Resultados {
 
   protected readonly filas = computed<Fila[]>(() => {
     const t = this.torneo();
-    if (t.estado !== 'en_curso' || t.modo_juego !== 'manual') {
+    if (t.estado !== 'en_curso') {
       return [];
     }
     const porId = new Map(t.participantes.map((p) => [p.id, p]));

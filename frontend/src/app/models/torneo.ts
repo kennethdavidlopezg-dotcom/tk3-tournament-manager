@@ -3,7 +3,6 @@ import { Edicion } from './lista';
 export type EstadoTorneo = 'inscripcion' | 'en_curso' | 'finalizado';
 /** `reportado`: a player gave the result and the rival or the organizer must confirm it. */
 export type EstadoCombate = 'pendiente' | 'reportado' | 'finalizado';
-export type ModoJuego = 'manual' | 'cartas';
 export type Formato = 'eliminacion';
 
 export interface TorneoResumen {
@@ -16,7 +15,6 @@ export interface TorneoResumen {
   max_jugadores: number | null;
   fecha_inicio: string | null;
   estado: EstadoTorneo;
-  modo_juego: ModoJuego;
   creador_id: string | null;
   ganador_id: number | null;
   ganador_nick: string | null;
@@ -51,7 +49,6 @@ export interface Combate {
   notas: string | null;
   reportado_por: string | null;
   es_bye: boolean;
-  partida_id: number | null;
 }
 
 export interface TorneoDetalle extends TorneoResumen {
@@ -69,7 +66,6 @@ export interface TorneoInput {
   max_jugadores: number | null;
   fecha_inicio: string | null;
   participante_ids: number[];
-  modo_juego: ModoJuego;
 }
 
 export interface ResultadoInput {

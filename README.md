@@ -1,6 +1,6 @@
-# TK3 – KO Tournament Manager
+# TK3 Cruzada – Torneos de Warhammer 40K
 
-Aplicación web para crear y gestionar torneos de eliminación directa (KO): participantes, cuadro con BYEs, resultados, campeón e informes. Los combates se pueden decidir a mano o jugando una partida de cartas Dragon Ball, en el mismo dispositivo u online con cuentas de usuario.
+Aplicación web para organizar torneos de Warhammer 40K: listas de ejército con el catálogo de 10ª edición, inscripción con lista, cuadro KO con BYEs, resultados reportados y confirmados, campeón e informes. En desarrollo: Mesa de Guerra, un juego táctico online para disputar los combates desde la web ([plan](docs/plan-juego-tk3-cruzada-v2.md)).
 
 | Capa          | Tecnología              | Carpeta     |
 |---------------|-------------------------|-------------|
@@ -8,7 +8,7 @@ Aplicación web para crear y gestionar torneos de eliminación directa (KO): par
 | Backend       | Python · FastAPI        | `backend/`  |
 | Base de datos | MariaDB (remota)        | `database/` |
 
-Flujo: Angular → HTTP/JSON → API FastAPI → MariaDB. Las cuentas las gestiona la propia API (bcrypt + JWT). Los personajes salen de https://dragonball-api.com, copiados en `backend/app/data/personajes.json`.
+Flujo: Angular → HTTP/JSON → API FastAPI → MariaDB. Las cuentas las gestiona la propia API (bcrypt + JWT). Las unidades salen del clon local de OpenHammer.
 
 ## Puesta en marcha
 
@@ -39,6 +39,7 @@ Flujo: Angular → HTTP/JSON → API FastAPI → MariaDB. Las cuentas las gestio
 - Torneos con cuadro KO aleatorio y BYEs, avance automático de rondas y campeón.
 - Informes por participante e historial de cada torneo.
 - Cuentas de usuario: registro e inicio de sesión. Quien crea un torneo lo gestiona; cada jugador con cuenta controla su propio participante.
-- Modo cartas: cada combate se decide con una partida de cartas Dragon Ball (mazos aleatorios de 5 cartas, una por nivel de ki). Se juega en el mismo dispositivo con pantalla de "pásale el dispositivo" o online entre dos cuentas.
+- Listas de ejército validadas por facción, edición y límite de puntos; inscripción en torneos con una lista.
+- Resultados con puntos de batalla: un jugador los reporta y el rival o el organizador los confirma.
 
-Plan original: [`Plan_TK3_Tournament_Manager_2026_2027 (1).md`](<Plan_TK3_Tournament_Manager_2026_2027 (1).md>) · Plan del juego de cartas: [`docs/plan-juego-cartas-online.md`](docs/plan-juego-cartas-online.md)
+Plan original: [`Plan_TK3_Tournament_Manager_2026_2027 (1).md`](<Plan_TK3_Tournament_Manager_2026_2027 (1).md>) · Plan del juego online: [`docs/plan-juego-tk3-cruzada-v2.md`](docs/plan-juego-tk3-cruzada-v2.md)

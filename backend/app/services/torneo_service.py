@@ -1,7 +1,7 @@
 from collections import Counter
 
 from app.database import Db, es_duplicado
-from app.models import EstadoCombate, EstadoTorneo, ModoJuego
+from app.models import EstadoCombate, EstadoTorneo
 from app.schemas.auth import Usuario
 from app.schemas.torneo import ResultadoCreate, TorneoCreate
 from app.services.bracket import generar_primera_ronda, siguiente_ronda, total_rondas
@@ -37,9 +37,9 @@ class TorneoService:
         valores = datos.model_dump(include=set(CAMPOS_TORNEO))
         valores["formato"] = datos.formato.value
         torneo = db.uno(
-            f"INSERT INTO tk3tm_torneos ({', '.join(CAMPOS_TORNEO)}, modo_juego, creador_id) "
-            f"VALUES ({', '.join(':' + c for c in CAMPOS_TORNEO)}, :modo_juego, :creador_id) RETURNING id",
-            {**valores, "modo_juego": datos.modo_juego.value, "creador_id": creador_id},
+            f"INSERT INTO tk3tm_torneos ({', '.join(CAMPOS_TORNEO)}, creador_id) "
+            f"VALUES ({', '.join(':' + c for c in CAMPOS_TORNEO)}, :creador_id) RETURNING id",
+            {**valores, "creador_id": creador_id},
         )
         try:
             db.ejecutar(
@@ -97,19 +97,10 @@ class TorneoService:
             {"torneo_id": torneo_id},
         )
         nicks = {p["id"]: p["nick"] for p in participantes}
-        partidas = {}
-        if combates:
-            partidas = {
-                p["combate_id"]: p["id"]
-                for p in db.todos(
-                    "SELECT id, combate_id FROM tk3tm_partidas WHERE combate_id IN :ids",
-                    {"ids": [c["id"] for c in combates]},
-                )
-            }
         return {
             **_resumen(torneo, len(participantes), bool(combates), nicks.get(torneo["ganador_id"])),
             "participantes": participantes,
-            "combates": [{**_combate(c), "partida_id": partidas.get(c["id"])} for c in combates],
+            "combates": [_combate(c) for c in combates],
             "total_rondas": total_rondas(len(participantes)) if len(participantes) >= 2 else 0,
             "ronda_actual": combates[-1]["ronda"] if combates else None,
         }
@@ -210,7 +201,6 @@ class TorneoService:
         combate = _obtener_combate(db, combate_id)
         torneo = _obtener_torneo(db, combate["torneo_id"])
         _exigir_creador(torneo, usuario_id)
-        _exigir_modo_manual(torneo)
         TorneoService.resolver_combate(db, combate, resultado.ganador_id, _detalles(resultado, usuario_id))
         return TorneoService.obtener_detalle(db, combate["torneo_id"])
 
@@ -221,7 +211,6 @@ class TorneoService:
         torneo = _obtener_torneo(db, combate["torneo_id"])
         if torneo["creador_id"] == usuario_id:
             return TorneoService.registrar_resultado(db, combate_id, resultado, usuario_id)
-        _exigir_modo_manual(torneo)
         _exigir_disputable(torneo, combate, resultado.ganador_id)
         if not _lados(db, torneo, combate, usuario_id):
             raise Prohibido("No juegas en este combate")
@@ -380,11 +369,6 @@ def _exigir_disputable(torneo: dict, combate: dict, ganador_id: int) -> None:
         raise Conflicto("Un BYE no se disputa")
     if ganador_id not in (combate["participante1_id"], combate["participante2_id"]):
         raise ValueError("El ganador debe ser uno de los dos participantes del combate")
-
-
-def _exigir_modo_manual(torneo: dict) -> None:
-    if torneo["modo_juego"] == ModoJuego.cartas.value:
-        raise Conflicto("En modo cartas el ganador se decide jugando la partida")
 
 
 def _obtener_combate(db: Db, combate_id: int) -> dict:
