@@ -1,40 +1,34 @@
 -- =========================================================================
--- TK3 Tournament Manager: esquema completo para Supabase (desde cero)
+-- TK3 Tournament Manager: esquema completo para MariaDB (desde cero)
 --
--- Ejecutar ENTERO en Supabase > SQL Editor.
--- ATENCIÓN: la sección 0 borra las tablas de la app y TODOS sus datos.
+-- La base de datos es compartida con otras aplicaciones: todas las tablas
+-- de este proyecto llevan el prefijo "tk3tm_" y este script no borra nada.
+-- Si alguna tabla ya existe, CREATE TABLE falla en lugar de sobrescribirla.
 --
--- Después de ejecutarlo, backend/.env debe usar la clave SECRETA
--- (Settings > API Keys > Secret key, empieza por "sb_secret_") en SUPABASE_KEY:
--- la clave pública ya no tiene acceso a las tablas (sección 5).
+-- Las fechas son TIMESTAMP: MariaDB las guarda en UTC y el backend abre
+-- cada conexión con time_zone = '+00:00'.
 -- =========================================================================
 
 -- =========================================================================
--- 0. LIMPIEZA (orden inverso a las dependencias)
+-- 1. CUENTAS Y SESIONES
 -- =========================================================================
-drop table if exists public.manos cascade;
-drop table if exists public.cartas_partida cascade;
-drop table if exists public.partidas cascade;
-drop table if exists public.personajes cascade;
-drop table if exists public.combates cascade;
-drop table if exists public.participante_torneo cascade;
-drop table if exists public.torneos cascade;
-drop table if exists public.participantes cascade;
-drop function if exists public.update_modified_column() cascade;
-drop type if exists public.estado_mano;
-drop type if exists public.estado_partida;
-drop type if exists public.modo_juego;
-drop type if exists public.estado_combate;
-drop type if exists public.estado_torneo;
+create table tk3tm_usuarios (
+    id char(36) not null primary key, -- UUID generado por el backend
+    email varchar(255) not null unique,
+    password_hash varchar(255) not null, -- bcrypt
+    fecha_creacion timestamp(6) not null default current_timestamp(6)
+) engine = InnoDB default charset = utf8mb4 collate = utf8mb4_unicode_ci;
 
--- =========================================================================
--- 1. TIPOS ENUM
--- =========================================================================
-create type public.estado_torneo as enum ('en_curso', 'finalizado');
-create type public.estado_combate as enum ('pendiente', 'finalizado');
-create type public.modo_juego as enum ('manual', 'cartas');
-create type public.estado_partida as enum ('en_juego', 'finalizada');
-create type public.estado_mano as enum ('pendiente', 'resuelta');
+-- Refresh tokens: solo se guarda su hash SHA-256
+create table tk3tm_sesiones (
+    id bigint not null auto_increment primary key,
+    usuario_id char(36) not null,
+    token_hash char(64) not null unique,
+    expira_en timestamp(6) not null,
+    fecha_creacion timestamp(6) not null default current_timestamp(6),
+    constraint fk_sesiones_usuario foreign key (usuario_id) references tk3tm_usuarios (id) on delete cascade
+) engine = InnoDB default charset = utf8mb4 collate = utf8mb4_unicode_ci;
+create index idx_sesiones_expira_en on tk3tm_sesiones (expira_en);
 
 -- =========================================================================
 -- 2. TORNEO: participantes, torneos, inscripciones y combates
@@ -42,59 +36,65 @@ create type public.estado_mano as enum ('pendiente', 'resuelta');
 
 -- Participante = jugador. usuario_id lo vincula a una cuenta (juego online);
 -- sin cuenta es un participante "local" que maneja el creador del torneo.
-create table public.participantes (
-    id bigint generated always as identity primary key,
-    nick varchar(100) not null unique,
-    logo text, -- data URL Base64 o URL de imagen
+create table tk3tm_participantes (
+    id bigint not null auto_increment primary key,
+    nick varchar(100) collate utf8mb4_bin not null unique, -- distingue mayúsculas, como antes
+    logo mediumtext, -- data URL Base64 o URL de imagen
     activo boolean not null default true,
-    usuario_id uuid unique references auth.users (id) on delete set null,
-    fecha_creacion timestamptz not null default now(),
-    fecha_actualizacion timestamptz not null default now()
-);
-create index idx_participantes_activo on public.participantes (activo);
+    usuario_id char(36) unique,
+    fecha_creacion timestamp(6) not null default current_timestamp(6),
+    fecha_actualizacion timestamp(6) not null default current_timestamp(6) on update current_timestamp(6),
+    constraint fk_participantes_usuario foreign key (usuario_id) references tk3tm_usuarios (id) on delete set null
+) engine = InnoDB default charset = utf8mb4 collate = utf8mb4_unicode_ci;
+create index idx_participantes_activo on tk3tm_participantes (activo);
 
-create table public.torneos (
-    id bigint generated always as identity primary key,
+create table tk3tm_torneos (
+    id bigint not null auto_increment primary key,
     nombre varchar(255) not null,
-    estado public.estado_torneo not null default 'en_curso',
-    modo_juego public.modo_juego not null default 'manual',
-    ganador_id bigint references public.participantes (id) on delete set null,
-    creador_id uuid references auth.users (id) on delete set null,
-    fecha_creacion timestamptz not null default now(),
-    fecha_actualizacion timestamptz not null default now()
-);
-create index idx_torneos_estado on public.torneos (estado);
-create index idx_torneos_ganador_id on public.torneos (ganador_id);
-create index idx_torneos_creador_id on public.torneos (creador_id);
+    estado enum('en_curso', 'finalizado') not null default 'en_curso',
+    modo_juego enum('manual', 'cartas') not null default 'manual',
+    ganador_id bigint,
+    creador_id char(36),
+    fecha_creacion timestamp(6) not null default current_timestamp(6),
+    fecha_actualizacion timestamp(6) not null default current_timestamp(6) on update current_timestamp(6),
+    constraint fk_torneos_ganador foreign key (ganador_id) references tk3tm_participantes (id) on delete set null,
+    constraint fk_torneos_creador foreign key (creador_id) references tk3tm_usuarios (id) on delete set null
+) engine = InnoDB default charset = utf8mb4 collate = utf8mb4_unicode_ci;
+create index idx_torneos_estado on tk3tm_torneos (estado);
+create index idx_torneos_fecha_creacion on tk3tm_torneos (fecha_creacion);
 
-create table public.participante_torneo (
-    id bigint generated always as identity primary key,
-    torneo_id bigint not null references public.torneos (id) on delete cascade,
-    participante_id bigint not null references public.participantes (id) on delete cascade,
-    fecha_inscripcion timestamptz not null default now(),
-    constraint unique_participante_torneo unique (torneo_id, participante_id)
-);
-create index idx_part_torneo_participante_id on public.participante_torneo (participante_id);
+create table tk3tm_participante_torneo (
+    id bigint not null auto_increment primary key,
+    torneo_id bigint not null,
+    participante_id bigint not null,
+    fecha_inscripcion timestamp(6) not null default current_timestamp(6),
+    constraint unique_participante_torneo unique (torneo_id, participante_id),
+    constraint fk_part_torneo_torneo foreign key (torneo_id) references tk3tm_torneos (id) on delete cascade,
+    constraint fk_part_torneo_participante foreign key (participante_id) references tk3tm_participantes (id) on delete cascade
+) engine = InnoDB default charset = utf8mb4 collate = utf8mb4_unicode_ci;
 
-create table public.combates (
-    id bigint generated always as identity primary key,
-    torneo_id bigint not null references public.torneos (id) on delete cascade,
+create table tk3tm_combates (
+    id bigint not null auto_increment primary key,
+    torneo_id bigint not null,
     ronda int not null check (ronda >= 1),
     posicion int not null check (posicion >= 1),
-    participante1_id bigint references public.participantes (id) on delete set null,
-    participante2_id bigint references public.participantes (id) on delete set null, -- null = BYE
-    ganador_id bigint references public.participantes (id) on delete set null,
-    estado public.estado_combate not null default 'pendiente',
-    fecha_creacion timestamptz not null default now(),
-    fecha_actualizacion timestamptz not null default now(),
+    participante1_id bigint,
+    participante2_id bigint, -- null = BYE
+    ganador_id bigint,
+    estado enum('pendiente', 'finalizado') not null default 'pendiente',
+    fecha_creacion timestamp(6) not null default current_timestamp(6),
+    fecha_actualizacion timestamp(6) not null default current_timestamp(6) on update current_timestamp(6),
     constraint unique_combate_posicion unique (torneo_id, ronda, posicion),
     constraint combate_rivales_distintos check (participante2_id is null or participante1_id <> participante2_id),
-    constraint combate_ganador_valido check (ganador_id is null or ganador_id in (participante1_id, participante2_id))
-);
-create index idx_combates_estado on public.combates (estado);
-create index idx_combates_participante1_id on public.combates (participante1_id);
-create index idx_combates_participante2_id on public.combates (participante2_id);
-create index idx_combates_ganador_id on public.combates (ganador_id);
+    constraint combate_ganador_valido check (ganador_id is null or ganador_id in (participante1_id, participante2_id)),
+    constraint fk_combates_torneo foreign key (torneo_id) references tk3tm_torneos (id) on delete cascade,
+    -- Sin "on delete set null": MariaDB no lo admite en columnas usadas en un CHECK.
+    -- El backend ya impide borrar participantes inscritos en torneos.
+    constraint fk_combates_participante1 foreign key (participante1_id) references tk3tm_participantes (id),
+    constraint fk_combates_participante2 foreign key (participante2_id) references tk3tm_participantes (id),
+    constraint fk_combates_ganador foreign key (ganador_id) references tk3tm_participantes (id)
+) engine = InnoDB default charset = utf8mb4 collate = utf8mb4_unicode_ci;
+create index idx_combates_estado on tk3tm_combates (estado);
 
 -- =========================================================================
 -- 3. JUEGO DE CARTAS DRAGON BALL
@@ -102,118 +102,70 @@ create index idx_combates_ganador_id on public.combates (ganador_id);
 
 -- Catálogo copiado de https://dragonball-api.com (solo personajes con ki numérico).
 -- id = id del personaje en la API. nivel 1..5 = quintil de ki (reparto equilibrado).
-create table public.personajes (
-    id bigint primary key,
-    nombre text not null,
+create table tk3tm_personajes (
+    id bigint not null primary key,
+    nombre varchar(255) not null,
     imagen text not null,
-    raza text,
-    ki double precision not null check (ki > 0),
-    ki_texto text not null,
+    raza varchar(255),
+    ki double not null check (ki > 0),
+    ki_texto varchar(255) not null,
     nivel smallint not null check (nivel between 1 and 5),
-    transformacion_nombre text,
+    transformacion_nombre varchar(255),
     transformacion_imagen text,
-    transformacion_ki double precision check (transformacion_ki > 0),
-    transformacion_ki_texto text,
-    actualizado_en timestamptz not null default now()
-);
-create index idx_personajes_nivel on public.personajes (nivel);
+    transformacion_ki double check (transformacion_ki > 0),
+    transformacion_ki_texto varchar(255),
+    actualizado_en timestamp(6) not null default current_timestamp(6)
+) engine = InnoDB default charset = utf8mb4 collate = utf8mb4_unicode_ci;
+create index idx_personajes_nivel on tk3tm_personajes (nivel);
 
 -- Una partida decide un combate de un torneo en modo 'cartas'. Lado 1 = participante1.
-create table public.partidas (
-    id bigint generated always as identity primary key,
-    combate_id bigint not null unique references public.combates (id) on delete cascade,
-    estado public.estado_partida not null default 'en_juego',
+create table tk3tm_partidas (
+    id bigint not null auto_increment primary key,
+    combate_id bigint not null unique,
+    estado enum('en_juego', 'finalizada') not null default 'en_juego',
     mano_actual smallint not null default 1 check (mano_actual between 1 and 5),
     puntos1 smallint not null default 0 check (puntos1 between 0 and 5),
     puntos2 smallint not null default 0 check (puntos2 between 0 and 5),
     transformacion_usada1 boolean not null default false,
     transformacion_usada2 boolean not null default false,
     ganador_lado smallint check (ganador_lado in (1, 2)),
-    motivo_fin text check (motivo_fin in ('manos', 'desempate', 'abandono')),
-    fecha_creacion timestamptz not null default now(),
-    fecha_actualizacion timestamptz not null default now(),
-    constraint partida_fin_coherente check ((estado = 'finalizada') = (ganador_lado is not null))
-);
+    motivo_fin enum('manos', 'desempate', 'abandono'),
+    fecha_creacion timestamp(6) not null default current_timestamp(6),
+    fecha_actualizacion timestamp(6) not null default current_timestamp(6) on update current_timestamp(6),
+    constraint partida_fin_coherente check ((estado = 'finalizada') = (ganador_lado is not null)),
+    constraint fk_partidas_combate foreign key (combate_id) references tk3tm_combates (id) on delete cascade
+) engine = InnoDB default charset = utf8mb4 collate = utf8mb4_unicode_ci;
 
 -- Mazo de cada lado: 5 cartas, una por nivel. Un personaje no se repite en la partida.
-create table public.cartas_partida (
-    id bigint generated always as identity primary key,
-    partida_id bigint not null references public.partidas (id) on delete cascade,
+create table tk3tm_cartas_partida (
+    id bigint not null auto_increment primary key,
+    partida_id bigint not null,
     lado smallint not null check (lado in (1, 2)),
-    personaje_id bigint not null references public.personajes (id),
+    personaje_id bigint not null,
     usada boolean not null default false,
-    constraint unique_carta_partida unique (partida_id, personaje_id)
-);
-create index idx_cartas_partida_personaje_id on public.cartas_partida (personaje_id);
+    constraint unique_carta_partida unique (partida_id, personaje_id),
+    constraint fk_cartas_partida_partida foreign key (partida_id) references tk3tm_partidas (id) on delete cascade,
+    constraint fk_cartas_partida_personaje foreign key (personaje_id) references tk3tm_personajes (id)
+) engine = InnoDB default charset = utf8mb4 collate = utf8mb4_unicode_ci;
 
 -- Mano: cada lado elige una carta en secreto; al estar las dos se resuelve.
 -- ganador_lado null con estado 'resuelta' = empate.
-create table public.manos (
-    id bigint generated always as identity primary key,
-    partida_id bigint not null references public.partidas (id) on delete cascade,
+create table tk3tm_manos (
+    id bigint not null auto_increment primary key,
+    partida_id bigint not null,
     numero smallint not null check (numero between 1 and 5),
-    carta1_id bigint references public.cartas_partida (id),
-    carta2_id bigint references public.cartas_partida (id),
+    carta1_id bigint,
+    carta2_id bigint,
     transforma1 boolean not null default false,
     transforma2 boolean not null default false,
-    ki1 double precision,
-    ki2 double precision,
+    ki1 double,
+    ki2 double,
     ganador_lado smallint check (ganador_lado in (1, 2)),
-    estado public.estado_mano not null default 'pendiente',
-    fecha_creacion timestamptz not null default now(),
-    fecha_actualizacion timestamptz not null default now(),
-    constraint unique_mano_numero unique (partida_id, numero)
-);
-create index idx_manos_carta1_id on public.manos (carta1_id);
-create index idx_manos_carta2_id on public.manos (carta2_id);
-
--- =========================================================================
--- 4. FECHA DE ACTUALIZACIÓN AUTOMÁTICA
--- =========================================================================
-create function public.update_modified_column()
-returns trigger
-language plpgsql
-set search_path = ''
-as $$
-begin
-    new.fecha_actualizacion = now();
-    return new;
-end;
-$$;
-
-create trigger update_participantes_modtime before update on public.participantes
-    for each row execute function public.update_modified_column();
-create trigger update_torneos_modtime before update on public.torneos
-    for each row execute function public.update_modified_column();
-create trigger update_combates_modtime before update on public.combates
-    for each row execute function public.update_modified_column();
-create trigger update_partidas_modtime before update on public.partidas
-    for each row execute function public.update_modified_column();
-create trigger update_manos_modtime before update on public.manos
-    for each row execute function public.update_modified_column();
-
--- =========================================================================
--- 5. SEGURIDAD
--- Toda la lógica y los permisos viven en el backend (FastAPI), que usa la
--- clave secreta (rol service_role, que salta RLS). La API pública de Supabase
--- (claves anon/publishable y usuarios autenticados) no puede leer ni escribir.
--- =========================================================================
-alter table public.participantes enable row level security;
-alter table public.torneos enable row level security;
-alter table public.participante_torneo enable row level security;
-alter table public.combates enable row level security;
-alter table public.personajes enable row level security;
-alter table public.partidas enable row level security;
-alter table public.cartas_partida enable row level security;
-alter table public.manos enable row level security;
--- Sin políticas: RLS activo sin políticas = acceso denegado para anon/authenticated.
-
-revoke all on all tables in schema public from anon, authenticated;
-revoke all on all sequences in schema public from anon, authenticated;
-revoke execute on function public.update_modified_column() from public, anon, authenticated;
-alter default privileges in schema public revoke all on tables from anon, authenticated;
-alter default privileges in schema public revoke all on sequences from anon, authenticated;
-
-grant usage on schema public to service_role;
-grant all on all tables in schema public to service_role;
-grant all on all sequences in schema public to service_role;
+    estado enum('pendiente', 'resuelta') not null default 'pendiente',
+    fecha_creacion timestamp(6) not null default current_timestamp(6),
+    fecha_actualizacion timestamp(6) not null default current_timestamp(6) on update current_timestamp(6),
+    constraint unique_mano_numero unique (partida_id, numero),
+    constraint fk_manos_partida foreign key (partida_id) references tk3tm_partidas (id) on delete cascade,
+    constraint fk_manos_carta1 foreign key (carta1_id) references tk3tm_cartas_partida (id) on delete set null,
+    constraint fk_manos_carta2 foreign key (carta2_id) references tk3tm_cartas_partida (id) on delete set null
+) engine = InnoDB default charset = utf8mb4 collate = utf8mb4_unicode_ci;
