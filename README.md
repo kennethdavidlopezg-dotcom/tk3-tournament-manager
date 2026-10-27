@@ -12,7 +12,8 @@ Flujo: Angular → HTTP/JSON → API FastAPI → MariaDB. Las cuentas las gestio
 
 ## Puesta en marcha
 
-1. **Base de datos**: ejecutar `database/schema.sql` en la base MariaDB. Crea las tablas con el prefijo `tk3tm_` (la base es compartida) y no borra nada.
+0. **Clonar con el submódulo** de datos de Warhammer 40K: `git clone --recurse-submodules ...` (o `git submodule update --init` si ya está clonado). Trae una copia de [OpenHammer](https://github.com/EshanPrakash/openhammer-api) en `database/openhammer`; la app nunca llama a su API.
+1. **Base de datos**: ejecutar `database/schema.sql` en la base MariaDB. Crea las tablas con el prefijo `tk3tm_` (la base es compartida) y no borra nada. En una base ya creada, aplicar en orden los scripts de `database/migraciones/`.
 2. **Backend** (puerto 8000):
    ```bash
    cd backend
@@ -20,6 +21,7 @@ Flujo: Angular → HTTP/JSON → API FastAPI → MariaDB. Las cuentas las gestio
    .venv\Scripts\activate          # Windows
    pip install -r requirements.txt
    cp .env.example .env            # DB_HOST, DB_USER, DB_PASSWORD, DB_NAME y JWT_SECRET
+   python -m app.scripts.importar_unidades   # catálogo de unidades 10ª edición
    python -m uvicorn app.main:app --reload --port 8000
    ```
    Documentación interactiva: http://localhost:8000/docs
