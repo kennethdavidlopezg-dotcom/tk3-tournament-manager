@@ -80,6 +80,16 @@ Estados: `pendiente → reportado → finalizado` (finalizado = confirmado; solo
 
 Todas devuelven el torneo actualizado.
 
+### Batallas (Mesa de Guerra)
+
+- `GET /batallas` - Batallas del usuario, la más reciente primero
+- `POST /batallas/entrenamiento` - `{"lista_id": 4, "lista_rival_id": 5}`: batalla con listas propias (sin rival, la misma lista)
+- `GET /batallas/{id}` - Estado autoritativo del motor y últimos eventos; tras recargar, la partida sigue donde estaba
+- `GET /batallas/{id}/unidades/{unidad}/acciones` - Casillas a las que puede mover y objetivos a los que puede disparar o atacar
+- `POST /batallas/{id}/acciones` - `{"accion_id": "<uuid>", "version": 3, "tipo": "mover", "unidad": "1-2", "destino": [4, 3]}`; también `disparar`/`combatir` con `objetivo`, `terminar_turno` y `rendirse`. El servidor valida turno, propiedad y reglas, tira los dados y devuelve el estado. Repetir el mismo `accion_id` no repite la acción; una `version` antigua devuelve 409
+
+Cada unidad de la lista sale a la mesa con las miniaturas de su tramo de puntos: una menos que el siguiente umbral (o el doble del anterior si es el último), porque los datos solo dan umbrales.
+
 ### Unidades (Warhammer 40K)
 
 - `GET /unidades?edicion=10e&faccion=Necrons&q=warrior` - Catálogo de unidades con puntos, tramos de puntos por tamaño y atributos

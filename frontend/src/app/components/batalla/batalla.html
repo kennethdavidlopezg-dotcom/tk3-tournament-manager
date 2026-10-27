@@ -1,0 +1,152 @@
+@if (estado(); as e) {
+  <header class="marcador">
+    @for (f of fuerzas(); track f.bando) {
+      <div class="fuerza" [class.bando-2]="f.bando === 2" [class.activa]="e.bando_activo === f.bando && e.estado === 'en_juego'">
+        <span class="nombre">{{ f.nombre }}</span>
+        <span class="detalle">{{ f.faccion }} · {{ f.unidades }} unidades</span>
+        <span class="pv">{{ f.puntos }} <small>PV</small></span>
+      </div>
+      @if (f.bando === 1) {
+        <div class="ronda">
+          <span>Ronda</span>
+          <strong>{{ e.ronda }}/5</strong>
+        </div>
+      }
+    }
+  </header>
+
+  @if (error(); as mensaje) {
+    <div class="aviso aviso-error" role="alert">{{ mensaje }}</div>
+  }
+
+  <div class="mesa">
+    <div class="tablero" [class.esperando]="enviando()">
+      <svg
+        [attr.viewBox]="'0 0 ' + dimensiones().ancho + ' ' + dimensiones().alto"
+        role="group"
+        aria-label="Tablero de batalla"
+      >
+        @for (c of celdas(); track c.clave) {
+          <polygon
+            class="hex"
+            [class.ruinas]="c.terreno === 'ruinas'"
+            [class.muro]="c.terreno === 'muro'"
+            [class.alcanzable]="c.alcanzable"
+            [attr.points]="c.puntos"
+            [attr.tabindex]="c.alcanzable ? 0 : null"
+            [attr.role]="c.alcanzable ? 'button' : null"
+            [attr.aria-label]="c.alcanzable ? 'Mover a ' + c.clave : null"
+            (click)="tocarCasilla(c.casilla, c.alcanzable)"
+            (keydown)="teclaCasilla($event, c.casilla, c.alcanzable)"
+          />
+          @if (c.objetivo) {
+            <circle class="objetivo" [attr.cx]="c.x" [attr.cy]="c.y" [attr.r]="radio * 0.55" />
+          }
+        }
+        @for (u of unidades(); track u.unidad.id) {
+          <g
+            class="ficha"
+            [class.bando-2]="u.unidad.bando === 2"
+            [class.elegida]="u.unidad.id === seleccion()"
+            [class.disparable]="u.disparable"
+            [class.atacable]="u.atacable"
+            [class.gastada]="u.gastada"
+            [style.transform]="'translate(' + u.x + 'px, ' + u.y + 'px)'"
+            tabindex="0"
+            role="button"
+            [attr.aria-label]="u.unidad.nombre + ', bando ' + u.unidad.bando + (u.disparable ? ', disparar' : '') + (u.atacable ? ', combatir' : '')"
+            (click)="tocarUnidad(u.unidad)"
+            (keydown)="teclaUnidad($event, u.unidad)"
+          >
+            <title>{{ u.unidad.nombre }}</title>
+            <circle class="cuerpo" [attr.r]="radio * 0.62" />
+            <text class="etiqueta" dy="0.35em">{{ u.etiqueta }}</text>
+            <rect class="vida-fondo" [attr.x]="-radio * 0.55" [attr.y]="radio * 0.7" [attr.width]="radio * 1.1" height="4" />
+            <rect class="vida" [attr.x]="-radio * 0.55" [attr.y]="radio * 0.7" [attr.width]="radio * 1.1 * u.vida" height="4" />
+          </g>
+        }
+      </svg>
+    </div>
+
+    <aside class="panel">
+      @if (seleccionada(); as u) {
+        <section class="placa unidad">
+          <h2>{{ u.nombre }}</h2>
+          <dl class="perfil">
+            <div><dt>M</dt><dd>{{ u.movimiento }}</dd></div>
+            <div><dt>R</dt><dd>{{ u.resistencia }}</dd></div>
+            <div><dt>Sv</dt><dd>{{ u.salvacion }}+</dd></div>
+            @if (u.invulnerable) {
+              <div><dt>Inv</dt><dd>{{ u.invulnerable }}+</dd></div>
+            }
+            <div><dt>H</dt><dd>{{ u.herida_actual }}/{{ u.heridas }}</dd></div>
+            <div><dt>Min</dt><dd>{{ u.miniaturas_vivas }}/{{ u.miniaturas }}</dd></div>
+            <div><dt>CO</dt><dd>{{ u.control }}</dd></div>
+          </dl>
+          <ul class="armas">
+            @for (a of u.armas; track a.nombre) {
+              <li>
+                <span>{{ a.nombre }}</span>
+                <small>
+                  {{ a.tipo === 'cuerpo' ? 'CaC' : a.alcance + ' hex' }} · A{{ a.ataques }} ·
+                  {{ a.habilidad ? a.habilidad + '+' : 'auto' }} · F{{ a.fuerza }} · FP-{{ a.fp }} · D{{ a.dano }}
+                </small>
+              </li>
+            }
+          </ul>
+          @if (acciones(); as a) {
+            <p class="pista">
+              @if (a.mover.length) {
+                Toca una casilla iluminada para mover.
+              }
+              @if (a.disparar.length) {
+                Toca un enemigo marcado para disparar.
+              }
+              @if (a.combatir.length) {
+                Toca un enemigo adyacente para combatir.
+              }
+              @if (!a.mover.length && !a.disparar.length && !a.combatir.length) {
+                Esta unidad ya ha actuado en este turno.
+              }
+            </p>
+          }
+        </section>
+      } @else if (miTurno()) {
+        <p class="pista">Elige una de tus unidades para ver qué puede hacer.</p>
+      } @else if (e.estado === 'en_juego') {
+        <p class="pista">Turno del rival.</p>
+      }
+
+      @if (miTurno()) {
+        <div class="ordenes">
+          <button type="button" class="boton boton-principal" [disabled]="enviando()" (click)="terminarTurno()">
+            Terminar turno
+          </button>
+          <button type="button" class="boton boton-secundario" [disabled]="enviando()" (click)="rendirse()">
+            Rendirse
+          </button>
+        </div>
+      }
+
+      <section class="registro">
+        <h2>Registro</h2>
+        <ol aria-live="polite">
+          @for (l of registro(); track l.id) {
+            <li>{{ l.texto }}</li>
+          } @empty {
+            <li class="vacio">La batalla acaba de empezar.</li>
+          }
+        </ol>
+      </section>
+    </aside>
+  </div>
+} @else if (error(); as mensaje) {
+  <div class="aviso aviso-error" role="alert">
+    <span>{{ mensaje }}</span>
+    <button type="button" class="boton boton-secundario" (click)="cargar()">Reintentar</button>
+  </div>
+} @else {
+  <p class="estado" aria-live="polite">Desplegando las fuerzas…</p>
+}
+
+<a class="volver" routerLink="/batallas">Mis batallas</a>
