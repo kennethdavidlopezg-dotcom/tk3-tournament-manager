@@ -9,6 +9,7 @@ Casilla = Annotated[list[int], Field(min_length=2, max_length=2)]
 class EntrenamientoCreate(BaseModel):
     lista_id: int
     lista_rival_id: Optional[int] = Field(None, description="Ejército rival; por defecto, el mismo")
+    contra_ia: bool = Field(True, description="false = el usuario maneja los dos bandos en el mismo dispositivo")
 
 
 class AccionInput(BaseModel):

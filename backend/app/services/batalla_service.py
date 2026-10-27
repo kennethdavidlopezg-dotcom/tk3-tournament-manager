@@ -4,7 +4,7 @@ import json
 import random
 
 from app.database import Db, es_duplicado
-from app.motor import AccionInvalida, acciones_disponibles, aplicar, crear_batalla
+from app.motor import AccionInvalida, acciones_disponibles, aplicar, crear_batalla, ia
 from app.schemas.auth import Usuario
 from app.schemas.batalla import AccionInput
 from app.services.errores import Conflicto, NoEncontrado, Prohibido
@@ -16,8 +16,11 @@ EVENTOS_RECIENTES = 40
 
 class BatallaService:
     @staticmethod
-    def crear_entrenamiento(db: Db, usuario: Usuario, lista_id: int, lista_rival_id: int | None) -> dict:
-        """Practice battle outside tournaments: the user's list against one of their lists (or the same)."""
+    def crear_entrenamiento(
+        db: Db, usuario: Usuario, lista_id: int, lista_rival_id: int | None, contra_ia: bool = True
+    ) -> dict:
+        """Practice battle outside tournaments: the user's list against one of their lists (or the same),
+        led by the AI or by the user on the same device."""
         listas = [ListaService.obtener(db, i, usuario.id) for i in (lista_id, lista_rival_id or lista_id)]
         ejercitos = [_ejercito(db, l) for l in listas]
         semilla = random.SystemRandom().randrange(2**53)
@@ -30,8 +33,8 @@ class BatallaService:
             "INSERT INTO tk3tm_batalla_bandos (batalla_id, bando, usuario_id, lista_id) "
             "VALUES (:batalla_id, :bando, :usuario_id, :lista_id)",
             [
-                {"batalla_id": batalla["id"], "bando": b, "usuario_id": usuario.id, "lista_id": l["id"]}
-                for b, l in ((1, listas[0]), (2, listas[1]))
+                {"batalla_id": batalla["id"], "bando": b, "usuario_id": dueno, "lista_id": l["id"]}
+                for b, l, dueno in ((1, listas[0], usuario.id), (2, listas[1], None if contra_ia else usuario.id))
             ],
         )
         db.ejecutar(
@@ -109,7 +112,14 @@ class BatallaService:
             nuevo, eventos = aplicar(estado, bando, accion.model_dump(exclude={"accion_id", "version"}, exclude_none=True))
         except AccionInvalida as e:
             raise ValueError(str(e))
-        _guardar(db, batalla, nuevo, eventos, usuario.id, accion.accion_id)
+        autores = [usuario.id] * len(eventos)
+        # The AI answers at once: its whole turn is stored with the player's action
+        bandos_ia = {b["bando"] for b in _bandos(db, batalla_id) if b["usuario_id"] is None}
+        while nuevo["estado"] == "en_juego" and nuevo["bando_activo"] in bandos_ia:
+            nuevo, turno_ia = ia.jugar_turno(nuevo)
+            eventos += turno_ia
+            autores += [None] * len(turno_ia)
+        _guardar(db, batalla, nuevo, eventos, autores, accion.accion_id)
         return BatallaService.vista(db, batalla_id, usuario)
 
 
@@ -135,7 +145,9 @@ def _ejercito(db: Db, lista: dict) -> list[dict]:
     return ejercito
 
 
-def _guardar(db: Db, batalla: dict, estado: dict, eventos: list[dict], usuario_id: str | None, accion_id: str) -> None:
+def _guardar(
+    db: Db, batalla: dict, estado: dict, eventos: list[dict], autores: list[str | None], accion_id: str
+) -> None:
     """The unique event sequence is the lock: of two concurrent actions only one inserts its events."""
     try:
         db.ejecutar(
@@ -147,12 +159,12 @@ def _guardar(db: Db, batalla: dict, estado: dict, eventos: list[dict], usuario_i
                     "secuencia": e["secuencia"],
                     "tipo": e["tipo"],
                     "bando": e["bando"],
-                    "usuario_id": usuario_id,
+                    "usuario_id": autor,
                     # Only the first event carries the client's key
                     "accion_id": accion_id if i == 0 else None,
                     "datos": json.dumps(e),
                 }
-                for i, e in enumerate(eventos)
+                for i, (e, autor) in enumerate(zip(eventos, autores))
             ],
         )
     except Exception as e:

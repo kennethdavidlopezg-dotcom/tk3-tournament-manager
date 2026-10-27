@@ -4,7 +4,7 @@ import json
 import pytest
 
 from app.motor import AccionInvalida, acciones_disponibles, aplicar, crear_batalla, finalizar_por_desconexion
-from app.motor import hexes
+from app.motor import hexes, ia
 from app.motor.perfiles import hexes as a_hexes
 from app.motor.perfiles import perfil_desde_catalogo, tirar
 from app.motor.reglas import linea_de_vision, objetivos_controlados, tirada_herir, tirada_salvacion
@@ -302,27 +302,6 @@ def test_rendirse_y_desconexion_dan_la_victoria_al_rival():
 # --- full battle -----------------------------------------------------------------------------
 
 
-def jugar_turno(estado):
-    """Scripted player: fight, else shoot, else advance on the nearest enemy and shoot."""
-    bando = estado["bando_activo"]
-    for u in [u for u in estado["unidades"] if u["bando"] == bando]:
-        if estado["estado"] != "en_juego" or u["miniaturas_vivas"] == 0:
-            continue
-        acciones = acciones_disponibles(estado, u["id"])
-        if not acciones["combatir"] and not acciones["disparar"] and acciones["mover"]:
-            enemigas = [e["posicion"] for e in estado["unidades"] if e["bando"] != bando and e["miniaturas_vivas"]]
-            destino = min(acciones["mover"], key=lambda d: min(hexes.distancia(d, e) for e in enemigas))
-            estado, _ = aplicar(estado, bando, {"tipo": "mover", "unidad": u["id"], "destino": destino})
-            acciones = acciones_disponibles(estado, u["id"])
-        for tipo in ("combatir", "disparar"):
-            if acciones[tipo]:
-                estado, _ = aplicar(estado, bando, {"tipo": tipo, "unidad": u["id"], "objetivo": acciones[tipo][0]})
-                break
-    if estado["estado"] == "en_juego":
-        estado, _ = aplicar(estado, bando, {"tipo": "terminar_turno"})
-    return estado
-
-
 @pytest.mark.parametrize("semilla", [1, 2, 3, 42])
 def test_batalla_completa_simulada(semilla):
     def simular():
@@ -333,7 +312,7 @@ def test_batalla_completa_simulada(semilla):
         )
         turnos = 0
         while estado["estado"] == "en_juego":
-            estado = jugar_turno(estado)
+            estado, _ = ia.jugar_turno(estado)
             turnos += 1
             assert turnos <= 10
         return estado
@@ -345,3 +324,25 @@ def test_batalla_completa_simulada(semilla):
     if final["motivo_fin"] == "rondas":
         assert final["ganador"] == (None if p1 == p2 else (1 if p1 > p2 else 2))
     assert all(0 <= p <= 60 for p in final["puntos"])
+
+
+def test_ia_avanza_hacia_los_objetivos_y_termina_su_turno():
+    estado = batalla(semilla=5)
+    nuevo, eventos = ia.jugar_turno(estado)
+    assert eventos[-1]["tipo"] == "fin_turno" and nuevo["bando_activo"] == 2
+    movidas = [e for e in eventos if e["tipo"] == "movimiento"]
+    assert movidas
+    # Every move closes in on some objective (each unit claims its own)
+    for e in movidas:
+        assert any(hexes.distancia(e["hasta"], o) < hexes.distancia(e["desde"], o) for o in hexes.OBJETIVOS)
+
+
+def test_ia_prefiere_combatir_al_mas_debil():
+    estado = batalla(n=2)
+    colocar(estado, "1-1", [5, 5])
+    colocar(estado, "2-1", [6, 5])
+    colocar(estado, "2-2", [4, 5])
+    unidad(estado, "2-2")["miniaturas_vivas"] = 1
+    _, eventos = ia.jugar_turno(estado)
+    ataque = next(e for e in eventos if e["tipo"] == "ataque" and e["unidad"] == "1-1")
+    assert ataque["cuerpo_a_cuerpo"] and ataque["objetivo"] == "2-2"
