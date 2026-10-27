@@ -1,0 +1,107 @@
+<header class="cabecera">
+  <div>
+    <h1>Ranking</h1>
+    <p class="subtitulo">
+      Todos los torneos empezados. Ordenado por títulos, victorias y empates. Solo cuentan los
+      resultados confirmados; los descansos (BYE) no son combates.
+    </p>
+  </div>
+</header>
+
+<div class="filtros">
+  <label>
+    Formato
+    <select (change)="elegirFormato($any($event.target).value)">
+      <option value="">Todos</option>
+      <option value="eliminacion">Eliminación directa</option>
+      <option value="suizo">Sistema suizo</option>
+    </select>
+  </label>
+  <label>
+    Buscar jugador
+    <input
+      type="search"
+      placeholder="Nick"
+      autocomplete="off"
+      [value]="busqueda()"
+      (input)="busqueda.set($any($event.target).value)"
+    />
+  </label>
+  <label class="casilla">
+    <input
+      type="checkbox"
+      [checked]="soloConCombates()"
+      (change)="soloConCombates.set($any($event.target).checked)"
+    />
+    Solo quien ha combatido
+  </label>
+</div>
+
+@if (error(); as mensaje) {
+  <div class="aviso aviso-error" role="alert">
+    <span>{{ mensaje }}</span>
+    <button type="button" class="boton boton-secundario" (click)="cargar()">Reintentar</button>
+  </div>
+}
+
+@if (cargando()) {
+  <p class="estado" aria-live="polite">Consultando los archivos…</p>
+} @else if (!error()) {
+  @if (!estadisticas().length) {
+    <div class="estado">
+      <p>Todavía no hay jugadores.</p>
+      <a class="boton boton-principal" routerLink="/participantes/nuevo">Añadir jugador</a>
+    </div>
+  } @else if (!hayCombates() && soloConCombates()) {
+    <div class="estado">
+      <p>
+        {{ formato() ? 'En este formato aún' : 'Aún' }} no se ha confirmado ningún combate. El
+        ranking aparecerá con los primeros resultados.
+      </p>
+      <a class="boton boton-secundario" routerLink="/torneos">Ver torneos</a>
+    </div>
+  } @else if (!filas().length) {
+    <p class="estado">Ningún jugador coincide con «{{ busqueda() }}».</p>
+  } @else {
+    <div class="tabla-contenedor" role="region" aria-label="Ranking de jugadores" tabindex="0">
+      <table class="tabla">
+        <thead>
+          <tr>
+            <th scope="col" class="num">Puesto</th>
+            <th scope="col">Jugador</th>
+            <th scope="col" class="num">Torneos</th>
+            <th scope="col" class="num">Títulos</th>
+            <th scope="col" class="num" title="Mejor puesto final en un torneo terminado">Mejor puesto</th>
+            <th scope="col" class="num">Combates</th>
+            <th scope="col" class="num" title="Victorias, empates y derrotas">V-E-D</th>
+            <th scope="col" class="num">% victorias</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (e of filas(); track e.id) {
+            <tr [class.inactivo]="!e.activo">
+              <td class="num puesto">{{ e.puesto }}</td>
+              <th scope="row">
+                <span class="participante">
+                  <app-participante-logo class="logo" [logo]="e.logo" [nick]="e.nick" />
+                  {{ e.nick }}
+                  @if (!e.activo) {
+                    <span class="etiqueta">inactivo</span>
+                  }
+                </span>
+              </th>
+              <td class="num">{{ e.torneos_jugados }}</td>
+              <td class="num" [class.titulos]="e.torneos_ganados > 0">{{ e.torneos_ganados }}</td>
+              <td class="num">{{ e.mejor_posicion ? e.mejor_posicion + 'º' : '—' }}</td>
+              <td class="num">{{ e.combates }}</td>
+              <td class="num">{{ e.victorias }}-{{ e.empates }}-{{ e.derrotas }}</td>
+              <td class="num">
+                {{ e.porcentaje_victorias === null ? '—' : e.porcentaje_victorias + ' %' }}
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+}

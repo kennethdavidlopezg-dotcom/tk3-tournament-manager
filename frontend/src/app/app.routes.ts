@@ -5,7 +5,7 @@ import { ParticipanteForm } from './components/participante-form/participante-fo
 import { TorneoList } from './components/torneo-list/torneo-list';
 import { TorneoForm } from './components/torneo-form/torneo-form';
 import { TorneoDetail } from './components/torneo-detail/torneo-detail';
-import { Informes } from './components/informes/informes';
+import { Ranking } from './components/ranking/ranking';
 import { Login } from './components/login/login';
 import { Registro } from './components/registro/registro';
 import { ListaList } from './components/lista-list/lista-list';
@@ -63,6 +63,7 @@ export const routes: Routes = [
     title: 'Mesa de Guerra · TK3 Cruzada',
   },
   { path: 'batallas/:id', component: Batalla, title: 'Batalla · TK3 Cruzada' },
-  { path: 'informes', component: Informes, title: 'Informes · TK3 Cruzada' },
+  { path: 'ranking', component: Ranking, title: 'Ranking · TK3 Cruzada' },
+  { path: 'informes', redirectTo: 'ranking' },
   { path: '**', redirectTo: 'torneos' },
 ];
