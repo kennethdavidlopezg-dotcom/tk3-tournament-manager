@@ -203,6 +203,8 @@ create table tk3tm_unidades (
     puntos int not null check (puntos > 0),
     tamanos json not null,
     atributos json not null,
+    invulnerable varchar(8), -- salvación invulnerable ("4+"), si la tiene
+    armas json not null default '{}', -- {"ranged": [...], "melee": [...]} tal como vienen de OpenHammer
     vigente boolean not null default true, -- false = ya no está en los datos pero alguna lista la usa
     actualizado_en timestamp(6) not null default current_timestamp(6)
 ) engine = InnoDB default charset = utf8mb4 collate = utf8mb4_unicode_ci;

@@ -5,7 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.services.unidad_service import UnidadService, construir_filas
+from app.services.unidad_service import UnidadService, construir_filas, miniaturas_en_mesa
 
 client = TestClient(app)
 
@@ -59,3 +59,10 @@ def test_api_edicion_no_soportada_422():
 def test_unidad_sin_minimo_empieza_en_una_miniatura():
     fila = construir_filas([_unidad("a", 90, minimo=None)], "10e")[0]
     assert json.loads(fila["tamanos"])[0]["miniaturas"] == 1
+
+
+def test_miniaturas_en_mesa_por_tramo():
+    guerreros = [{"miniaturas": 1, "puntos": 90}, {"miniaturas": 11, "puntos": 200}]
+    assert [miniaturas_en_mesa(guerreros, i) for i in (0, 1)] == [10, 20]
+    assert miniaturas_en_mesa([{"miniaturas": 5, "puntos": 100}, {"miniaturas": 10, "puntos": 200}], 0) == 9
+    assert miniaturas_en_mesa([{"miniaturas": 1, "puntos": 55}], 0) == 1

@@ -4,10 +4,11 @@ import json
 from pathlib import Path
 
 from app.database import Db
+from app.motor import perfil_desde_catalogo
 
 OPENHAMMER = Path(__file__).resolve().parents[3] / "database" / "openhammer" / "data" / "json"
 
-COLUMNAS = ("id", "edicion", "faccion", "alianza", "nombre", "tipo", "puntos", "tamanos", "atributos")
+COLUMNAS = ("id", "edicion", "faccion", "alianza", "nombre", "tipo", "puntos", "tamanos", "atributos", "invulnerable", "armas")
 # Only placeholders in VALUES, so the driver sends all rows in one multi-row INSERT
 UPSERT = (
     f"INSERT INTO tk3tm_unidades ({', '.join(COLUMNAS)}) "
@@ -85,6 +86,8 @@ def construir_filas(unidades: list[dict], edicion: str) -> list[dict]:
             "puntos": base,
             "tamanos": json.dumps([{"miniaturas": m, "puntos": p} for m, p in sorted(tamanos.items())]),
             "atributos": json.dumps(u["stats"]),
+            "invulnerable": u.get("invuln_save"),
+            "armas": json.dumps(u.get("weapons") or {}),
         }
     return list(filas.values())
 
@@ -92,3 +95,26 @@ def construir_filas(unidades: list[dict], edicion: str) -> list[dict]:
 def _vista(unidad: dict) -> dict:
     # JSON columns come back as text
     return {**unidad, "tamanos": json.loads(unidad["tamanos"]), "atributos": json.loads(unidad["atributos"])}
+
+
+def miniaturas_en_mesa(tamanos: list[dict], tramo: int) -> int:
+    """Models fielded for a point tier. Tiers are thresholds ("from 11 models": 200) and the data often
+    says min 1, so a tier fields one model less than the next threshold, and the last tier twice the one before."""
+    if tramo + 1 < len(tamanos):
+        return max(tamanos[tramo]["miniaturas"], tamanos[tramo + 1]["miniaturas"] - 1)
+    if tramo > 0:
+        return max(tamanos[tramo]["miniaturas"], 2 * (tamanos[tramo]["miniaturas"] - 1))
+    return tamanos[tramo]["miniaturas"]
+
+
+def para_motor(unidad: dict, miniaturas: int) -> dict:
+    """Engine profile of a catalog row (`armas` still as JSON text) fielded with `miniaturas` models."""
+    return perfil_desde_catalogo(
+        {
+            "name": unidad["nombre"],
+            "stats": json.loads(unidad["atributos"]),
+            "invuln_save": unidad["invulnerable"],
+            "weapons": json.loads(unidad["armas"]),
+        },
+        miniaturas,
+    )
