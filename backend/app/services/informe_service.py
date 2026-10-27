@@ -1,26 +1,31 @@
 from collections import Counter
 
-from supabase import Client
-
+from app.database import Db
 from app.models import EstadoCombate, EstadoTorneo
 from app.services.bracket import total_rondas
 from app.services.errores import NoEncontrado
 
+# Finished fights with two participants (excludes BYEs)
+COMBATES_DISPUTADOS = (
+    "SELECT id, ronda, posicion, participante1_id, participante2_id, ganador_id, fecha_actualizacion "
+    "FROM tk3tm_combates WHERE estado = :finalizado AND participante2_id IS NOT NULL"
+)
+
 
 class InformeService:
     @staticmethod
-    def estadisticas_participantes(supabase: Client) -> list[dict]:
+    def estadisticas_participantes(db: Db) -> list[dict]:
         """Wins/losses per participant. BYEs are free passes, not fights, so they are not counted."""
-        participantes = supabase.table("participantes").select("id, nick, logo, activo").execute().data
-        jugados = Counter(
-            i["participante_id"] for i in supabase.table("participante_torneo").select("participante_id").execute().data
-        )
+        participantes = db.todos("SELECT id, nick, logo, activo FROM tk3tm_participantes")
+        jugados = Counter(i["participante_id"] for i in db.todos("SELECT participante_id FROM tk3tm_participante_torneo"))
         ganados = Counter(
             t["ganador_id"]
-            for t in supabase.table("torneos").select("ganador_id").eq("estado", EstadoTorneo.finalizado.value).execute().data
+            for t in db.todos(
+                "SELECT ganador_id FROM tk3tm_torneos WHERE estado = :estado", {"estado": EstadoTorneo.finalizado.value}
+            )
         )
         victorias, derrotas = Counter(), Counter()
-        for c in _combates_disputados(supabase).execute().data:
+        for c in db.todos(COMBATES_DISPUTADOS, {"finalizado": EstadoCombate.finalizado.value}):
             perdedor = c["participante2_id"] if c["ganador_id"] == c["participante1_id"] else c["participante1_id"]
             victorias[c["ganador_id"]] += 1
             derrotas[perdedor] += 1
@@ -43,22 +48,22 @@ class InformeService:
         )
 
     @staticmethod
-    def historial_torneo(supabase: Client, torneo_id: int) -> dict:
+    def historial_torneo(db: Db, torneo_id: int) -> dict:
         """Fights actually played in a tournament (BYEs excluded), in bracket order."""
-        data = supabase.table("torneos").select("id, nombre, estado").eq("id", torneo_id).execute().data
-        if not data:
+        torneo = db.uno("SELECT id, nombre, estado FROM tk3tm_torneos WHERE id = :id", {"id": torneo_id})
+        if torneo is None:
             raise NoEncontrado("Torneo no encontrado")
-        torneo = data[0]
 
-        inscritos = (
-            supabase.table("participante_torneo")
-            .select("participantes(id, nick)")
-            .eq("torneo_id", torneo_id)
-            .execute()
-            .data
+        inscritos = db.todos(
+            "SELECT p.id, p.nick FROM tk3tm_participante_torneo pt "
+            "JOIN tk3tm_participantes p ON p.id = pt.participante_id WHERE pt.torneo_id = :torneo_id",
+            {"torneo_id": torneo_id},
         )
-        nicks = {i["participantes"]["id"]: i["participantes"]["nick"] for i in inscritos}
-        combates = _combates_disputados(supabase).eq("torneo_id", torneo_id).order("ronda").order("posicion").execute().data
+        nicks = {i["id"]: i["nick"] for i in inscritos}
+        combates = db.todos(
+            f"{COMBATES_DISPUTADOS} AND torneo_id = :torneo_id ORDER BY ronda, posicion",
+            {"finalizado": EstadoCombate.finalizado.value, "torneo_id": torneo_id},
+        )
         return {
             "torneo_id": torneo["id"],
             "nombre": torneo["nombre"],
@@ -77,13 +82,3 @@ class InformeService:
                 for c in combates
             ],
         }
-
-
-def _combates_disputados(supabase: Client):
-    """Finished fights with two participants (excludes BYEs)."""
-    return (
-        supabase.table("combates")
-        .select("id, ronda, posicion, participante1_id, participante2_id, ganador_id, fecha_actualizacion")
-        .eq("estado", EstadoCombate.finalizado.value)
-        .not_.is_("participante2_id", "null")
-    )

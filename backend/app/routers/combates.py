@@ -1,8 +1,7 @@
 from fastapi import APIRouter, Depends
-from supabase import Client
 
 from app.auth import usuario_actual
-from app.database import get_supabase
+from app.database import Db, get_db
 from app.schemas.auth import Usuario
 from app.schemas.partida import PartidaVista
 from app.schemas.torneo import ResultadoCreate, TorneoDetalle
@@ -16,16 +15,16 @@ router = APIRouter(prefix="/combates", tags=["Combates"])
 def registrar_resultado(
     combate_id: int,
     resultado: ResultadoCreate,
-    supabase: Client = Depends(get_supabase),
+    db: Db = Depends(get_db),
     usuario: Usuario = Depends(usuario_actual),
 ):
     """Registrar el ganador (solo el creador, en modo manual); avanza de ronda o finaliza el torneo"""
-    return TorneoService.registrar_resultado(supabase, combate_id, resultado.ganador_id, usuario.id)
+    return TorneoService.registrar_resultado(db, combate_id, resultado.ganador_id, usuario.id)
 
 
 @router.post("/{combate_id}/partida", response_model=PartidaVista)
 def iniciar_partida(
-    combate_id: int, supabase: Client = Depends(get_supabase), usuario: Usuario = Depends(usuario_actual)
+    combate_id: int, db: Db = Depends(get_db), usuario: Usuario = Depends(usuario_actual)
 ):
     """Empezar la partida de cartas de un combate (o devolver la ya empezada)"""
-    return PartidaService.iniciar(supabase, combate_id, usuario)
+    return PartidaService.iniciar(db, combate_id, usuario)

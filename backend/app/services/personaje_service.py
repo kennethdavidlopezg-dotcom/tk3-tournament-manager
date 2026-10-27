@@ -1,50 +1,57 @@
 from collections import defaultdict
-from datetime import datetime, timezone
 
 import httpx
-from supabase import Client
 
+from app.database import Db
 from app.services.errores import ServicioNoDisponible
 from app.services.ki import asignar_niveles, parsear_ki
 
 API_DRAGON_BALL = "https://dragonball-api.com/api"
 
 
+COLUMNAS = (
+    "id", "nombre", "imagen", "raza", "ki", "ki_texto", "nivel",
+    "transformacion_nombre", "transformacion_imagen", "transformacion_ki", "transformacion_ki_texto",
+)
+UPSERT = (
+    f"INSERT INTO tk3tm_personajes ({', '.join(COLUMNAS)}, actualizado_en) "
+    f"VALUES ({', '.join(':' + c for c in COLUMNAS)}, CURRENT_TIMESTAMP(6)) "
+    f"ON DUPLICATE KEY UPDATE {', '.join(f'{c} = VALUE({c})' for c in COLUMNAS[1:])}, actualizado_en = VALUE(actualizado_en)"
+)
+
+
 class PersonajeService:
     @staticmethod
-    def sincronizar(supabase: Client) -> int:
+    def sincronizar(db: Db) -> int:
         """Copy the playable characters of dragonball-api.com into `personajes`; returns how many."""
         filas = construir_filas(_descargar())
-        ahora = datetime.now(timezone.utc).isoformat()
-        supabase.table("personajes").upsert([{**f, "actualizado_en": ahora} for f in filas]).execute()
+        db.ejecutar(UPSERT, filas)
 
         # Characters no longer playable are removed unless a game already used them
         jugables = {f["id"] for f in filas}
-        existentes = {p["id"] for p in supabase.table("personajes").select("id").execute().data}
+        existentes = {p["id"] for p in db.todos("SELECT id FROM tk3tm_personajes")}
         sobrantes = existentes - jugables
         if sobrantes:
             usados = {
                 c["personaje_id"]
-                for c in supabase.table("cartas_partida")
-                .select("personaje_id")
-                .in_("personaje_id", list(sobrantes))
-                .execute()
-                .data
+                for c in db.todos(
+                    "SELECT personaje_id FROM tk3tm_cartas_partida WHERE personaje_id IN :ids", {"ids": list(sobrantes)}
+                )
             }
             if sobrantes - usados:
-                supabase.table("personajes").delete().in_("id", list(sobrantes - usados)).execute()
+                db.ejecutar("DELETE FROM tk3tm_personajes WHERE id IN :ids", {"ids": list(sobrantes - usados)})
         return len(filas)
 
     @staticmethod
-    def asegurar_catalogo(supabase: Client) -> None:
+    def asegurar_catalogo(db: Db) -> None:
         """Sync on first use, so a fresh database needs no manual step."""
-        if not supabase.table("personajes").select("id").limit(1).execute().data:
-            PersonajeService.sincronizar(supabase)
+        if not db.uno("SELECT id FROM tk3tm_personajes LIMIT 1"):
+            PersonajeService.sincronizar(db)
 
     @staticmethod
-    def por_nivel(supabase: Client) -> dict[int, list[dict]]:
+    def por_nivel(db: Db) -> dict[int, list[dict]]:
         niveles: dict[int, list[dict]] = defaultdict(list)
-        for p in supabase.table("personajes").select("*").execute().data:
+        for p in db.todos("SELECT * FROM tk3tm_personajes"):
             niveles[p["nivel"]].append(p)
         return dict(niveles)
 
