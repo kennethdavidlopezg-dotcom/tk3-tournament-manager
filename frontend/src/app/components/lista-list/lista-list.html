@@ -1,0 +1,41 @@
+<header class="cabecera">
+  <div>
+    <h1>Mis listas de ejército</h1>
+    <p class="subtitulo">
+      Warhammer 40K, 10ª edición. Puedes guardar borradores aunque no sean válidos.
+    </p>
+  </div>
+  <a class="boton boton-principal" routerLink="/listas/nueva">Crear lista</a>
+</header>
+
+@if (error(); as mensaje) {
+  <div class="aviso aviso-error" role="alert">
+    <span>{{ mensaje }}</span>
+    <button type="button" class="boton boton-secundario" (click)="cargar()">Reintentar</button>
+  </div>
+}
+
+@if (cargando()) {
+  <p class="estado" aria-live="polite">Cargando listas…</p>
+} @else if (!listas().length && !error()) {
+  <div class="estado">
+    <p>Todavía no tienes listas.</p>
+    <a class="boton boton-principal" routerLink="/listas/nueva">Crear la primera</a>
+  </div>
+} @else {
+  <ul class="listas">
+    @for (l of listas(); track l.id) {
+      <li class="lista">
+        <a class="nombre" [routerLink]="['/listas', l.id, 'editar']">{{ l.nombre }}</a>
+        <span class="dato">{{ l.faccion }}</span>
+        <span class="dato" [class.excedida]="l.puntos > l.limite_puntos"
+          >{{ l.puntos }} / {{ l.limite_puntos }} pts</span
+        >
+        <span class="validez" [attr.data-valida]="l.es_valida" [title]="l.errores.join('. ')">
+          {{ l.es_valida ? 'Válida' : 'Borrador' }}
+        </span>
+        <button type="button" class="boton boton-secundario" (click)="borrar(l)">Borrar</button>
+      </li>
+    }
+  </ul>
+}

@@ -49,8 +49,13 @@ def test_importar_lee_los_archivos_de_la_edicion(tmp_path):
     (tmp_path / "10e" / "Xenos_-_Necrons.json").write_text(json.dumps([_unidad("a", 90)]), encoding="utf-8")
     db = MagicMock()
     assert UnidadService.importar(db, "10e", tmp_path) == 1
-    assert db.ejecutar.call_count == 2
+    assert db.ejecutar.call_count == 3
 
 
 def test_api_edicion_no_soportada_422():
     assert client.get("/unidades?edicion=9e").status_code == 422
+
+
+def test_unidad_sin_minimo_empieza_en_una_miniatura():
+    fila = construir_filas([_unidad("a", 90, minimo=None)], "10e")[0]
+    assert json.loads(fila["tamanos"])[0]["miniaturas"] == 1

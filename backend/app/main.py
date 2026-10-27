@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import OperationalError
 
-from app.routers import auth, combates, informes, participantes, partidas, torneos, unidades
+from app.routers import auth, combates, informes, listas, participantes, partidas, torneos, unidades
 from app.services.errores import (
     Conflicto,
     NoAutenticado,
@@ -65,6 +65,7 @@ app.include_router(combates.router)
 app.include_router(partidas.router)
 app.include_router(informes.router)
 app.include_router(unidades.router)
+app.include_router(listas.router)
 
 @app.get("/", tags=["Health"])
 def read_root():
