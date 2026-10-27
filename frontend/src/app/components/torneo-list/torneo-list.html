@@ -2,10 +2,10 @@
   <div>
     <h1>Torneos</h1>
     <p class="subtitulo">
-      Warhammer 40K, eliminación directa: inscríbete con tu lista y quien pierde queda fuera.
+      Elige una cruzada, inscríbete con tu ejército y que gane el mejor general.
     </p>
   </div>
-  <a class="boton boton-principal" routerLink="/torneos/nuevo">Crear torneo</a>
+  <a class="boton boton-principal" routerLink="/torneos/nuevo">Convocar torneo</a>
 </header>
 
 @if (error(); as mensaje) {
@@ -16,33 +16,36 @@
 }
 
 @if (cargando()) {
-  <p class="estado" aria-live="polite">Cargando torneos…</p>
+  <p class="estado" aria-live="polite">Consultando los archivos…</p>
 } @else if (!torneos().length && !error()) {
   <div class="estado">
-    <p>Todavía no hay torneos.</p>
-    <a class="boton boton-principal" routerLink="/torneos/nuevo">Crear el primero</a>
+    <p>Aún no se ha convocado ningún torneo.</p>
+    <a class="boton boton-principal" routerLink="/torneos/nuevo">Convocar el primero</a>
   </div>
 } @else {
   <ul class="torneos">
     @for (t of torneos(); track t.id) {
       <li>
-        <a class="torneo" [routerLink]="['/torneos', t.id]">
+        <a class="torneo placa" [routerLink]="['/torneos', t.id]">
           <span class="nombre">{{ t.nombre }}</span>
-          <span class="dato">{{ t.num_participantes }} participantes</span>
-          <span class="dato">{{ t.fecha_creacion | date: 'd MMM y' }}</span>
-          <span
-            class="estado-torneo"
-            [attr.data-estado]="
-              t.estado === 'finalizado' ? 'fin' : t.cuadro_generado ? 'curso' : 'nuevo'
-            "
-          >
-            {{ estado(t) }}
-          </span>
-          <span class="campeon">
-            @if (t.ganador_nick) {
-              Campeón: <strong>{{ t.ganador_nick }}</strong>
+          <span class="dato">
+            {{ nombreBatalla(t.limite_puntos) }}, {{ t.num_participantes
+            }}{{ t.max_jugadores ? ' de ' + t.max_jugadores : '' }} jugadores
+            @if (t.fecha_inicio) {
+              <br />{{ t.fecha_inicio | date: 'd MMMM y' }}
             }
           </span>
+          @if (t.ganador_nick) {
+            <span class="sello">Campeón: {{ t.ganador_nick }}</span>
+          } @else {
+            <span
+              class="sello"
+              [class.oro]="t.estado === 'inscripcion'"
+              [class.vacio]="t.estado === 'en_curso'"
+            >
+              {{ estado(t) }}
+            </span>
+          }
         </a>
       </li>
     }

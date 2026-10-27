@@ -63,7 +63,8 @@ h3 {
 
 @media (max-width: 30rem) {
   .lista li {
-    grid-template-columns: 1fr auto;
+    grid-template-columns: 1fr;
+    gap: 0.25rem;
   }
 
   .fecha {

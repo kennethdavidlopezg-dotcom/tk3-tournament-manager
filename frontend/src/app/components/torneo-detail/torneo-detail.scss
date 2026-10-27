@@ -1,51 +1,41 @@
-.generar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem 2rem;
-  padding: 1.25rem;
-  margin-bottom: 2rem;
-  background: var(--panel);
-  border-left: 4px solid var(--oro);
+h2 {
+  margin-top: 2rem;
+}
+
+.preparacion {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+  gap: 1rem;
+
+  h2 {
+    margin-top: 0;
+  }
 
   p {
-    margin: 0;
-    max-width: 60ch;
+    margin: 0 0 1rem;
   }
-}
-
-h2 {
-  font-family: var(--font-display);
-  font-size: 1.25rem;
-  margin: 0 0 1rem;
-}
-
-.descripcion {
-  max-width: 70ch;
-  margin: 0.5rem 0 0;
 }
 
 .inscripcion {
-  padding: 1.25rem;
-  margin-bottom: 1rem;
-  background: var(--panel);
-
-  p {
-    margin: 0 0 0.75rem;
+  label {
+    display: block;
+    font-weight: 700;
+    margin-bottom: 0.4rem;
   }
+}
+
+.organizar {
+  background: linear-gradient(180deg, rgb(184 145 58 / 0.12), transparent 60%), var(--panel);
 }
 
 .elegir-lista {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-  margin-top: 0.4rem;
-}
 
-.lista {
-  display: block;
-  color: var(--muted);
+  select {
+    flex: 1 1 14rem;
+  }
 }
 
 .inscritos {
@@ -53,81 +43,83 @@ h2 {
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
-  gap: 0.5rem;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 0.6rem;
 
   li {
     display: flex;
     align-items: center;
-    gap: 0.6rem;
-    font-weight: 600;
+    gap: 0.75rem;
+    padding: 0.7rem 1rem;
+  }
+
+  small {
+    display: block;
+    color: var(--muted);
   }
 }
 
 .logo {
   width: 2.25rem;
+  flex-shrink: 0;
   font-size: 0.85rem;
-}
-
-.progreso {
-  margin: 0 0 1.5rem;
-  color: var(--muted);
-  max-width: 70ch;
-}
-
-// The one celebratory moment in the app: the champion reveal
-.campeon {
-  display: flex;
-  align-items: center;
-  gap: 1.5rem;
-  padding: 1.5rem;
-  margin-bottom: 2rem;
-  background: linear-gradient(
-    100deg,
-    color-mix(in srgb, var(--oro) 22%, var(--panel)),
-    var(--panel) 60%
-  );
-  border-left: 6px solid var(--oro);
-  animation: revelar 0.6s ease-out both;
-
-  .retrato {
-    width: 7rem;
-    flex-shrink: 0;
-    font-size: 2.5rem;
-    outline: 3px solid var(--oro);
-  }
-
-  p {
-    margin: 0;
-  }
-}
-
-.titulo-campeon {
-  font-weight: 600;
-  color: var(--oro);
-}
-
-.nick-campeon {
-  display: inline-block;
-  margin: 0.35rem 0 0.5rem -0.3rem !important;
-  padding: 0.1rem 1rem;
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: clamp(1.8rem, 5vw, 2.8rem);
-  line-height: 1.2;
-  color: var(--fondo);
-  background: var(--oro);
-  transform: skewX(-12deg);
 }
 
 .nota {
   color: var(--muted);
 }
 
-@keyframes revelar {
+// The champion reveal: the seal is pressed, then the name rises in gold
+.campeon {
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+  padding: 2rem 2.5rem;
+  margin-bottom: 1.5rem;
+  background:
+    radial-gradient(ellipse at 15% 50%, rgb(184 145 58 / 0.35), transparent 60%), var(--panel);
+
+  p {
+    margin: 0;
+  }
+}
+
+.sello-grande {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 7rem;
+  height: 7rem;
+  font-size: 3.2rem;
+  color: #f0c9b8;
+  background: radial-gradient(circle at 35% 30%, var(--rojo-vivo), var(--rojo) 60%, #4d0c0c);
+  border-radius: 50% 46% 52% 48%;
+  box-shadow:
+    0 0 0 4px #5c1010,
+    0 6px 14px rgb(0 0 0 / 0.7);
+  animation: estampar 0.6s cubic-bezier(0.3, 1.6, 0.5, 1) 0.2s both;
+}
+
+.titulo-campeon {
+  font-weight: 700;
+  color: var(--oro-vivo);
+}
+
+.nick-campeon {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(2.6rem, 8vw, 4.5rem);
+  line-height: 1;
+  color: var(--oro-vivo);
+  text-shadow: 0 3px 0 #000;
+  animation: alzar 0.7s ease-out 0.6s both;
+}
+
+@keyframes alzar {
   from {
     opacity: 0;
-    transform: translateX(-1.5rem);
+    transform: translateY(0.75rem);
+    filter: brightness(2);
   }
 }
 
@@ -135,5 +127,6 @@ h2 {
   .campeon {
     flex-direction: column;
     align-items: flex-start;
+    padding: 1.5rem;
   }
 }

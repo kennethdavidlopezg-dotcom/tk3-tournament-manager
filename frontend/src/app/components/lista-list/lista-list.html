@@ -1,11 +1,12 @@
 <header class="cabecera">
   <div>
-    <h1>Mis listas de ejército</h1>
+    <h1>Mis ejércitos</h1>
     <p class="subtitulo">
-      Warhammer 40K, 10ª edición. Puedes guardar borradores aunque no sean válidos.
+      Reúne tus fuerzas de la 10ª edición. Solo un ejército sellado como válido puede inscribirse en
+      un torneo.
     </p>
   </div>
-  <a class="boton boton-principal" routerLink="/listas/nueva">Crear lista</a>
+  <a class="boton boton-principal" routerLink="/listas/nueva">Reunir ejército</a>
 </header>
 
 @if (error(); as mensaje) {
@@ -16,25 +17,25 @@
 }
 
 @if (cargando()) {
-  <p class="estado" aria-live="polite">Cargando listas…</p>
+  <p class="estado" aria-live="polite">Consultando los archivos…</p>
 } @else if (!listas().length && !error()) {
   <div class="estado">
-    <p>Todavía no tienes listas.</p>
-    <a class="boton boton-principal" routerLink="/listas/nueva">Crear la primera</a>
+    <p>Todavía no has reunido ningún ejército.</p>
+    <a class="boton boton-principal" routerLink="/listas/nueva">Reunir el primero</a>
   </div>
 } @else {
   <ul class="listas">
     @for (l of listas(); track l.id) {
-      <li class="lista">
+      <li class="lista placa">
         <a class="nombre" [routerLink]="['/listas', l.id, 'editar']">{{ l.nombre }}</a>
-        <span class="dato">{{ l.faccion }}</span>
-        <span class="dato" [class.excedida]="l.puntos > l.limite_puntos"
-          >{{ l.puntos }} / {{ l.limite_puntos }} pts</span
-        >
-        <span class="validez" [attr.data-valida]="l.es_valida" [title]="l.errores.join('. ')">
-          {{ l.es_valida ? 'Válida' : 'Borrador' }}
+        <span class="faccion">{{ l.faccion }}</span>
+        <span class="puntos" [class.excedida]="l.puntos > l.limite_puntos">
+          {{ l.puntos }} <small>de {{ l.limite_puntos }} pts</small>
         </span>
-        <button type="button" class="boton boton-secundario" (click)="borrar(l)">Borrar</button>
+        <span class="sello" [class.vacio]="!l.es_valida" [title]="l.errores.join('. ')">
+          {{ l.es_valida ? 'Válido' : 'Borrador' }}
+        </span>
+        <button type="button" class="boton boton-secundario" (click)="borrar(l)">Disolver</button>
       </li>
     }
   </ul>

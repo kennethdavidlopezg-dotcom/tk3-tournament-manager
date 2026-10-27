@@ -1,12 +1,12 @@
 <div class="cuadro" role="region" aria-label="Cuadro del torneo" tabindex="0">
   @for (ronda of rondas(); track ronda.numero; let ultima = $last) {
-    <section class="ronda" [class.ultima]="ultima">
+    <section class="ronda" [class.ultima]="ultima" [style.--i]="ronda.numero - 1">
       <h3>{{ ronda.nombre }}</h3>
       <ol class="combates">
         @for (casilla of ronda.casillas; track $index) {
           <li
             class="combate"
-            [class.pendiente]="casilla.combate?.estado !== 'finalizado' && casilla.combate"
+            [class.abierto]="casilla.combate && casilla.combate.estado !== 'finalizado'"
             [class.prevista]="!casilla.combate"
             [class.bye]="casilla.combate?.es_bye"
           >
@@ -16,9 +16,9 @@
                 context: { id: casilla.participante1_id, combate: casilla.combate }
               "
             />
-            <span class="vs" aria-hidden="true">VS</span>
+            <span class="vs" aria-hidden="true">contra</span>
             @if (casilla.combate?.es_bye) {
-              <div class="plaza vacia">BYE (pase directo)</div>
+              <div class="plaza vacia">Pase directo</div>
             } @else {
               <ng-container
                 *ngTemplateOutlet="
@@ -29,16 +29,6 @@
             }
             @if (casilla.combate?.estado === 'reportado') {
               <p class="por-confirmar">Resultado por confirmar</p>
-            }
-            @if (accionPartida(casilla.combate); as accion) {
-              <button
-                type="button"
-                class="boton boton-principal jugar"
-                [disabled]="ocupado()"
-                (click)="jugar.emit(casilla.combate!.id)"
-              >
-                {{ accion }}
-              </button>
             }
           </li>
         }
@@ -55,9 +45,14 @@
       [class.eliminado]="ganador(combate) !== null && ganador(combate) !== p.id"
     >
       <app-participante-logo class="logo" [logo]="p.logo" [nick]="p.nick" />
-      <span class="nick">{{ p.nick }}</span>
+      <span class="nick">
+        {{ p.nick }}
+        @if (p.faccion) {
+          <small>{{ p.faccion }}</small>
+        }
+      </span>
       @if (ganador(combate) === p.id && !combate?.es_bye) {
-        <span class="marca-ganador">Gana</span>
+        <span class="sello estampar victoria" title="Victoria"><span>Victoria</span></span>
       }
     </div>
   } @else {

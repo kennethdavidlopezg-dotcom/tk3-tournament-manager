@@ -96,35 +96,25 @@ describe('Cuadro', () => {
 
     expect(el.querySelector('.por-confirmar')).not.toBeNull();
     expect(el.querySelector('.ultima .combate')?.textContent).not.toContain('P3');
-    expect(el.querySelectorAll('.marca-ganador').length).toBe(0);
+    expect(el.querySelectorAll('.victoria').length).toBe(0);
   });
 
-  it('offers to play card fights to a user who controls a side', async () => {
-    const fixture = TestBed.createComponent(Cuadro);
-    fixture.componentRef.setInput('torneo', { ...torneo, modo_juego: 'cartas' });
-    fixture.componentRef.setInput('usuarioId', 'u3');
-    const jugados: number[] = [];
-    fixture.componentInstance.jugar.subscribe((id) => jugados.push(id));
-    await fixture.whenStable();
-    const boton = (fixture.nativeElement as HTMLElement).querySelector(
-      '.jugar',
-    ) as HTMLButtonElement;
-    expect(boton.textContent?.trim()).toBe('Jugar');
-    boton.click();
-    expect(jugados).toEqual([2]);
-  });
-
-  it('lets spectators watch a card game already started', async () => {
-    const conPartida = {
+  it('seals the winner of a confirmed fight', async () => {
+    const confirmado = {
       ...torneo,
-      modo_juego: 'cartas' as const,
-      combates: [torneo.combates[0], { ...torneo.combates[1], partida_id: 9 }],
+      combates: [
+        torneo.combates[0],
+        { ...torneo.combates[1], estado: 'finalizado' as const, ganador_id: 3 },
+      ],
     };
     const fixture = TestBed.createComponent(Cuadro);
-    fixture.componentRef.setInput('torneo', conPartida);
-    fixture.componentRef.setInput('usuarioId', 'otro');
+    fixture.componentRef.setInput('torneo', confirmado);
     await fixture.whenStable();
-    const boton = (fixture.nativeElement as HTMLElement).querySelector('.jugar');
-    expect(boton?.textContent?.trim()).toBe('Ver partida');
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.querySelectorAll('.victoria').length).toBe(1);
+    const ganadores = [...el.querySelectorAll('.ganador')].map((g) => g.textContent);
+    expect(ganadores.some((g) => g?.includes('P3'))).toBe(true);
+    expect(el.querySelector('.ultima .combate')?.textContent).toContain('P3');
   });
 });

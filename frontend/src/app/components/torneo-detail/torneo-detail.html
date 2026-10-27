@@ -1,25 +1,25 @@
-<a class="volver" routerLink="/torneos">Volver a torneos</a>
+<a class="volver" routerLink="/torneos">Torneos</a>
 
 @if (cargando()) {
-  <p class="estado" aria-live="polite">Cargando torneo…</p>
+  <p class="estado" aria-live="polite">Consultando los archivos…</p>
 } @else if (torneo(); as t) {
   <header class="cabecera">
     <div>
       <h1>{{ t.nombre }}</h1>
       <p class="subtitulo">
-        Warhammer 40K {{ t.edicion }} · {{ t.limite_puntos }} puntos · {{ t.num_participantes
-        }}{{ t.max_jugadores ? ' / ' + t.max_jugadores : '' }} jugadores
+        {{ nombreBatalla(t.limite_puntos) }} de {{ t.limite_puntos }} puntos,
+        {{ t.num_participantes }}{{ t.max_jugadores ? ' de ' + t.max_jugadores : '' }} jugadores
         @if (t.fecha_inicio) {
-          · empieza el {{ t.fecha_inicio | date: 'd MMM y' }}
-        }
-        @if (t.cuadro_generado) {
-          · cuadro de {{ t.total_rondas }} {{ t.total_rondas === 1 ? 'ronda' : 'rondas' }}
+          <br />Batalla el {{ t.fecha_inicio | date: 'EEEE d MMMM y' }}
         }
       </p>
-      @if (t.descripcion) {
-        <p class="descripcion">{{ t.descripcion }}</p>
-      }
     </div>
+    @if (progreso(); as p) {
+      <p class="sello oro">
+        {{ p.ronda }}:
+        {{ p.pendientes === 1 ? 'queda 1 combate' : 'quedan ' + p.pendientes + ' combates' }}
+      </p>
+    }
   </header>
 
   @if (error(); as mensaje) {
@@ -27,25 +27,16 @@
   }
 
   @if (campeon(); as c) {
-    <section class="campeon" aria-live="polite">
-      <app-participante-logo class="retrato" [logo]="c.logo" [nick]="c.nick" />
+    <section class="campeon placa" aria-live="polite">
+      <span class="sello-grande" aria-hidden="true">✠</span>
       <div>
-        <p class="titulo-campeon">Campeón del torneo</p>
+        <p class="titulo-campeon">Campeón de la cruzada</p>
         <p class="nick-campeon">{{ c.nick }}</p>
-        <p class="nota">El torneo está finalizado y ya no admite cambios.</p>
+        @if (c.faccion) {
+          <p class="nota">{{ c.faccion }}, con {{ c.lista_nombre }}</p>
+        }
       </div>
     </section>
-  } @else if (progreso(); as p) {
-    <p class="progreso">
-      {{ p.ronda }}:
-      {{ p.pendientes === 1 ? 'queda 1 combate' : 'quedan ' + p.pendientes + ' combates' }}.
-      @if (t.modo_juego === 'cartas') {
-        Cada combate se decide con una partida de cartas: pulsa «Jugar» en los tuyos.
-      } @else {
-        Cada jugador reporta su resultado y lo confirma el rival o el organizador.
-      }
-      Al completar la ronda se genera la siguiente.
-    </p>
   }
 
   @if (t.cuadro_generado) {
@@ -57,112 +48,97 @@
       (confirmar)="confirmar($event)"
       (rechazar)="rechazar($event)"
     />
-    <app-cuadro
-      [torneo]="t"
-      [ocupado]="procesando()"
-      [usuarioId]="auth.usuario()?.id ?? null"
-      (jugar)="abrirPartida($event)"
-    />
+    <h2>Cuadro</h2>
+    <app-cuadro [torneo]="t" />
     <app-historial [torneo]="t" />
   } @else {
-    <section class="sin-cuadro">
-      @if (t.estado === 'inscripcion') {
-        <div class="inscripcion">
-          @if (!auth.usuario()) {
-            <p>
-              <a routerLink="/login">Entra</a> con tu cuenta para inscribirte con una de tus listas.
-            </p>
-          } @else if (inscrito(); as yo) {
-            <p>
-              Estás inscrito
-              @if (yo.lista_nombre) {
-                con <strong>{{ yo.lista_nombre }}</strong> ({{ yo.faccion }},
-                {{ yo.lista_puntos }} pts)
+    <div class="preparacion">
+      <section class="inscripcion placa" aria-labelledby="titulo-inscripcion">
+        <h2 id="titulo-inscripcion">Tu ejército</h2>
+        @if (!auth.usuario()) {
+          <p><a routerLink="/login">Entra</a> para inscribirte con uno de tus ejércitos.</p>
+        } @else if (inscrito(); as yo) {
+          <p class="sello">Inscrito con {{ yo.lista_nombre ?? 'tu jugador' }}</p>
+          @if (yo.faccion) {
+            <p class="nota">{{ yo.faccion }}, {{ yo.lista_puntos }} puntos</p>
+          }
+          <button
+            type="button"
+            class="boton boton-secundario"
+            [disabled]="procesando()"
+            (click)="retirarse()"
+          >
+            Retirarme
+          </button>
+        } @else if (completo()) {
+          <p>No quedan plazas.</p>
+        } @else if (listasAptas().length) {
+          <label for="lista">Elige con qué ejército luchas</label>
+          <div class="elegir-lista">
+            <select id="lista" #lista>
+              @for (l of listasAptas(); track l.id) {
+                <option [value]="l.id">{{ l.nombre }} ({{ l.faccion }}, {{ l.puntos }} pts)</option>
               }
-              .
-            </p>
+            </select>
             <button
               type="button"
-              class="boton boton-secundario"
+              class="boton boton-principal"
               [disabled]="procesando()"
-              (click)="retirarse()"
+              (click)="inscribirse(lista.value)"
             >
-              Retirarme
+              Inscribirme
             </button>
-          } @else if (completo()) {
-            <p>El torneo está completo.</p>
-          } @else if (listasAptas().length) {
-            <label for="lista"
-              >Inscríbete con una lista válida de hasta {{ t.limite_puntos }} pts</label
-            >
-            <div class="elegir-lista">
-              <select id="lista" #lista>
-                @for (l of listasAptas(); track l.id) {
-                  <option [value]="l.id">
-                    {{ l.nombre }} · {{ l.faccion }} · {{ l.puntos }} pts
-                  </option>
-                }
-              </select>
-              <button
-                type="button"
-                class="boton boton-principal"
-                [disabled]="procesando()"
-                (click)="inscribirse(lista.value)"
-              >
-                Inscribirme
-              </button>
-            </div>
-          } @else {
-            <p>
-              No tienes ninguna lista válida de la {{ t.edicion }} de hasta {{ t.limite_puntos }}
-              puntos.
-            </p>
-            <a class="boton boton-secundario" routerLink="/listas/nueva">Crear una lista</a>
-          }
-        </div>
-      }
+          </div>
+        } @else {
+          <p>
+            Necesitas un ejército válido de hasta {{ t.limite_puntos }} puntos para inscribirte.
+          </p>
+          <a class="boton boton-principal" routerLink="/listas/nueva">Crear ejército</a>
+        }
+      </section>
 
-      <div class="generar">
-        <p>
-          Al generar el cuadro se cierran las inscripciones y la primera ronda se sortea al azar.
-          @if (byes()) {
-            Habrá {{ byes() }} {{ byes() === 1 ? 'BYE' : 'BYEs' }}:
-            {{ byes() === 1 ? 'un participante pasa' : 'esos participantes pasan' }}
-            directamente a la segunda ronda.
-          }
-        </p>
-        @if (esCreador()) {
+      @if (esCreador()) {
+        <section class="organizar placa" aria-labelledby="titulo-organizar">
+          <h2 id="titulo-organizar">Organizas este torneo</h2>
+          <p>
+            Cuando estén todos, cierra la inscripción: los emparejamientos se sortean al azar.
+            @if (byes()) {
+              {{ byes() === 1 ? 'Un jugador pasará' : byes() + ' jugadores pasarán' }} directamente
+              a la segunda ronda.
+            }
+          </p>
           <button
             type="button"
             class="boton boton-principal"
             [disabled]="procesando() || t.num_participantes < 2"
             (click)="generarCuadro()"
           >
-            {{ procesando() ? 'Generando…' : 'Cerrar inscripciones y generar cuadro' }}
+            {{ procesando() ? 'Sorteando…' : 'Cerrar inscripción y sortear' }}
           </button>
-        } @else {
-          <p class="nota">Solo quien creó el torneo puede generar el cuadro.</p>
-        }
-      </div>
-
-      <h2>Inscritos</h2>
-      @if (!t.participantes.length) {
-        <p class="estado">Todavía no hay nadie inscrito.</p>
+          @if (t.num_participantes < 2) {
+            <p class="nota">Hacen falta al menos 2 jugadores.</p>
+          }
+        </section>
       }
-      <ul class="inscritos">
-        @for (p of t.participantes; track p.id) {
-          <li>
-            <app-participante-logo class="logo" [logo]="p.logo" [nick]="p.nick" />
-            <span>
-              {{ p.nick }}
-              @if (p.lista_nombre) {
-                <small class="lista">{{ p.faccion }} · {{ p.lista_puntos }} pts</small>
-              }
-            </span>
-          </li>
-        }
-      </ul>
-    </section>
+    </div>
+
+    <h2>Inscritos</h2>
+    @if (!t.participantes.length) {
+      <p class="nota">Nadie ha respondido a la llamada todavía.</p>
+    }
+    <ul class="inscritos">
+      @for (p of t.participantes; track p.id) {
+        <li class="placa">
+          <app-participante-logo class="logo" [logo]="p.logo" [nick]="p.nick" />
+          <span>
+            <strong>{{ p.nick }}</strong>
+            @if (p.lista_nombre) {
+              <small>{{ p.faccion }}, {{ p.lista_puntos }} pts</small>
+            }
+          </span>
+        </li>
+      }
+    </ul>
   }
 } @else if (error(); as mensaje) {
   <div class="aviso aviso-error" role="alert">

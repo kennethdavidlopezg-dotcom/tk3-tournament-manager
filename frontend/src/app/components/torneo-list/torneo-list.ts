@@ -1,6 +1,7 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
+import { nombreBatalla } from '../../models/lista';
 import { TorneoResumen } from '../../models/torneo';
 import { TorneoService } from '../../services/torneo.service';
 import { mensajeError } from '../../services/mensaje-error';
@@ -36,6 +37,8 @@ export class TorneoList implements OnInit {
       },
     });
   }
+
+  protected readonly nombreBatalla = nombreBatalla;
 
   protected estado(t: TorneoResumen): string {
     if (t.estado === 'finalizado') {

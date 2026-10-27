@@ -1,115 +1,53 @@
-<a class="volver" routerLink="/torneos">Volver a torneos</a>
+<a class="volver" routerLink="/torneos">Torneos</a>
 
-<h1>Nuevo torneo</h1>
+<h1>Convocar un torneo</h1>
+<p class="subtitulo">
+  Eliminación directa de Warhammer 40K, 10ª edición. Los jugadores se inscriben con su ejército y tú
+  cierras la inscripción cuando quieras empezar.
+</p>
 
 <form class="formulario" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
   <div class="campo">
-    <label for="nombre">Nombre del torneo</label>
-    <input id="nombre" type="text" formControlName="nombre" maxlength="255" autocomplete="off" />
+    <label for="nombre">Nombre</label>
+    <input
+      id="nombre"
+      type="text"
+      formControlName="nombre"
+      maxlength="255"
+      autocomplete="off"
+      placeholder="Cruzada de Noviembre"
+    />
     @if (form.controls.nombre.touched && form.controls.nombre.invalid) {
-      <p class="error-campo">Escribe un nombre para el torneo.</p>
+      <p class="error-campo">Ponle un nombre al torneo.</p>
     }
   </div>
 
-  <div class="campo">
-    <label for="descripcion">Descripción (opcional)</label>
-    <textarea id="descripcion" formControlName="descripcion" maxlength="2000" rows="3"></textarea>
-  </div>
-
-  <div class="ajustes">
-    <div class="campo">
-      <label for="limite">Límite de puntos de las listas</label>
-      <input id="limite" type="number" formControlName="limite_puntos" min="1" step="50" />
-      @if (form.controls.limite_puntos.touched && form.controls.limite_puntos.invalid) {
-        <p class="error-campo">Entre 1 y 10000 puntos.</p>
-      }
-    </div>
-    <div class="campo">
-      <label for="maximo">Máximo de jugadores (opcional)</label>
-      <input id="maximo" type="number" formControlName="max_jugadores" min="2" max="256" />
-      @if (form.controls.max_jugadores.touched && form.controls.max_jugadores.invalid) {
-        <p class="error-campo">Entre 2 y 256 jugadores.</p>
-      }
-    </div>
-    <div class="campo">
-      <label for="fecha">Fecha de inicio (opcional)</label>
-      <input id="fecha" type="date" formControlName="fecha_inicio" />
-    </div>
-  </div>
-  <p class="nota-edicion">
-    Warhammer 40K, 10ª edición, eliminación directa. Los jugadores con cuenta se inscriben ellos
-    mismos con una de sus listas; abajo puedes añadir jugadores locales sin cuenta.
-  </p>
-
-  <fieldset class="modo">
-    <legend>Cómo se decide cada combate</legend>
-    <label class="opcion-modo" [class.elegida]="form.controls.modo_juego.value === 'manual'">
-      <input type="radio" formControlName="modo_juego" value="manual" />
-      <span>
-        <strong>Lo registra el organizador</strong>
-        <small>Tú marcas el ganador de cada combate.</small>
-      </span>
-    </label>
-    <label class="opcion-modo" [class.elegida]="form.controls.modo_juego.value === 'cartas'">
-      <input type="radio" formControlName="modo_juego" value="cartas" />
-      <span>
-        <strong>Partida de cartas Dragon Ball</strong>
-        <small
-          >Cada combate se juega con un mazo aleatorio, en este dispositivo o online si los dos
-          jugadores tienen cuenta.</small
-        >
-      </span>
-    </label>
-  </fieldset>
-
-  <fieldset class="seleccion">
-    <legend>Jugadores locales (opcional)</legend>
-    <div class="barra-seleccion">
-      <p class="cuenta" aria-live="polite">
-        {{ seleccion().size }} seleccionados
-        @if (resumen(); as r) {
-          <span class="detalle"
-            >: cuadro de {{ r.plazas }} plazas, {{ r.rondas }}
-            {{ r.rondas === 1 ? 'ronda' : 'rondas' }}
-            @if (r.byes) {
-              y {{ r.byes }} {{ r.byes === 1 ? 'BYE' : 'BYEs' }} (pase directo a la siguiente ronda)
-            }
-          </span>
-        }
-      </p>
-      @if (activos().length) {
-        <div class="acciones-seleccion">
-          <button type="button" class="boton boton-secundario" (click)="seleccionarTodos()">
-            Seleccionar todos
-          </button>
-          <button type="button" class="boton boton-secundario" (click)="quitarTodos()">
-            Quitar todos
-          </button>
-        </div>
-      }
-    </div>
-
-    @if (cargando()) {
-      <p class="estado" aria-live="polite">Cargando participantes activos…</p>
-    } @else if (!activos().length) {
-      <div class="estado">
-        <p>No hay participantes activos. Los jugadores pueden inscribirse después con su cuenta.</p>
-        <a class="boton boton-principal" routerLink="/participantes">Ir a participantes</a>
-      </div>
-    } @else {
-      <ul class="opciones">
-        @for (p of activos(); track p.id) {
-          <li>
-            <label class="opcion" [class.elegida]="seleccion().has(p.id)">
-              <input type="checkbox" [checked]="seleccion().has(p.id)" (change)="alternar(p.id)" />
-              <app-participante-logo class="mini" [logo]="p.logo" [nick]="p.nick" />
-              <span class="nick">{{ p.nick }}</span>
-            </label>
-          </li>
-        }
-      </ul>
+  <fieldset class="opciones">
+    <legend>Tamaño de batalla</legend>
+    @for (t of tamanos; track t.puntos) {
+      <label>
+        <input type="radio" formControlName="limite_puntos" [value]="t.puntos" />
+        <strong>{{ t.nombre }}</strong>
+        <small>{{ t.puntos }} puntos · {{ t.descripcion }}</small>
+      </label>
     }
   </fieldset>
+
+  <fieldset class="opciones">
+    <legend>Plazas</legend>
+    @for (p of plazas; track p) {
+      <label class="plaza">
+        <input type="radio" formControlName="max_jugadores" [value]="p" />
+        <strong>{{ p }}</strong>
+        <small>jugadores</small>
+      </label>
+    }
+  </fieldset>
+
+  <div class="campo fecha">
+    <label for="fecha">Fecha de la batalla (opcional)</label>
+    <input id="fecha" type="date" formControlName="fecha_inicio" />
+  </div>
 
   @if (error(); as mensaje) {
     <div class="aviso aviso-error" role="alert">{{ mensaje }}</div>
@@ -117,7 +55,7 @@
 
   <div class="pie">
     <button type="submit" class="boton boton-principal" [disabled]="guardando()">
-      {{ guardando() ? 'Creando…' : 'Crear torneo' }}
+      {{ guardando() ? 'Convocando…' : 'Convocar torneo' }}
     </button>
     <a class="boton boton-secundario" routerLink="/torneos">Cancelar</a>
   </div>
