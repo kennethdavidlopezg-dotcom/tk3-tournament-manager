@@ -1,0 +1,232 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import {
+  Accion,
+  AccionesDisponibles,
+  Batalla as BatallaModelo,
+  Casilla,
+  UnidadBatalla,
+} from '../../models/batalla';
+import { BatallaService } from '../../services/batalla.service';
+import { mensajeError } from '../../services/mensaje-error';
+import { centro, puntosHex, textoEvento } from './batalla-texto';
+
+const RADIO = 30;
+
+@Component({
+  selector: 'app-batalla',
+  imports: [RouterLink],
+  templateUrl: './batalla.html',
+  styleUrl: './batalla.scss',
+})
+export class Batalla implements OnInit {
+  private readonly service = inject(BatallaService);
+
+  /** Route parameter. */
+  readonly id = input.required<string>();
+
+  protected readonly batalla = signal<BatallaModelo | null>(null);
+  protected readonly seleccion = signal<string | null>(null);
+  protected readonly acciones = signal<AccionesDisponibles | null>(null);
+  protected readonly enviando = signal(false);
+  protected readonly error = signal<string | null>(null);
+
+  protected readonly estado = computed(() => this.batalla()?.estado ?? null);
+  protected readonly radio = RADIO;
+
+  /** The viewer plays the side whose turn it is. */
+  protected readonly miTurno = computed(() => {
+    const b = this.batalla();
+    return !!b && b.estado.estado === 'en_juego' && b.mis_bandos.includes(b.estado.bando_activo);
+  });
+
+  protected readonly dimensiones = computed(() => {
+    const e = this.estado();
+    if (!e) {
+      return { ancho: 0, alto: 0 };
+    }
+    return {
+      ancho: Math.sqrt(3) * RADIO * (e.tablero.ancho + 0.5),
+      alto: RADIO * (2 + 1.5 * (e.tablero.alto - 1)),
+    };
+  });
+
+  protected readonly celdas = computed(() => {
+    const e = this.estado();
+    if (!e) {
+      return [];
+    }
+    const alcanzables = new Set((this.acciones()?.mover ?? []).map(clave));
+    const objetivos = new Set(e.tablero.objetivos.map(clave));
+    const celdas = [];
+    for (let fila = 0; fila < e.tablero.alto; fila++) {
+      for (let col = 0; col < e.tablero.ancho; col++) {
+        const k = `${col},${fila}`;
+        const [x, y] = centro(col, fila, RADIO);
+        celdas.push({
+          clave: k,
+          casilla: [col, fila] as Casilla,
+          x,
+          y,
+          puntos: puntosHex(x, y, RADIO - 1),
+          terreno: e.tablero.terreno[k] ?? null,
+          objetivo: objetivos.has(k),
+          alcanzable: alcanzables.has(k),
+        });
+      }
+    }
+    return celdas;
+  });
+
+  protected readonly unidades = computed(() => {
+    const e = this.estado();
+    const acciones = this.acciones();
+    return (e?.unidades ?? [])
+      .filter((u) => u.miniaturas_vivas > 0)
+      .map((u) => {
+        const [x, y] = centro(u.posicion[0], u.posicion[1], RADIO);
+        return {
+          unidad: u,
+          x,
+          y,
+          etiqueta: u.id.split('-')[1],
+          vida: (u.miniaturas_vivas - 1 + u.herida_actual / u.heridas) / u.miniaturas,
+          disparable: !!acciones?.disparar.includes(u.id),
+          atacable: !!acciones?.combatir.includes(u.id),
+          gastada: e!.bando_activo === u.bando && u.ha_atacado,
+        };
+      });
+  });
+
+  protected readonly seleccionada = computed<UnidadBatalla | null>(
+    () => this.estado()?.unidades.find((u) => u.id === this.seleccion()) ?? null,
+  );
+
+  protected readonly registro = computed(() => {
+    const b = this.batalla();
+    return b ? [...b.eventos].reverse().map((e) => ({ id: e.secuencia, texto: textoEvento(e, b.estado) })) : [];
+  });
+
+  protected readonly fuerzas = computed(() =>
+    ([1, 2] as const).map((bando) => {
+      const b = this.batalla();
+      const vivas = (b?.estado.unidades ?? []).filter((u) => u.bando === bando && u.miniaturas_vivas > 0);
+      const datos = b?.bandos.find((x) => x.bando === bando);
+      return {
+        bando,
+        nombre: datos?.nick ?? datos?.lista_nombre ?? `Bando ${bando}`,
+        faccion: datos?.faccion ?? '',
+        puntos: b?.estado.puntos[bando - 1] ?? 0,
+        unidades: vivas.length,
+      };
+    }),
+  );
+
+  ngOnInit(): void {
+    this.cargar();
+  }
+
+  protected cargar(): void {
+    this.service.obtener(Number(this.id())).subscribe({
+      next: (b) => this.mostrar(b),
+      error: (err) => this.error.set(mensajeError(err)),
+    });
+  }
+
+  protected tocarUnidad(u: UnidadBatalla): void {
+    const acciones = this.acciones();
+    const elegida = this.seleccion();
+    if (elegida && acciones?.combatir.includes(u.id)) {
+      this.enviar({ tipo: 'combatir', unidad: elegida, objetivo: u.id });
+    } else if (elegida && acciones?.disparar.includes(u.id)) {
+      this.enviar({ tipo: 'disparar', unidad: elegida, objetivo: u.id });
+    } else {
+      this.elegir(u);
+    }
+  }
+
+  protected tocarCasilla(casilla: Casilla, alcanzable: boolean): void {
+    const elegida = this.seleccion();
+    if (elegida && alcanzable) {
+      this.enviar({ tipo: 'mover', unidad: elegida, destino: casilla });
+    }
+  }
+
+  protected terminarTurno(): void {
+    this.enviar({ tipo: 'terminar_turno' });
+  }
+
+  protected rendirse(): void {
+    if (confirm('¿Rendirte? El rival gana la batalla.')) {
+      this.enviar({ tipo: 'rendirse' });
+    }
+  }
+
+  protected teclaUnidad(evento: KeyboardEvent, u: UnidadBatalla): void {
+    if (evento.key === 'Enter' || evento.key === ' ') {
+      evento.preventDefault();
+      this.tocarUnidad(u);
+    }
+  }
+
+  protected teclaCasilla(evento: KeyboardEvent, casilla: Casilla, alcanzable: boolean): void {
+    if (evento.key === 'Enter' || evento.key === ' ') {
+      evento.preventDefault();
+      this.tocarCasilla(casilla, alcanzable);
+    }
+  }
+
+  private elegir(u: UnidadBatalla): void {
+    this.seleccion.set(u.id);
+    this.acciones.set(null);
+    const b = this.batalla();
+    if (!b || !this.miTurno() || u.bando !== b.estado.bando_activo) {
+      return;
+    }
+    this.service.acciones(b.id, u.id).subscribe({
+      next: (a) => this.seleccion() === u.id && this.acciones.set(a),
+      error: (err) => this.error.set(mensajeError(err)),
+    });
+  }
+
+  private enviar(accion: Accion): void {
+    const b = this.batalla();
+    if (!b || this.enviando()) {
+      return;
+    }
+    this.enviando.set(true);
+    this.error.set(null);
+    this.service.actuar(b.id, b.version, accion).subscribe({
+      next: (nueva) => {
+        this.enviando.set(false);
+        this.mostrar(nueva);
+      },
+      error: (err: HttpErrorResponse) => {
+        this.enviando.set(false);
+        this.error.set(mensajeError(err));
+        // Someone else moved first: show the authoritative state
+        if (err.status === 409) {
+          this.cargar();
+        }
+      },
+    });
+  }
+
+  private mostrar(b: BatallaModelo): void {
+    const mismoTurno = this.batalla()?.estado.bando_activo === b.estado.bando_activo;
+    this.batalla.set(b);
+    const elegida =
+      mismoTurno && b.estado.unidades.find((u) => u.id === this.seleccion() && u.miniaturas_vivas > 0);
+    if (elegida) {
+      this.elegir(elegida);
+    } else {
+      this.seleccion.set(null);
+      this.acciones.set(null);
+    }
+  }
+}
+
+function clave(c: Casilla): string {
+  return `${c[0]},${c[1]}`;
+}

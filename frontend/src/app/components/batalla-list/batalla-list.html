@@ -1,0 +1,61 @@
+<header class="cabecera">
+  <div>
+    <h1>Mesa de Guerra</h1>
+    <p class="subtitulo">
+      Despliega tus ejércitos sobre la mesa holográfica y disputa batallas tácticas de cinco rondas.
+    </p>
+  </div>
+</header>
+
+@if (error(); as mensaje) {
+  <div class="aviso aviso-error" role="alert">{{ mensaje }}</div>
+}
+
+<section class="placa nueva">
+  <h2>Batalla de entrenamiento</h2>
+  @if (listas().length) {
+    <form (ngSubmit)="entrenar()">
+      <label>
+        Tu ejército
+        <select name="lista" [(ngModel)]="listaId" required>
+          @for (l of listas(); track l.id) {
+            <option [ngValue]="l.id">{{ l.nombre }} · {{ l.faccion }} · {{ l.puntos }} pts</option>
+          }
+        </select>
+      </label>
+      <label>
+        Ejército rival
+        <select name="rival" [(ngModel)]="rivalId">
+          <option [ngValue]="null">El mismo (espejo)</option>
+          @for (l of listas(); track l.id) {
+            <option [ngValue]="l.id">{{ l.nombre }} · {{ l.faccion }}</option>
+          }
+        </select>
+      </label>
+      <button type="submit" class="boton boton-principal" [disabled]="creando()">
+        {{ creando() ? 'Desplegando…' : 'Desplegar' }}
+      </button>
+    </form>
+  } @else {
+    <p class="subtitulo">
+      Necesitas un ejército con unidades. <a routerLink="/listas/nueva">Reúne uno</a>.
+    </p>
+  }
+</section>
+
+<h2>Mis batallas</h2>
+@if (cargando()) {
+  <p class="estado" aria-live="polite">Consultando los archivos…</p>
+} @else if (!batallas().length) {
+  <p class="estado">Aún no has librado ninguna batalla.</p>
+} @else {
+  <ul class="batallas">
+    @for (b of batallas(); track b.id) {
+      <li class="placa">
+        <a [routerLink]="['/batallas', b.id]">Batalla {{ b.id }}</a>
+        <span class="marcador">{{ b.puntos1 }} – {{ b.puntos2 }}</span>
+        <span class="sello" [class.vacio]="b.estado !== 'finalizada'">{{ resultado(b) }}</span>
+      </li>
+    }
+  </ul>
+}

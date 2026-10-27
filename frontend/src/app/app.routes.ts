@@ -10,6 +10,8 @@ import { Login } from './components/login/login';
 import { Registro } from './components/registro/registro';
 import { ListaList } from './components/lista-list/lista-list';
 import { ListaForm } from './components/lista-form/lista-form';
+import { BatallaList } from './components/batalla-list/batalla-list';
+import { Batalla } from './components/batalla/batalla';
 
 export const routes: Routes = [
   { path: '', redirectTo: 'torneos', pathMatch: 'full' },
@@ -54,6 +56,13 @@ export const routes: Routes = [
     canActivate: [authGuard],
     title: 'Editar ejército · TK3 Cruzada',
   },
+  {
+    path: 'batallas',
+    component: BatallaList,
+    canActivate: [authGuard],
+    title: 'Mesa de Guerra · TK3 Cruzada',
+  },
+  { path: 'batallas/:id', component: Batalla, title: 'Batalla · TK3 Cruzada' },
   { path: 'informes', component: Informes, title: 'Informes · TK3 Cruzada' },
   { path: '**', redirectTo: 'torneos' },
 ];
