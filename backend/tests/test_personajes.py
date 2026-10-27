@@ -45,4 +45,4 @@ def test_api_caida_no_escribe_nada(monkeypatch):
     db = MagicMock()
     with pytest.raises(ServicioNoDisponible):
         PersonajeService.sincronizar(db)
-    db.table.assert_not_called()
+    db.ejecutar.assert_not_called()

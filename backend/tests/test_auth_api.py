@@ -26,7 +26,7 @@ def test_registro_password_corta_422():
 
 
 def test_login_credenciales_malas_401(monkeypatch):
-    def falla(supabase, email, password):
+    def falla(db, email, password):
         raise NoAutenticado("Email o contraseña incorrectos")
 
     monkeypatch.setattr(AuthService, "iniciar_sesion", staticmethod(falla))

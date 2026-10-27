@@ -1,6 +1,7 @@
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import OperationalError
 
 from app.routers import auth, combates, informes, participantes, partidas, torneos
 from app.services.errores import (
@@ -50,6 +51,11 @@ def prohibido(request: Request, exc: Prohibido):
 @app.exception_handler(ServicioNoDisponible)
 def servicio_no_disponible(request: Request, exc: ServicioNoDisponible):
     return JSONResponse(status_code=503, content={"detail": str(exc)})
+
+@app.exception_handler(OperationalError)
+def base_datos_no_disponible(request: Request, exc: OperationalError):
+    # Connection lost or server unreachable; the driver message is not exposed
+    return JSONResponse(status_code=503, content={"detail": "La base de datos no está disponible; inténtalo de nuevo"})
 
 # Include routers
 app.include_router(auth.router)
