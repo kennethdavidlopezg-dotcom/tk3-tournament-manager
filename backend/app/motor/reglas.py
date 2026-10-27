@@ -128,6 +128,21 @@ def objetivos_controlados(estado: dict, bando: int) -> list[list[int]]:
     return controlados
 
 
+def desempate(estado: dict) -> int:
+    """Winning side of a drawn battle when a winner is required (knockout): first the side that kept
+    the larger share of its wounds, then the one controlling more objectives, then a seeded draw."""
+    def aguante(bando: int) -> float:
+        propias = [u for u in estado["unidades"] if u["bando"] == bando]
+        restantes = sum(max(0, u["miniaturas_vivas"] - 1) * u["heridas"] + u["herida_actual"] for u in propias)
+        return restantes / sum(u["miniaturas"] * u["heridas"] for u in propias)
+
+    for criterio in (aguante, lambda b: len(objetivos_controlados(estado, b))):
+        uno, dos = criterio(1), criterio(2)
+        if uno != dos:
+            return 1 if uno > dos else 2
+    return random.Random(f"desempate:{estado['semilla']}").choice((1, 2))
+
+
 def linea_de_vision(estado: dict, desde, hasta) -> bool:
     """No wall between both hexes (units and ruins do not block it)."""
     terreno = estado["tablero"]["terreno"]

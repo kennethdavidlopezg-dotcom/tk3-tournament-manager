@@ -22,6 +22,16 @@
     <div class="aviso aviso-error" role="alert">{{ mensaje }}</div>
   }
 
+  @if (batalla()?.interrumpida) {
+    <div class="aviso" role="status">
+      El organizador ha decidido este combate a mano: la batalla ya no se juega.
+    </div>
+  }
+
+  @if (batalla()?.combate_id; as combateId) {
+    <p class="pista torneo">Combate de torneo: el resultado pasa al cuadro al acabar la batalla.</p>
+  }
+
   @if (final(); as f) {
     @if (!verTablero()) {
       <section class="final placa" [class]="f.tono" role="status">
@@ -131,7 +141,7 @@
         </section>
       } @else if (miTurno()) {
         <p class="pista">Elige una de tus unidades para ver qué puede hacer.</p>
-      } @else if (e.estado === 'en_juego') {
+      } @else if (e.estado === 'en_juego' && !batalla()?.interrumpida) {
         <p class="pista">Turno del rival.@if (!conectado()) { Reconectando con la mesa… }</p>
         @if (rivalAusente()) {
           <p class="pista">Tu rival se ha desconectado. Si no vuelve en dos minutos, puedes reclamar la victoria.</p>

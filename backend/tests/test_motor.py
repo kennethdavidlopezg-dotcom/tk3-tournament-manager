@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from app.motor import AccionInvalida, acciones_disponibles, aplicar, crear_batalla, finalizar_por_desconexion
+from app.motor import AccionInvalida, acciones_disponibles, aplicar, crear_batalla, desempate, finalizar_por_desconexion
 from app.motor import hexes, ia
 from app.motor.perfiles import hexes as a_hexes
 from app.motor.perfiles import perfil_desde_catalogo, tirar
@@ -346,3 +346,17 @@ def test_ia_prefiere_combatir_al_mas_debil():
     _, eventos = ia.jugar_turno(estado)
     ataque = next(e for e in eventos if e["tipo"] == "ataque" and e["unidad"] == "1-1")
     assert ataque["cuerpo_a_cuerpo"] and ataque["objetivo"] == "2-2"
+
+
+def test_desempate_por_heridas_objetivos_y_sorteo():
+    estado = batalla(n=1)
+    estado["tablero"]["terreno"] = {}
+    colocar(estado, "1-1", [0, 0])
+    colocar(estado, "2-1", [12, 10])
+    unidad(estado, "1-1")["herida_actual"] = 1
+    assert desempate(estado) == 2
+    unidad(estado, "1-1")["herida_actual"] = 2
+    colocar(estado, "1-1", [6, 5])
+    assert desempate(estado) == 1
+    colocar(estado, "1-1", [0, 0])
+    assert desempate(estado) in (1, 2) and desempate(estado) == desempate(copy.deepcopy(estado))

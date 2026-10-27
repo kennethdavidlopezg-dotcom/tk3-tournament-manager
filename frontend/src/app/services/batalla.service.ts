@@ -27,6 +27,11 @@ export class BatallaService {
     });
   }
 
+  /** Opens (creating it the first time) the battle of a tournament fight. */
+  deCombate(combateId: number): Observable<Batalla> {
+    return this.http.post<Batalla>(`${API_URL}/combates/${combateId}/batalla`, {});
+  }
+
   obtener(id: number): Observable<Batalla> {
     return this.http.get<Batalla>(`${this.url}/${id}`);
   }

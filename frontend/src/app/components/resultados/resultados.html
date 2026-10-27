@@ -9,6 +9,21 @@
             <span class="ronda">Ronda {{ f.combate.ronda }}</span>
           </p>
 
+          @if (f.combate.estado === 'pendiente' && f.jugable && (f.juega || esCreador())) {
+            <div class="acciones mesa">
+              @if (f.combate.batalla_id) {
+                <a class="boton boton-principal" [routerLink]="['/batallas', f.combate.batalla_id]">
+                  {{ f.juega ? 'Volver a la batalla' : 'Ver la batalla' }}
+                </a>
+              } @else {
+                <button type="button" class="boton boton-principal" [disabled]="ocupado()" (click)="jugar.emit(f.combate)">
+                  Jugar en la Mesa de Guerra
+                </button>
+              }
+              <span class="nota">El resultado lo calcula el servidor al acabar la batalla.</span>
+            </div>
+          }
+
           @if (f.combate.estado === 'reportado') {
             <p class="reportado sello oro estampar">
               <span>

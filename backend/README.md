@@ -76,7 +76,8 @@ Estados: `pendiente → reportado → finalizado` (finalizado = confirmado; solo
 - `POST /combates/{id}/reporte` - Un jugador del combate reporta: `{"ganador_id": 3, "puntos_batalla1": 70, "puntos_batalla2": 40, "notas": "..."}` (puntos de 0 a 100, opcionales). Si lo envía el organizador queda confirmado
 - `POST /combates/{id}/confirmar` - El rival o el organizador confirma el resultado reportado (quien lo reportó no puede)
 - `POST /combates/{id}/rechazar` - El rival o el organizador lo descarta y el combate vuelve a `pendiente`
-- `POST /combates/{id}/resultado` - El organizador registra o corrige un resultado, confirmado al momento
+- `POST /combates/{id}/resultado` - El organizador registra o corrige un resultado, confirmado al momento. Si el combate se estaba jugando en la Mesa de Guerra, la batalla queda interrumpida
+- `POST /combates/{id}/batalla` - Abre la batalla de la Mesa de Guerra del combate y la crea la primera vez: bando 1 = participante 1, cada uno con su lista inscrita; un participante sin cuenta lo maneja el organizador. Al acabar, el servidor pasa el resultado al combate con los PV como puntos de batalla y avanza el cuadro. Un empate se desempata (el KO necesita ganador) y una victoria por desconexión queda `reportado`, a falta de que la confirme el rival o el organizador. Mientras la batalla está en juego, los jugadores no pueden reportar a mano
 
 Todas devuelven el torneo actualizado.
 

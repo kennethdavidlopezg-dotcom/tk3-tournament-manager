@@ -1,4 +1,5 @@
 import { Component, computed, input, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import {
   Combate,
   ParticipanteInscrito,
@@ -14,6 +15,9 @@ interface Fila {
   p2: ParticipanteInscrito;
   puedeReportar: boolean;
   puedeRevisar: boolean;
+  /** Both players brought a list: the fight can be played on the battle table. */
+  jugable: boolean;
+  juega: boolean;
 }
 
 export interface ResultadoEnviado {
@@ -23,6 +27,7 @@ export interface ResultadoEnviado {
 
 @Component({
   selector: 'app-resultados',
+  imports: [RouterLink],
   templateUrl: './resultados.html',
   styleUrl: './resultados.scss',
 })
@@ -33,6 +38,7 @@ export class Resultados {
   /** The organizer's result is confirmed at once; a player's waits for the rival. */
   readonly reportar = output<ResultadoEnviado>();
   readonly confirmar = output<Combate>();
+  readonly jugar = output<Combate>();
   readonly rechazar = output<Combate>();
 
   protected readonly esCreador = computed(() => {
@@ -58,7 +64,10 @@ export class Resultados {
           combate,
           p1,
           p2,
-          puedeReportar: combate.estado === 'pendiente' && (juega || this.esCreador()),
+          puedeReportar:
+            combate.estado === 'pendiente' && (this.esCreador() || (juega && !combate.batalla_id)),
+          jugable: !!p1.lista_id && !!p2.lista_id,
+          juega,
           puedeRevisar:
             combate.estado === 'reportado' &&
             (this.esCreador() || (juega && combate.reportado_por !== this.usuarioId())),
