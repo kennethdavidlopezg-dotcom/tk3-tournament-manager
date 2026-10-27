@@ -1,14 +1,18 @@
 # TK3 Tournament Manager - Backend
 
-API REST para gestión de torneos KO usando FastAPI y Supabase.
+API REST para gestión de torneos KO usando FastAPI y MariaDB.
 
 ## Configuración Inicial
 
 ### 1. Variables de entorno
 Crear archivo `.env` con:
 ```
-SUPABASE_URL=https://your-project-ref.supabase.co
-SUPABASE_KEY=sb_secret_...   # Secret key: el esquema bloquea las claves públicas
+DB_HOST=...
+DB_PORT=3306
+DB_USER=...
+DB_PASSWORD=...
+DB_NAME=...
+JWT_SECRET=...   # python -c "import secrets; print(secrets.token_urlsafe(48))"
 API_PORT=8000
 API_HOST=0.0.0.0
 ```
@@ -85,7 +89,7 @@ Leer es público. Crear o modificar exige `Authorization: Bearer <access_token>`
 - `404` recurso inexistente
 - `409` acción no permitida en el estado actual (cuadro ya generado, combate ya resuelto, torneo finalizado…)
 - `422` cuerpo de la petición con formato incorrecto (validación Pydantic)
-- `503` la API de Dragon Ball no responde (solo al crear la primera partida con el catálogo vacío)
+- `503` la base de datos no responde, o la API de Dragon Ball no responde (solo al crear la primera partida con el catálogo vacío)
 
 ### Ejemplo: Crear participante
 ```bash
@@ -137,7 +141,7 @@ backend/
 │   ├── services/        # Lógica de negocio
 │   ├── scripts/         # Sincronización del catálogo de personajes
 │   ├── auth.py          # Dependencias de sesión (usuario_actual, usuario_opcional)
-│   ├── database.py      # Cliente Supabase
+│   ├── database.py      # Conexión a MariaDB (pool y consultas preparadas)
 │   └── main.py          # Aplicación FastAPI
 ├── tests/               # Tests unitarios (pytest)
 ├── .env                 # Variables de entorno
@@ -146,10 +150,11 @@ backend/
 └── requirements-dev.txt # Dependencias de desarrollo (pytest)
 ```
 
-## Notas sobre Supabase
+## Notas sobre MariaDB
 
-- Todas las operaciones van directamente a Supabase vía API REST (supabase-py)
-- La API REST no ofrece transacciones: si falla la inscripción al crear un torneo, el torneo se elimina para no dejarlo vacío
-- Las fechas de creación/actualización las maneja Supabase automáticamente
-- RLS activo sin políticas: solo el backend (Secret key, rol `service_role`) accede a las tablas; los permisos se comprueban en la API
-- El cliente compartido usa HTTP/1.1: el HTTP/2 por defecto de supabase-py falla con peticiones simultáneas desde varios hilos
+- Toda la conexión está en `app/database.py`: pool de SQLAlchemy con PyMySQL y consultas preparadas (`:parametro`); las credenciales salen del `.env`
+- Todas las tablas usan el prefijo `tk3tm_`, porque la base de datos es compartida con otras aplicaciones
+- Cada sentencia se confirma sola (autocommit), así las peticiones simultáneas ven al momento lo que escriben las demás; si falla la inscripción al crear un torneo, el torneo se elimina para no dejarlo vacío
+- Las fechas son `TIMESTAMP` en UTC; `fecha_actualizacion` se actualiza sola con `ON UPDATE CURRENT_TIMESTAMP`
+- Cuentas propias en `tk3tm_usuarios` (contraseña con bcrypt). El access token es un JWT de 1 hora; el refresh token dura 30 días, se guarda como hash en `tk3tm_sesiones` y se rota en cada `/auth/refresh`
+- Si la base de datos no responde, la API devuelve 503

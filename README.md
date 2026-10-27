@@ -6,20 +6,20 @@ Aplicación web para crear y gestionar torneos de eliminación directa (KO): par
 |---------------|-------------------------|-------------|
 | Frontend      | Angular 21              | `frontend/` |
 | Backend       | Python · FastAPI        | `backend/`  |
-| Base de datos | Supabase (Postgres)     | `database/` |
+| Base de datos | MariaDB (remota)        | `database/` |
 
-Flujo: Angular → HTTP/JSON → API FastAPI → Supabase (Postgres + Auth). Los personajes salen de https://dragonball-api.com.
+Flujo: Angular → HTTP/JSON → API FastAPI → MariaDB. Las cuentas las gestiona la propia API (bcrypt + JWT). Los personajes salen de https://dragonball-api.com.
 
 ## Puesta en marcha
 
-1. **Base de datos**: ejecutar `database/schema.sql` entero en el SQL Editor de Supabase (borra y crea todas las tablas). Las tablas quedan cerradas a las claves públicas: el backend usa la **Secret key** (`sb_secret_...`).
+1. **Base de datos**: ejecutar `database/schema.sql` en la base MariaDB. Crea las tablas con el prefijo `tk3tm_` (la base es compartida) y no borra nada.
 2. **Backend** (puerto 8000):
    ```bash
    cd backend
    python -m venv .venv
    .venv\Scripts\activate          # Windows
    pip install -r requirements.txt
-   cp .env.example .env            # SUPABASE_URL y SUPABASE_KEY (Secret key)
+   cp .env.example .env            # DB_HOST, DB_USER, DB_PASSWORD, DB_NAME y JWT_SECRET
    python -m uvicorn app.main:app --reload --port 8000
    ```
    Documentación interactiva: http://localhost:8000/docs
