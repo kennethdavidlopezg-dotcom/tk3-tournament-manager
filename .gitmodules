@@ -1,0 +1,3 @@
+[submodule "database/openhammer"]
+	path = database/openhammer
+	url = https://github.com/EshanPrakash/openhammer-api

@@ -76,6 +76,13 @@ Leer es público. Crear o modificar exige `Authorization: Bearer <access_token>`
 - `POST /partidas/{id}/jugadas` - `{"lado": 1, "carta_id": 7, "transformar": false}`
 - `POST /partidas/{id}/abandonar` - `{"lado": 1}`: gana el rival
 
+### Unidades (Warhammer 40K)
+
+- `GET /unidades?edicion=10e&faccion=Necrons&q=warrior` - Catálogo de unidades con puntos, tramos de puntos por tamaño y atributos
+- `GET /unidades/facciones?edicion=10e` - Facciones con su número de unidades
+
+Se importan del clon de OpenHammer (`database/openhammer`) con `python -m app.scripts.importar_unidades`; para actualizar, mover el submódulo (`git submodule update --remote`) y reimportar.
+
 ### Informes
 
 - `GET /informes/participantes` - Torneos jugados/ganados, combates, victorias y derrotas por participante (ordenado por títulos y victorias; los BYEs no cuentan)
