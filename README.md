@@ -1,6 +1,6 @@
 # TK3 Cruzada – Torneos de Warhammer 40K
 
-Aplicación web para organizar torneos de Warhammer 40K: listas de ejército con el catálogo de 10ª edición, inscripción con lista, eliminación directa con BYEs o [sistema suizo](docs/sistema-suizo.md) con clasificación, resultados reportados y confirmados, campeón e informes. Incluye Mesa de Guerra, un juego táctico por turnos sobre un tablero hexagonal ([reglas](docs/reglas-mesa-de-guerra.md)); los combates de un torneo se juegan online entre los dos jugadores, sincronizados por WebSocket, y el resultado pasa solo al cuadro. También hay batallas de entrenamiento contra la IA o a dos manos ([plan](docs/plan-juego-tk3-cruzada-v2.md)).
+Aplicación web para organizar torneos de Warhammer 40K: listas de ejército con el catálogo de 10ª edición, inscripción con lista, eliminación directa con BYEs o [sistema suizo](docs/sistema-suizo.md) con clasificación, resultados reportados y confirmados, campeón y ranking global. Incluye Mesa de Guerra, un juego táctico por turnos sobre un tablero hexagonal ([reglas](docs/reglas-mesa-de-guerra.md)); los combates de un torneo se juegan online entre los dos jugadores, sincronizados por WebSocket, y el resultado pasa solo al cuadro. También hay batallas de entrenamiento contra la IA o a dos manos ([plan](docs/plan-juego-tk3-cruzada-v2.md)).
 
 | Capa          | Tecnología              | Carpeta     |
 |---------------|-------------------------|-------------|
@@ -37,7 +37,7 @@ Flujo: Angular → HTTP/JSON → API FastAPI → MariaDB. Las cuentas las gestio
 
 - Participantes con logo, activos e inactivos.
 - Torneos con cuadro KO aleatorio y BYEs, avance automático de rondas y campeón.
-- Informes por participante e historial de cada torneo.
+- Ranking global (victorias, empates, derrotas, % de victorias, torneos, títulos y mejor puesto; filtro por formato y por nick) e historial de cada torneo. Solo cuentan resultados confirmados.
 - Cuentas de usuario: registro e inicio de sesión. Quien crea un torneo lo gestiona; cada jugador con cuenta controla su propio participante.
 - Listas de ejército validadas por facción, edición y límite de puntos; inscripción en torneos con una lista.
 - Resultados con puntos de batalla: un jugador los reporta y el rival o el organizador los confirma.

@@ -9,7 +9,12 @@ export interface EstadisticaParticipante {
   torneos_ganados: number;
   combates: number;
   victorias: number;
+  empates: number;
   derrotas: number;
+  /** Over fights played; null without fights. */
+  porcentaje_victorias: number | null;
+  /** Best final place in a finished tournament. */
+  mejor_posicion: number | null;
 }
 
 export interface CombateHistorial {

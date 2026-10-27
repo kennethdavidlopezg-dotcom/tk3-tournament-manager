@@ -66,3 +66,31 @@
   filter: grayscale(1);
   opacity: 0.5;
 }
+
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 1rem 1.5rem;
+  margin-bottom: 1.25rem;
+
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    font-weight: 700;
+  }
+
+  select,
+  input[type='search'] {
+    height: 2.75rem;
+  }
+
+  .casilla {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.5rem;
+    padding-bottom: 0.6rem;
+    font-weight: 400;
+  }
+}
