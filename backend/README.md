@@ -61,13 +61,24 @@ Leer es público. Crear o modificar exige `Authorization: Bearer <access_token>`
 ### Torneos
 
 - `GET /torneos` - Listar (más reciente primero)
-- `POST /torneos` - Crear inscribiendo participantes activos: `{"nombre": "Copa", "participante_ids": [1, 2, 3], "modo_juego": "manual" | "cartas"}`. Quien lo crea es su gestor
-- `GET /torneos/{id}` - Detalle con participantes y combates
-- `POST /torneos/{id}/generar-cuadro` - Sortear la primera ronda (una sola vez, solo el creador)
+- `POST /torneos` - Crear con inscripciones abiertas: `{"nombre": "Copa", "descripcion", "edicion": "10e", "limite_puntos": 2000, "max_jugadores": 16, "fecha_inicio": "2026-11-20", "participante_ids": [], "modo_juego": "manual" | "cartas"}`. `participante_ids` son jugadores locales sin lista. Quien lo crea es el organizador
+- `GET /torneos/{id}` - Detalle con participantes (y la facción y puntos de su lista) y combates
+- `POST /torneos/{id}/inscripcion` - `{"lista_id": 4}`: el usuario inscribe a su jugador con una lista propia, válida, de la edición y dentro del límite (solo con estado `inscripcion` y plazas libres)
+- `DELETE /torneos/{id}/inscripcion` - Retirarse mientras sigan abiertas
+- `POST /torneos/{id}/generar-cuadro` - Cerrar inscripciones y sortear la primera ronda (una sola vez, solo el organizador, mínimo 2 inscritos)
+
+Estados del torneo: `inscripcion → en_curso → finalizado`. Una lista inscrita en un torneo sin terminar no se puede editar, y una lista inscrita en cualquier torneo no se puede borrar (409).
 
 ### Combates
 
-- `POST /combates/{id}/resultado` - Registrar ganador: `{"ganador_id": 3}` (solo el creador, solo en modo `manual`). Devuelve el torneo actualizado
+Estados: `pendiente → reportado → finalizado` (finalizado = confirmado; solo entonces avanza el cuadro).
+
+- `POST /combates/{id}/reporte` - Un jugador del combate reporta: `{"ganador_id": 3, "puntos_batalla1": 70, "puntos_batalla2": 40, "notas": "..."}` (puntos de 0 a 100, opcionales). Si lo envía el organizador queda confirmado
+- `POST /combates/{id}/confirmar` - El rival o el organizador confirma el resultado reportado (quien lo reportó no puede)
+- `POST /combates/{id}/rechazar` - El rival o el organizador lo descarta y el combate vuelve a `pendiente`
+- `POST /combates/{id}/resultado` - El organizador registra o corrige un resultado, confirmado al momento (solo en modo `manual`)
+
+Todas devuelven el torneo actualizado.
 - `POST /combates/{id}/partida` - Empezar la partida de cartas del combate, o devolver la ya empezada
 
 ### Partidas de cartas

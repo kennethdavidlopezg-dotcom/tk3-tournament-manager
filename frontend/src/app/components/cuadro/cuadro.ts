@@ -1,4 +1,4 @@
-import { Component, computed, effect, input, output, signal } from '@angular/core';
+import { Component, computed, input, output } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import {
   Combate,
@@ -22,11 +22,7 @@ interface Ronda {
   casillas: Casilla[];
 }
 
-export interface ResultadoElegido {
-  combate: Combate;
-  ganadorId: number;
-}
-
+/** Read-only bracket: results are reported and confirmed in the results panel. */
 @Component({
   selector: 'app-cuadro',
   imports: [NgTemplateOutlet, ParticipanteLogo],
@@ -35,41 +31,26 @@ export interface ResultadoElegido {
 })
 export class Cuadro {
   readonly torneo = input.required<TorneoDetalle>();
-  /** Disables the winner buttons while a result is being saved. */
+  /** Disables the play buttons while an action is running. */
   readonly ocupado = input(false);
-  /** Only the tournament creator records manual results. */
-  readonly puedeGestionar = input(false);
   readonly usuarioId = input<string | null>(null);
-  readonly resultado = output<ResultadoElegido>();
   /** Card mode: id of the fight whose game should be opened. */
   readonly jugar = output<number>();
 
-  /** Winner picked but not confirmed yet (results cannot be changed once saved). */
-  protected readonly propuesta = signal<ResultadoElegido | null>(null);
-
-  constructor() {
-    // A new tournament state (saved result, new round) discards any pending pick
-    effect(() => {
-      this.torneo();
-      this.propuesta.set(null);
-    });
-  }
-
-  protected readonly editable = computed(() => this.torneo().estado === 'en_curso');
-
   protected readonly modoCartas = computed(() => this.torneo().modo_juego === 'cartas');
+
+  /** Only a confirmed result decides a fight. */
+  protected ganador(combate: Combate | null): number | null {
+    return combate?.estado === 'finalizado' ? combate.ganador_id : null;
+  }
 
   private disputable(combate: Combate | null): combate is Combate {
     return (
-      this.editable() &&
+      this.torneo().estado === 'en_curso' &&
       combate?.estado === 'pendiente' &&
       combate.participante1_id !== null &&
       combate.participante2_id !== null
     );
-  }
-
-  protected esElegible(combate: Combate | null): boolean {
-    return !this.modoCartas() && this.puedeGestionar() && this.disputable(combate);
   }
 
   /** Card mode button: "Jugar" for whoever plays a side, "Ver partida" once a game exists. */
@@ -81,13 +62,6 @@ export class Cuadro {
       return 'Jugar';
     }
     return combate.partida_id ? 'Ver partida' : null;
-  }
-
-  protected confirmar(): void {
-    const propuesta = this.propuesta();
-    if (propuesta) {
-      this.resultado.emit(propuesta);
-    }
   }
 
   protected readonly participantes = computed(
@@ -112,8 +86,8 @@ export class Cuadro {
         // Fight k is fed by fights 2k-1 and 2k of the previous round
         return {
           combate: null,
-          participante1_id: anterior?.[2 * j].combate?.ganador_id ?? null,
-          participante2_id: anterior?.[2 * j + 1].combate?.ganador_id ?? null,
+          participante1_id: this.ganador(anterior?.[2 * j].combate ?? null),
+          participante2_id: this.ganador(anterior?.[2 * j + 1].combate ?? null),
         };
       });
       rondas.push({ numero, nombre: nombreRonda(numero, total_rondas), casillas });

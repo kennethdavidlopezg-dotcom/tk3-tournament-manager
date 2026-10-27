@@ -11,6 +11,36 @@
     }
   </div>
 
+  <div class="campo">
+    <label for="descripcion">Descripción (opcional)</label>
+    <textarea id="descripcion" formControlName="descripcion" maxlength="2000" rows="3"></textarea>
+  </div>
+
+  <div class="ajustes">
+    <div class="campo">
+      <label for="limite">Límite de puntos de las listas</label>
+      <input id="limite" type="number" formControlName="limite_puntos" min="1" step="50" />
+      @if (form.controls.limite_puntos.touched && form.controls.limite_puntos.invalid) {
+        <p class="error-campo">Entre 1 y 10000 puntos.</p>
+      }
+    </div>
+    <div class="campo">
+      <label for="maximo">Máximo de jugadores (opcional)</label>
+      <input id="maximo" type="number" formControlName="max_jugadores" min="2" max="256" />
+      @if (form.controls.max_jugadores.touched && form.controls.max_jugadores.invalid) {
+        <p class="error-campo">Entre 2 y 256 jugadores.</p>
+      }
+    </div>
+    <div class="campo">
+      <label for="fecha">Fecha de inicio (opcional)</label>
+      <input id="fecha" type="date" formControlName="fecha_inicio" />
+    </div>
+  </div>
+  <p class="nota-edicion">
+    Warhammer 40K, 10ª edición, eliminación directa. Los jugadores con cuenta se inscriben ellos
+    mismos con una de sus listas; abajo puedes añadir jugadores locales sin cuenta.
+  </p>
+
   <fieldset class="modo">
     <legend>Cómo se decide cada combate</legend>
     <label class="opcion-modo" [class.elegida]="form.controls.modo_juego.value === 'manual'">
@@ -33,7 +63,7 @@
   </fieldset>
 
   <fieldset class="seleccion">
-    <legend>Participantes</legend>
+    <legend>Jugadores locales (opcional)</legend>
     <div class="barra-seleccion">
       <p class="cuenta" aria-live="polite">
         {{ seleccion().size }} seleccionados
@@ -63,7 +93,7 @@
       <p class="estado" aria-live="polite">Cargando participantes activos…</p>
     } @else if (!activos().length) {
       <div class="estado">
-        <p>No hay participantes activos. Necesitas al menos 2 para crear un torneo.</p>
+        <p>No hay participantes activos. Los jugadores pueden inscribirse después con su cuenta.</p>
         <a class="boton boton-principal" routerLink="/participantes">Ir a participantes</a>
       </div>
     } @else {
@@ -78,9 +108,6 @@
           </li>
         }
       </ul>
-    }
-    @if (enviado() && seleccion().size < 2) {
-      <p class="error-campo">Selecciona al menos 2 participantes.</p>
     }
   </fieldset>
 

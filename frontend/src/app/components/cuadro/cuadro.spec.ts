@@ -10,6 +10,10 @@ const combate = (c: Partial<Combate>): Combate => ({
   participante2_id: null,
   ganador_id: null,
   estado: 'pendiente',
+  puntos_batalla1: null,
+  puntos_batalla2: null,
+  notas: null,
+  reportado_por: null,
   es_bye: false,
   partida_id: null,
   ...c,
@@ -19,6 +23,12 @@ const combate = (c: Partial<Combate>): Combate => ({
 const torneo: TorneoDetalle = {
   id: 1,
   nombre: 'Copa',
+  descripcion: null,
+  formato: 'eliminacion',
+  edicion: '10e',
+  limite_puntos: 2000,
+  max_jugadores: null,
+  fecha_inicio: null,
   estado: 'en_curso',
   modo_juego: 'manual',
   creador_id: 'creador',
@@ -36,6 +46,10 @@ const torneo: TorneoDetalle = {
     logo: null,
     activo: true,
     usuario_id: id === 3 ? 'u3' : null,
+    lista_id: null,
+    lista_nombre: null,
+    faccion: null,
+    lista_puntos: null,
   })),
   combates: [
     combate({
@@ -67,28 +81,34 @@ describe('Cuadro', () => {
     expect(el.querySelectorAll('.combate.bye').length).toBe(1);
   });
 
-  it('hides winner buttons from users who do not manage the tournament', async () => {
+  it('does not advance a reported winner until the result is confirmed', async () => {
+    const reportado = {
+      ...torneo,
+      combates: [
+        torneo.combates[0],
+        { ...torneo.combates[1], estado: 'reportado' as const, ganador_id: 3 },
+      ],
+    };
     const fixture = TestBed.createComponent(Cuadro);
-    fixture.componentRef.setInput('torneo', torneo);
-    fixture.componentRef.setInput('puedeGestionar', false);
+    fixture.componentRef.setInput('torneo', reportado);
     await fixture.whenStable();
-    expect((fixture.nativeElement as HTMLElement).querySelectorAll('.plaza.elegible').length).toBe(
-      0,
-    );
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.querySelector('.por-confirmar')).not.toBeNull();
+    expect(el.querySelector('.ultima .combate')?.textContent).not.toContain('P3');
+    expect(el.querySelectorAll('.marca-ganador').length).toBe(0);
   });
 
   it('offers to play card fights to a user who controls a side', async () => {
     const fixture = TestBed.createComponent(Cuadro);
     fixture.componentRef.setInput('torneo', { ...torneo, modo_juego: 'cartas' });
-    fixture.componentRef.setInput('puedeGestionar', true);
     fixture.componentRef.setInput('usuarioId', 'u3');
     const jugados: number[] = [];
     fixture.componentInstance.jugar.subscribe((id) => jugados.push(id));
     await fixture.whenStable();
-    const el = fixture.nativeElement as HTMLElement;
-
-    expect(el.querySelectorAll('.plaza.elegible').length).toBe(0);
-    const boton = el.querySelector('.jugar') as HTMLButtonElement;
+    const boton = (fixture.nativeElement as HTMLElement).querySelector(
+      '.jugar',
+    ) as HTMLButtonElement;
     expect(boton.textContent?.trim()).toBe('Jugar');
     boton.click();
     expect(jugados).toEqual([2]);

@@ -4,7 +4,7 @@ import json
 
 from app.database import Db
 from app.schemas.lista import EntradaInput, ListaInput
-from app.services.errores import NoEncontrado, Prohibido
+from app.services.errores import Conflicto, NoEncontrado, Prohibido
 
 
 class ListaService:
@@ -21,6 +21,14 @@ class ListaService:
         return _con_unidades(db, [_propia(db, lista_id, usuario_id)])[0]
 
     @staticmethod
+    def evaluadas(db: Db, ids: list[int]) -> dict[int, dict]:
+        """Lists by id, whoever owns them (a tournament shows its players' lists)."""
+        if not ids:
+            return {}
+        listas = db.todos("SELECT * FROM tk3tm_listas WHERE id IN :ids", {"ids": ids})
+        return {l["id"]: l for l in _con_unidades(db, listas)}
+
+    @staticmethod
     def crear(db: Db, datos: ListaInput, usuario_id: str) -> dict:
         _exigir_catalogo(db, datos)
         lista = db.uno(
@@ -34,6 +42,13 @@ class ListaService:
     @staticmethod
     def actualizar(db: Db, lista_id: int, datos: ListaInput, usuario_id: str) -> dict:
         _propia(db, lista_id, usuario_id)
+        # The list a player registered with is what the tournament plays
+        if db.uno(
+            "SELECT pt.id FROM tk3tm_participante_torneo pt JOIN tk3tm_torneos t ON t.id = pt.torneo_id "
+            "WHERE pt.lista_id = :id AND t.estado <> 'finalizado' LIMIT 1",
+            {"id": lista_id},
+        ):
+            raise Conflicto("La lista está inscrita en un torneo sin terminar y no se puede cambiar")
         _exigir_catalogo(db, datos)
         db.ejecutar(
             "UPDATE tk3tm_listas SET nombre = :nombre, faccion = :faccion, edicion = :edicion, "
@@ -47,6 +62,8 @@ class ListaService:
     @staticmethod
     def borrar(db: Db, lista_id: int, usuario_id: str) -> None:
         _propia(db, lista_id, usuario_id)
+        if db.uno("SELECT id FROM tk3tm_participante_torneo WHERE lista_id = :id LIMIT 1", {"id": lista_id}):
+            raise Conflicto("La lista está inscrita en un torneo y no se puede borrar")
         db.ejecutar("DELETE FROM tk3tm_listas WHERE id = :id", {"id": lista_id})
 
 

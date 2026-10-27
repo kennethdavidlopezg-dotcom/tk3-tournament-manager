@@ -1,10 +1,20 @@
-export type EstadoTorneo = 'en_curso' | 'finalizado';
-export type EstadoCombate = 'pendiente' | 'finalizado';
+import { Edicion } from './lista';
+
+export type EstadoTorneo = 'inscripcion' | 'en_curso' | 'finalizado';
+/** `reportado`: a player gave the result and the rival or the organizer must confirm it. */
+export type EstadoCombate = 'pendiente' | 'reportado' | 'finalizado';
 export type ModoJuego = 'manual' | 'cartas';
+export type Formato = 'eliminacion';
 
 export interface TorneoResumen {
   id: number;
   nombre: string;
+  descripcion: string | null;
+  formato: Formato;
+  edicion: Edicion;
+  limite_puntos: number;
+  max_jugadores: number | null;
+  fecha_inicio: string | null;
   estado: EstadoTorneo;
   modo_juego: ModoJuego;
   creador_id: string | null;
@@ -22,6 +32,10 @@ export interface ParticipanteInscrito {
   logo: string | null;
   activo: boolean;
   usuario_id: string | null;
+  lista_id: number | null;
+  lista_nombre: string | null;
+  faccion: string | null;
+  lista_puntos: number | null;
 }
 
 export interface Combate {
@@ -32,6 +46,10 @@ export interface Combate {
   participante2_id: number | null;
   ganador_id: number | null;
   estado: EstadoCombate;
+  puntos_batalla1: number | null;
+  puntos_batalla2: number | null;
+  notas: string | null;
+  reportado_por: string | null;
   es_bye: boolean;
   partida_id: number | null;
 }
@@ -45,8 +63,20 @@ export interface TorneoDetalle extends TorneoResumen {
 
 export interface TorneoInput {
   nombre: string;
+  descripcion: string | null;
+  edicion: Edicion;
+  limite_puntos: number;
+  max_jugadores: number | null;
+  fecha_inicio: string | null;
   participante_ids: number[];
   modo_juego: ModoJuego;
+}
+
+export interface ResultadoInput {
+  ganador_id: number;
+  puntos_batalla1: number | null;
+  puntos_batalla2: number | null;
+  notas: string | null;
 }
 
 /** Smallest power of 2 >= n: the number of slots in the bracket. */

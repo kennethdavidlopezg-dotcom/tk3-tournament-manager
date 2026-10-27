@@ -6,7 +6,7 @@
         @for (casilla of ronda.casillas; track $index) {
           <li
             class="combate"
-            [class.pendiente]="casilla.combate?.estado === 'pendiente'"
+            [class.pendiente]="casilla.combate?.estado !== 'finalizado' && casilla.combate"
             [class.prevista]="!casilla.combate"
             [class.bye]="casilla.combate?.es_bye"
           >
@@ -27,6 +27,9 @@
                 "
               />
             }
+            @if (casilla.combate?.estado === 'reportado') {
+              <p class="por-confirmar">Resultado por confirmar</p>
+            }
             @if (accionPartida(casilla.combate); as accion) {
               <button
                 type="button"
@@ -37,29 +40,6 @@
                 {{ accion }}
               </button>
             }
-            @if (propuesta(); as prop) {
-              @if (prop.combate.id === casilla.combate?.id) {
-                <div class="confirmacion">
-                  <span>¿Gana {{ participantes().get(prop.ganadorId)?.nick }}?</span>
-                  <button
-                    type="button"
-                    class="boton boton-principal"
-                    [disabled]="ocupado()"
-                    (click)="confirmar()"
-                  >
-                    {{ ocupado() ? 'Guardando…' : 'Confirmar' }}
-                  </button>
-                  <button
-                    type="button"
-                    class="boton boton-secundario"
-                    [disabled]="ocupado()"
-                    (click)="propuesta.set(null)"
-                  >
-                    Cancelar
-                  </button>
-                </div>
-              }
-            }
           </li>
         }
       </ol>
@@ -69,33 +49,17 @@
 
 <ng-template #plaza let-id="id" let-combate="combate">
   @if (id && participantes().get(id); as p) {
-    @if (esElegible(combate)) {
-      <button
-        type="button"
-        class="plaza elegible"
-        [class.propuesto]="
-          propuesta()?.combate?.id === combate.id && propuesta()?.ganadorId === p.id
-        "
-        [disabled]="ocupado()"
-        [attr.aria-label]="'Elegir a ' + p.nick + ' como ganador'"
-        (click)="propuesta.set({ combate, ganadorId: p.id })"
-      >
-        <app-participante-logo class="logo" [logo]="p.logo" [nick]="p.nick" />
-        <span class="nick">{{ p.nick }}</span>
-      </button>
-    } @else {
-      <div
-        class="plaza"
-        [class.ganador]="combate?.ganador_id === p.id"
-        [class.eliminado]="combate?.estado === 'finalizado' && combate?.ganador_id !== p.id"
-      >
-        <app-participante-logo class="logo" [logo]="p.logo" [nick]="p.nick" />
-        <span class="nick">{{ p.nick }}</span>
-        @if (combate?.ganador_id === p.id && !combate?.es_bye) {
-          <span class="marca-ganador">Gana</span>
-        }
-      </div>
-    }
+    <div
+      class="plaza"
+      [class.ganador]="ganador(combate) === p.id"
+      [class.eliminado]="ganador(combate) !== null && ganador(combate) !== p.id"
+    >
+      <app-participante-logo class="logo" [logo]="p.logo" [nick]="p.nick" />
+      <span class="nick">{{ p.nick }}</span>
+      @if (ganador(combate) === p.id && !combate?.es_bye) {
+        <span class="marca-ganador">Gana</span>
+      }
+    </div>
   } @else {
     <div class="plaza vacia">Por decidir</div>
   }

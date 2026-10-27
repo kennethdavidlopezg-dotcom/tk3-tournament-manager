@@ -41,6 +41,9 @@ export class TorneoList implements OnInit {
     if (t.estado === 'finalizado') {
       return 'Finalizado';
     }
-    return t.cuadro_generado ? 'En curso' : 'Sin cuadro';
+    if (t.cuadro_generado) {
+      return 'En curso';
+    }
+    return t.estado === 'inscripcion' ? 'Inscripción abierta' : 'Sin cuadro';
   }
 }
