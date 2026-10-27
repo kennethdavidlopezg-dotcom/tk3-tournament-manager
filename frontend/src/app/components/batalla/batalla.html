@@ -3,6 +3,9 @@
     @for (f of fuerzas(); track f.bando) {
       <div class="fuerza" [class.bando-2]="f.bando === 2" [class.activa]="e.bando_activo === f.bando && e.estado === 'en_juego'">
         <span class="nombre">{{ f.nombre }}@if (f.ia) { <small class="ia">IA</small> }</span>
+        @if (online()) {
+          <span class="presencia" [class.ausente]="!f.presente">{{ f.presente ? 'Conectado' : 'Sin conexión' }}</span>
+        }
         <span class="detalle">{{ f.faccion }} · {{ f.unidades }} {{ f.unidades === 1 ? 'unidad' : 'unidades' }}</span>
         <span class="pv">{{ f.puntos }} <small>PV</small></span>
       </div>
@@ -129,7 +132,13 @@
       } @else if (miTurno()) {
         <p class="pista">Elige una de tus unidades para ver qué puede hacer.</p>
       } @else if (e.estado === 'en_juego') {
-        <p class="pista">Turno del rival.</p>
+        <p class="pista">Turno del rival.@if (!conectado()) { Reconectando con la mesa… }</p>
+        @if (rivalAusente()) {
+          <p class="pista">Tu rival se ha desconectado. Si no vuelve en dos minutos, puedes reclamar la victoria.</p>
+          <div class="ordenes">
+            <button type="button" class="boton boton-secundario" (click)="reclamarVictoria()">Reclamar victoria</button>
+          </div>
+        }
       }
 
       @if (miTurno()) {

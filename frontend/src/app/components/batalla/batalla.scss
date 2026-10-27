@@ -269,6 +269,23 @@
   }
 }
 
+.presencia {
+  font-size: 0.85rem;
+  color: var(--holo-verde);
+
+  &::before {
+    content: '● ';
+  }
+
+  &.ausente {
+    color: var(--rojo-vivo);
+
+    &::before {
+      content: '○ ';
+    }
+  }
+}
+
 .ia {
   margin-left: 0.4rem;
   padding: 0 0.35rem;

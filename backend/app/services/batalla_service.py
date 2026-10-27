@@ -1,17 +1,22 @@
 """Mesa de Guerra battles: persistence and permissions around the pure engine in `app.motor`."""
 
 import json
+import math
 import random
+import uuid
 
 from app.database import Db, es_duplicado
-from app.motor import AccionInvalida, acciones_disponibles, aplicar, crear_batalla, ia
+from app.motor import AccionInvalida, acciones_disponibles, aplicar, crear_batalla, finalizar_por_desconexion, ia
 from app.schemas.auth import Usuario
 from app.schemas.batalla import AccionInput
 from app.services.errores import Conflicto, NoEncontrado, Prohibido
 from app.services.lista_service import ListaService
+from app.services.salas import salas
 from app.services.unidad_service import miniaturas_en_mesa, para_motor
 
 EVENTOS_RECIENTES = 40
+# How long the player whose turn it is may stay disconnected before the rival can claim the win
+PLAZO_DESCONEXION = 120
 
 
 class BatallaService:
@@ -82,6 +87,36 @@ class BatallaService:
             "estado": json.loads(batalla["estado_json"]),
             "eventos": [json.loads(e["datos"]) for e in reversed(eventos)],
         }
+
+    @staticmethod
+    def bandos_de(db: Db, batalla_id: int, usuario: Usuario | None) -> tuple[int, ...]:
+        _obtener(db, batalla_id)
+        return tuple(_mis_bandos(_bandos(db, batalla_id), usuario))
+
+    @staticmethod
+    def reclamar_victoria(db: Db, batalla_id: int, usuario: Usuario) -> dict:
+        """Win by disconnection: only online, during the rival's turn, after the rival has been gone a while."""
+        batalla = _obtener(db, batalla_id)
+        bandos = _bandos(db, batalla_id)
+        mis_bandos = _mis_bandos(bandos, usuario)
+        if len(mis_bandos) != 1:
+            raise Prohibido("Solo un jugador de una batalla online puede reclamar la victoria")
+        rival = 3 - mis_bandos[0]
+        if next(b["usuario_id"] for b in bandos if b["bando"] == rival) is None:
+            raise Conflicto("La IA no se desconecta")
+        estado = json.loads(batalla["estado_json"])
+        if estado["estado"] != "en_juego":
+            raise Conflicto("La batalla ha terminado")
+        if estado["bando_activo"] != rival:
+            raise Conflicto("Solo se puede reclamar durante el turno del rival")
+        ausente = salas.segundos_ausente(batalla_id, rival)
+        if ausente < PLAZO_DESCONEXION:
+            raise Conflicto(
+                f"Tu rival puede volver: espera {math.ceil(PLAZO_DESCONEXION - ausente)} s antes de reclamar la victoria"
+            )
+        nuevo, eventos = finalizar_por_desconexion(estado, rival)
+        _guardar(db, batalla, nuevo, eventos, [usuario.id] * len(eventos), str(uuid.uuid4()))
+        return BatallaService.vista(db, batalla_id, usuario)
 
     @staticmethod
     def acciones(db: Db, batalla_id: int, unidad: str) -> dict:
@@ -188,6 +223,7 @@ def _guardar(
             "fase": estado["estado"],
         },
     )
+    salas.avisar(batalla["id"], batalla["version"] + 1)
 
 
 def _obtener(db: Db, batalla_id: int) -> dict:
