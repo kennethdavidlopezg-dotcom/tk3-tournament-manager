@@ -1,0 +1,36 @@
+@if (oculta() || !cara()) {
+  <div class="carta dorso" role="img" aria-label="Carta oculta"></div>
+} @else {
+  <ng-template #contenido>
+    <span class="nivel" [attr.aria-label]="'Nivel ' + carta()!.nivel">
+      @for (b of bolas(); track $index) {
+        <span class="bola"></span>
+      }
+    </span>
+    <span class="retrato"><img [src]="cara()!.imagen" alt="" loading="lazy" /></span>
+    <span class="nombre">{{ cara()!.nombre }}</span>
+    @if (cara()!.base) {
+      <span class="base">{{ cara()!.base }}</span>
+    }
+    <span class="ki"><small>Ki</small>{{ cara()!.ki }}</span>
+  </ng-template>
+
+  @if (interactiva()) {
+    <button
+      type="button"
+      class="carta"
+      [class.seleccionada]="seleccionada()"
+      [class.transformada]="transformada()"
+      [class.usada]="carta()!.usada"
+      [disabled]="carta()!.usada"
+      [attr.aria-pressed]="seleccionada()"
+      (click)="elegir.emit()"
+    >
+      <ng-container *ngTemplateOutlet="contenido" />
+    </button>
+  } @else {
+    <div class="carta" [class.transformada]="transformada()">
+      <ng-container *ngTemplateOutlet="contenido" />
+    </div>
+  }
+}

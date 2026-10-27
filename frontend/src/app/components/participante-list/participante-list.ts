@@ -1,6 +1,7 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FiltroEstado, Participante } from '../../models/participante';
+import { AuthService } from '../../services/auth.service';
 import { ParticipanteService } from '../../services/participante.service';
 import { mensajeError } from '../../services/mensaje-error';
 import { ParticipanteLogo } from '../participante-logo/participante-logo';
@@ -13,6 +14,7 @@ import { ParticipanteLogo } from '../participante-logo/participante-logo';
 })
 export class ParticipanteList implements OnInit {
   private readonly service = inject(ParticipanteService);
+  private readonly auth = inject(AuthService);
 
   protected readonly participantes = signal<Participante[]>([]);
   protected readonly filtro = signal<FiltroEstado>('todos');
@@ -46,6 +48,11 @@ export class ParticipanteList implements OnInit {
 
   ngOnInit(): void {
     this.cargar();
+  }
+
+  /** A participant linked to an account is managed only by that account. */
+  protected puedeEditar(p: Participante): boolean {
+    return p.usuario_id === null || p.usuario_id === this.auth.usuario()?.id;
   }
 
   protected cargar(): void {

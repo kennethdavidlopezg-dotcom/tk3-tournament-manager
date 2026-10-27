@@ -27,6 +27,16 @@
                 "
               />
             }
+            @if (accionPartida(casilla.combate); as accion) {
+              <button
+                type="button"
+                class="boton boton-principal jugar"
+                [disabled]="ocupado()"
+                (click)="jugar.emit(casilla.combate!.id)"
+              >
+                {{ accion }}
+              </button>
+            }
             @if (propuesta(); as prop) {
               @if (prop.combate.id === casilla.combate?.id) {
                 <div class="confirmacion">

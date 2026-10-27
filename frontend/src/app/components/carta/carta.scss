@@ -1,0 +1,114 @@
+:host {
+  display: block;
+}
+
+.carta {
+  display: grid;
+  grid-template-rows: auto 1fr auto auto auto;
+  justify-items: center;
+  gap: 0.2rem;
+  width: 100%;
+  aspect-ratio: 5 / 7;
+  padding: 0.55rem 0.5rem 0.65rem;
+  background: linear-gradient(180deg, var(--panel-alto), var(--panel));
+  border: 2px solid var(--borde);
+  color: var(--texto);
+  font: inherit;
+  text-align: center;
+}
+
+button.carta {
+  cursor: pointer;
+  transition:
+    transform 120ms ease,
+    border-color 120ms ease;
+
+  &:hover:not(:disabled) {
+    border-color: var(--muted);
+  }
+
+  &.seleccionada {
+    border-color: var(--oro);
+    transform: translateY(-0.4rem);
+  }
+
+  &.usada {
+    opacity: 0.3;
+    cursor: not-allowed;
+  }
+}
+
+.carta.transformada {
+  border-color: var(--oro);
+  background: linear-gradient(180deg, #5a4614, var(--panel));
+}
+
+.nivel {
+  display: flex;
+  gap: 0.2rem;
+  justify-self: start;
+}
+
+.bola {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ffd27a, #f08a1c 60%, #b8560c);
+}
+
+.retrato {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+  min-height: 0;
+  overflow: hidden;
+
+  img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+  }
+}
+
+.nombre {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.9rem;
+  line-height: 1.15;
+}
+
+.base {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.ki {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 0.85rem;
+  color: var(--oro);
+
+  small {
+    margin-right: 0.3rem;
+    font-size: 0.7rem;
+    color: var(--muted);
+  }
+}
+
+.dorso {
+  display: block;
+  background:
+    radial-gradient(circle at 50% 50%, #f08a1c 0 14%, transparent 15%),
+    repeating-linear-gradient(45deg, var(--panel) 0 8px, var(--panel-alto) 8px 16px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button.carta {
+    transition: none;
+
+    &.seleccionada {
+      transform: none;
+    }
+  }
+}

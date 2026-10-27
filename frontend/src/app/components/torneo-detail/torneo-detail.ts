@@ -1,6 +1,8 @@
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { TorneoDetalle, nombreRonda, tamanoCuadro } from '../../models/torneo';
+import { AuthService } from '../../services/auth.service';
+import { PartidaService } from '../../services/partida.service';
 import { TorneoService } from '../../services/torneo.service';
 import { mensajeError } from '../../services/mensaje-error';
 import { Cuadro, ResultadoElegido } from '../cuadro/cuadro';
@@ -15,6 +17,9 @@ import { ParticipanteLogo } from '../participante-logo/participante-logo';
 })
 export class TorneoDetail implements OnInit {
   private readonly service = inject(TorneoService);
+  private readonly partidas = inject(PartidaService);
+  private readonly router = inject(Router);
+  protected readonly auth = inject(AuthService);
 
   /** Route param, bound by withComponentInputBinding(). */
   readonly id = input.required<string>();
@@ -23,6 +28,12 @@ export class TorneoDetail implements OnInit {
   protected readonly cargando = signal(true);
   protected readonly procesando = signal(false);
   protected readonly error = signal<string | null>(null);
+
+  /** The creator generates the bracket and records manual results. */
+  protected readonly esCreador = computed(() => {
+    const id = this.auth.usuario()?.id;
+    return !!id && id === this.torneo()?.creador_id;
+  });
 
   protected readonly byes = computed(() => {
     const n = this.torneo()?.num_participantes ?? 0;
@@ -54,6 +65,18 @@ export class TorneoDetail implements OnInit {
         this.torneo.set(t);
         this.procesando.set(false);
       },
+      error: (err) => {
+        this.error.set(mensajeError(err));
+        this.procesando.set(false);
+      },
+    });
+  }
+
+  protected abrirPartida(combateId: number): void {
+    this.procesando.set(true);
+    this.error.set(null);
+    this.partidas.iniciar(combateId).subscribe({
+      next: (partida) => this.router.navigate(['/partidas', partida.id]),
       error: (err) => {
         this.error.set(mensajeError(err));
         this.procesando.set(false);

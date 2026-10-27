@@ -1,3 +1,3 @@
-from app.models.estados import EstadoCombate, EstadoTorneo
+from app.models.estados import EstadoCombate, EstadoTorneo, ModoJuego
 
-__all__ = ["EstadoTorneo", "EstadoCombate"]
+__all__ = ["EstadoTorneo", "EstadoCombate", "ModoJuego"]

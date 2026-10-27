@@ -8,7 +8,7 @@ API REST para gestión de torneos KO usando FastAPI y Supabase.
 Crear archivo `.env` con:
 ```
 SUPABASE_URL=https://your-project-ref.supabase.co
-SUPABASE_KEY=your-supabase-publishable-key
+SUPABASE_KEY=sb_secret_...   # Secret key: el esquema bloquea las claves públicas
 API_PORT=8000
 API_HOST=0.0.0.0
 ```
@@ -34,13 +34,22 @@ El servidor estará en `http://localhost:8000`
 
 ## Endpoints
 
+Leer es público. Crear o modificar exige `Authorization: Bearer <access_token>` (se obtiene en `/auth/login` o `/auth/registro`).
+
+### Cuentas
+
+- `POST /auth/registro` - `{"email", "password", "nick"}`: crea la cuenta (ya confirmada) y su participante vinculado; devuelve la sesión
+- `POST /auth/login` - `{"email", "password"}`: devuelve `{access_token, refresh_token, expires_at, usuario}`
+- `POST /auth/refresh` - `{"refresh_token"}`: renueva la sesión
+- `GET /auth/yo` - usuario de la sesión actual
+
 ### Participantes
 
 - `GET /participantes` - Listar todos
 - `GET /participantes?solo_activos=true` - Solo activos
 - `GET /participantes/{id}` - Obtener uno
 - `POST /participantes` - Crear nuevo
-- `PUT /participantes/{id}` - Actualizar
+- `PUT /participantes/{id}` - Actualizar (un participante con cuenta solo lo modifica su dueño; uno sin cuenta, cualquier usuario)
 - `PATCH /participantes/{id}/activar` - Activar
 - `PATCH /participantes/{id}/desactivar` - Desactivar
 - `DELETE /participantes/{id}` - Eliminar (409 si ya participa en torneos: se debe desactivar)
@@ -48,13 +57,20 @@ El servidor estará en `http://localhost:8000`
 ### Torneos
 
 - `GET /torneos` - Listar (más reciente primero)
-- `POST /torneos` - Crear inscribiendo participantes activos: `{"nombre": "Copa", "participante_ids": [1, 2, 3]}`
+- `POST /torneos` - Crear inscribiendo participantes activos: `{"nombre": "Copa", "participante_ids": [1, 2, 3], "modo_juego": "manual" | "cartas"}`. Quien lo crea es su gestor
 - `GET /torneos/{id}` - Detalle con participantes y combates
-- `POST /torneos/{id}/generar-cuadro` - Sortear la primera ronda (una sola vez)
+- `POST /torneos/{id}/generar-cuadro` - Sortear la primera ronda (una sola vez, solo el creador)
 
 ### Combates
 
-- `POST /combates/{id}/resultado` - Registrar ganador: `{"ganador_id": 3}`. Devuelve el torneo actualizado
+- `POST /combates/{id}/resultado` - Registrar ganador: `{"ganador_id": 3}` (solo el creador, solo en modo `manual`). Devuelve el torneo actualizado
+- `POST /combates/{id}/partida` - Empezar la partida de cartas del combate, o devolver la ya empezada
+
+### Partidas de cartas
+
+- `GET /partidas/{id}` - Estado de la partida. Solo incluye los mazos de los lados que controla quien pregunta; la carta elegida en la mano en curso nunca se muestra hasta que se resuelve
+- `POST /partidas/{id}/jugadas` - `{"lado": 1, "carta_id": 7, "transformar": false}`
+- `POST /partidas/{id}/abandonar` - `{"lado": 1}`: gana el rival
 
 ### Informes
 
@@ -64,9 +80,12 @@ El servidor estará en `http://localhost:8000`
 ### Códigos de error
 
 - `400` datos no válidos según las reglas de negocio (nick repetido, participante inactivo…)
+- `401` sin sesión o sesión caducada
+- `403` sesión válida pero sin permiso (no eres el creador, no controlas ese lado…)
 - `404` recurso inexistente
 - `409` acción no permitida en el estado actual (cuadro ya generado, combate ya resuelto, torneo finalizado…)
 - `422` cuerpo de la petición con formato incorrecto (validación Pydantic)
+- `503` la API de Dragon Ball no responde (solo al crear la primera partida con el catálogo vacío)
 
 ### Ejemplo: Crear participante
 ```bash
@@ -89,6 +108,17 @@ La lógica está en `app/services/bracket.py` (funciones puras, sin acceso a BD)
 - Al registrar el último resultado de una ronda se genera la siguiente automáticamente; tras la final el torneo pasa a `finalizado`, guarda el campeón y no admite más cambios.
 - La restricción única `(torneo_id, ronda, posicion)` impide rondas duplicadas.
 
+## Juego de cartas
+
+- **Catálogo**: `app/services/personaje_service.py` copia de dragonball-api.com los personajes con ki numérico (43) a la tabla `personajes`, con su transformación más fuerte, y los reparte en 5 niveles por ki. Se sincroniza solo la primera vez; para resincronizar: `python -m app.scripts.sincronizar_personajes`.
+- **Quién juega cada lado**: el usuario del participante o, si es un participante sin cuenta, el creador del torneo. Si una misma persona controla los dos lados, la partida es en el mismo dispositivo.
+- **Reglas** (`app/services/reglas_cartas.py`, funciones puras):
+  - Cada lado recibe 5 cartas, una por nivel, sin repetir personaje.
+  - En cada mano los dos eligen carta en secreto; gana el ki mayor y con el mismo ki nadie puntúa. Cada lado puede transformar una carta una vez por partida.
+  - Gana quien llega a 3 manos. Tras 5 manos gana quien tenga más puntos; si empatan, la mayor suma de ki, y si también empatan, un sorteo.
+  - Al terminar, el ganador pasa de ronda en el torneo igual que con un resultado manual.
+- **Concurrencia**: las jugadas usan updates condicionales y la mano se resuelve con `pendiente → resuelta`, así que si los dos jugadores envían su carta a la vez la mano se resuelve una sola vez.
+
 ## Tests
 
 ```bash
@@ -101,10 +131,12 @@ python -m pytest
 ```
 backend/
 ├── app/
-│   ├── models/          # Enums de estado (torneo, combate)
+│   ├── models/          # Enums de estado y modo de juego
 │   ├── schemas/         # Esquemas Pydantic
 │   ├── routers/         # Endpoints
 │   ├── services/        # Lógica de negocio
+│   ├── scripts/         # Sincronización del catálogo de personajes
+│   ├── auth.py          # Dependencias de sesión (usuario_actual, usuario_opcional)
 │   ├── database.py      # Cliente Supabase
 │   └── main.py          # Aplicación FastAPI
 ├── tests/               # Tests unitarios (pytest)
@@ -119,3 +151,5 @@ backend/
 - Todas las operaciones van directamente a Supabase vía API REST (supabase-py)
 - La API REST no ofrece transacciones: si falla la inscripción al crear un torneo, el torneo se elimina para no dejarlo vacío
 - Las fechas de creación/actualización las maneja Supabase automáticamente
+- RLS activo sin políticas: solo el backend (Secret key, rol `service_role`) accede a las tablas; los permisos se comprueban en la API
+- El cliente compartido usa HTTP/1.1: el HTTP/2 por defecto de supabase-py falla con peticiones simultáneas desde varios hilos

@@ -1,6 +1,12 @@
 import { Component, computed, effect, input, output, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { Combate, ParticipanteInscrito, TorneoDetalle, nombreRonda } from '../../models/torneo';
+import {
+  Combate,
+  ParticipanteInscrito,
+  TorneoDetalle,
+  ladosControlados,
+  nombreRonda,
+} from '../../models/torneo';
 import { ParticipanteLogo } from '../participante-logo/participante-logo';
 
 /** A bracket slot: the stored fight, or (if not generated yet) who already advanced into it. */
@@ -31,7 +37,12 @@ export class Cuadro {
   readonly torneo = input.required<TorneoDetalle>();
   /** Disables the winner buttons while a result is being saved. */
   readonly ocupado = input(false);
+  /** Only the tournament creator records manual results. */
+  readonly puedeGestionar = input(false);
+  readonly usuarioId = input<string | null>(null);
   readonly resultado = output<ResultadoElegido>();
+  /** Card mode: id of the fight whose game should be opened. */
+  readonly jugar = output<number>();
 
   /** Winner picked but not confirmed yet (results cannot be changed once saved). */
   protected readonly propuesta = signal<ResultadoElegido | null>(null);
@@ -46,13 +57,30 @@ export class Cuadro {
 
   protected readonly editable = computed(() => this.torneo().estado === 'en_curso');
 
-  protected esElegible(combate: Combate | null): boolean {
+  protected readonly modoCartas = computed(() => this.torneo().modo_juego === 'cartas');
+
+  private disputable(combate: Combate | null): combate is Combate {
     return (
       this.editable() &&
       combate?.estado === 'pendiente' &&
       combate.participante1_id !== null &&
       combate.participante2_id !== null
     );
+  }
+
+  protected esElegible(combate: Combate | null): boolean {
+    return !this.modoCartas() && this.puedeGestionar() && this.disputable(combate);
+  }
+
+  /** Card mode button: "Jugar" for whoever plays a side, "Ver partida" once a game exists. */
+  protected accionPartida(combate: Combate | null): string | null {
+    if (!this.modoCartas() || !this.disputable(combate)) {
+      return null;
+    }
+    if (ladosControlados(this.torneo(), combate, this.usuarioId()).length) {
+      return 'Jugar';
+    }
+    return combate.partida_id ? 'Ver partida' : null;
   }
 
   protected confirmar(): void {

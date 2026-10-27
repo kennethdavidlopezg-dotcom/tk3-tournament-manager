@@ -1,0 +1,197 @@
+@if (vista(); as v) {
+  <a class="volver" [routerLink]="['/torneos', v.torneo_id]">Volver al torneo</a>
+
+  <header class="marcador">
+    @for (l of v.lados; track l.lado) {
+      <div
+        class="jugador"
+        [class.derecha]="l.lado === 2"
+        [class.en-turno]="!tapado() && enTurno() === l.lado"
+      >
+        <app-participante-logo class="logo" [logo]="l.logo" [nick]="l.nick" />
+        <div class="datos">
+          <span class="nick">{{ l.nick }}</span>
+          <span class="estado-jugador">
+            @if (v.estado === 'en_juego') {
+              {{ l.ha_elegido ? 'Ha elegido carta' : 'Eligiendo…' }}
+            }
+            @if (l.transformacion_usada) {
+              <span class="transformacion-gastada">Transformación usada</span>
+            }
+          </span>
+        </div>
+        <span class="puntos" [attr.aria-label]="l.puntos + ' manos ganadas'">{{ l.puntos }}</span>
+      </div>
+      @if (l.lado === 1) {
+        <div class="mano-actual">
+          @if (v.estado === 'en_juego') {
+            Mano {{ v.mano_actual }} de 5
+          } @else {
+            Final
+          }
+        </div>
+      }
+    }
+  </header>
+
+  @if (error(); as mensaje) {
+    <div class="aviso aviso-error" role="alert">{{ mensaje }}</div>
+  }
+
+  @if (ganador(); as g) {
+    <section class="ganador" aria-live="polite">
+      <app-participante-logo class="retrato" [logo]="g.logo" [nick]="g.nick" />
+      <div>
+        <p class="titulo-ganador">Gana {{ g.nick }}</p>
+        <p class="nota">{{ motivo() }}. El ganador pasa de ronda en el torneo.</p>
+        <a class="boton boton-principal" [routerLink]="['/torneos', v.torneo_id]"
+          >Volver al torneo</a
+        >
+      </div>
+    </section>
+  }
+
+  @if (tapado()) {
+    <section class="tapa" aria-live="polite">
+      <p class="tapa-titulo">Turno de {{ ladoActivo()?.nick }}</p>
+      <p class="nota">Pásale el dispositivo. El rival no debe ver tus cartas.</p>
+      <button type="button" class="boton boton-principal" (click)="descubrir()">
+        Ver mis cartas
+      </button>
+    </section>
+  } @else if (ladoActivo(); as activo) {
+    <section class="turno">
+      <h2>
+        {{ hotSeat() ? activo.nick + ', elige tu carta' : 'Elige tu carta' }}
+      </h2>
+      <ul class="mazo">
+        @for (c of activo.mazo; track c.id) {
+          <li>
+            <app-carta
+              [carta]="c"
+              [seleccionada]="seleccion() === c.id"
+              [transformada]="seleccion() === c.id && transformar() && puedeTransformar()"
+              (elegir)="elegir(c)"
+            />
+          </li>
+        }
+      </ul>
+      <div class="acciones-turno">
+        @if (puedeTransformar()) {
+          <label class="interruptor">
+            <input
+              type="checkbox"
+              [checked]="transformar()"
+              (change)="transformar.set(!transformar())"
+            />
+            Transformar en {{ cartaElegida()?.transformacion_nombre }} (ki
+            {{ cartaElegida()?.transformacion_ki_texto }}). Solo una vez por partida.
+          </label>
+        } @else if (activo.transformacion_usada) {
+          <p class="nota">Ya usaste tu transformación en esta partida.</p>
+        }
+        <button
+          type="button"
+          class="boton boton-principal"
+          [disabled]="seleccion() === null || enviando()"
+          (click)="jugar()"
+        >
+          {{ enviando() ? 'Jugando…' : seleccion() === null ? 'Elige una carta' : 'Jugar carta' }}
+        </button>
+      </div>
+    </section>
+  } @else if (v.estado === 'en_juego') {
+    <section class="espera" aria-live="polite">
+      @if (rival(); as r) {
+        <p>Esperando a {{ r.nick }}…</p>
+        <ul class="mazo mazo-rival" aria-label="Cartas que le quedan al rival">
+          @for (i of cartasRival(); track $index) {
+            <li><app-carta [oculta]="true" /></li>
+          }
+        </ul>
+      } @else {
+        <p>Estás viendo la partida. Se actualiza sola.</p>
+      }
+    </section>
+  }
+
+  @if (ultimaMano(); as m) {
+    <section class="mesa" aria-live="polite">
+      <h2>Mano {{ m.numero }}</h2>
+      @for (mano of [m]; track mano.numero) {
+        <div class="enfrentamiento">
+          <figure [class.gana]="mano.ganador_lado === 1" [class.pierde]="mano.ganador_lado === 2">
+            <app-carta
+              [carta]="mano.carta1"
+              [transformada]="mano.transforma1"
+              [interactiva]="false"
+            />
+            <figcaption>{{ v.lados[0].nick }}</figcaption>
+          </figure>
+          <p class="veredicto">
+            @if (mano.ganador_lado) {
+              Gana {{ v.lados[mano.ganador_lado - 1].nick }}
+            } @else {
+              Empate
+            }
+          </p>
+          <figure [class.gana]="mano.ganador_lado === 2" [class.pierde]="mano.ganador_lado === 1">
+            <app-carta
+              [carta]="mano.carta2"
+              [transformada]="mano.transforma2"
+              [interactiva]="false"
+            />
+            <figcaption>{{ v.lados[1].nick }}</figcaption>
+          </figure>
+        </div>
+      }
+    </section>
+  }
+
+  @if (v.manos.length > 1) {
+    <section class="historial-manos">
+      <h2>Manos jugadas</h2>
+      <ol>
+        @for (m of v.manos; track m.numero) {
+          <li>
+            <span>{{ m.carta1.nombre }}{{ m.transforma1 ? ' (transformado)' : '' }}</span>
+            <strong>
+              {{ m.ganador_lado ? 'Gana ' + v.lados[m.ganador_lado - 1].nick : 'Empate' }}
+            </strong>
+            <span>{{ m.carta2.nombre }}{{ m.transforma2 ? ' (transformado)' : '' }}</span>
+          </li>
+        }
+      </ol>
+    </section>
+  }
+
+  @if (v.estado === 'en_juego' && v.mis_lados.length) {
+    <div class="abandono">
+      @if (confirmarAbandono()) {
+        <span>Si abandonas, el rival gana el combate.</span>
+        <button
+          type="button"
+          class="boton boton-peligro"
+          [disabled]="enviando()"
+          (click)="abandonar()"
+        >
+          Abandonar
+        </button>
+        <button type="button" class="boton boton-secundario" (click)="confirmarAbandono.set(false)">
+          Seguir jugando
+        </button>
+      } @else {
+        <button type="button" class="boton boton-secundario" (click)="confirmarAbandono.set(true)">
+          Abandonar partida
+        </button>
+      }
+    </div>
+  }
+} @else if (error(); as mensaje) {
+  <div class="aviso aviso-error" role="alert">
+    <span>{{ mensaje }}</span>
+    <button type="button" class="boton boton-secundario" (click)="cargar()">Reintentar</button>
+  </div>
+} @else {
+  <p class="estado" aria-live="polite">Cargando partida…</p>
+}
