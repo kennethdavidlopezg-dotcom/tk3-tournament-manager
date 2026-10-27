@@ -8,10 +8,12 @@ from app.database import Db
 OPENHAMMER = Path(__file__).resolve().parents[3] / "database" / "openhammer" / "data" / "json"
 
 COLUMNAS = ("id", "edicion", "faccion", "alianza", "nombre", "tipo", "puntos", "tamanos", "atributos")
+# Only placeholders in VALUES, so the driver sends all rows in one multi-row INSERT
 UPSERT = (
-    f"INSERT INTO tk3tm_unidades ({', '.join(COLUMNAS)}, actualizado_en) "
-    f"VALUES ({', '.join(':' + c for c in COLUMNAS)}, CURRENT_TIMESTAMP(6)) "
-    f"ON DUPLICATE KEY UPDATE {', '.join(f'{c} = VALUE({c})' for c in COLUMNAS[1:])}, actualizado_en = VALUE(actualizado_en)"
+    f"INSERT INTO tk3tm_unidades ({', '.join(COLUMNAS)}) "
+    f"VALUES ({', '.join(':' + c for c in COLUMNAS)}) "
+    f"ON DUPLICATE KEY UPDATE {', '.join(f'{c} = VALUE({c})' for c in COLUMNAS[1:])}, "
+    "actualizado_en = CURRENT_TIMESTAMP(6)"
 )
 
 
@@ -26,16 +28,21 @@ class UnidadService:
             )
         filas = construir_filas([u for a in archivos for u in json.loads(a.read_text(encoding="utf-8"))], edicion)
         db.ejecutar(UPSERT, filas)
-        # Units dropped from the data disappear from the catalog
+        # Units dropped from the data leave the catalog; those still in a list stay, marked as outdated
         db.ejecutar(
-            "DELETE FROM tk3tm_unidades WHERE edicion = :edicion AND id NOT IN :ids",
+            "UPDATE tk3tm_unidades SET vigente = id IN :ids WHERE edicion = :edicion",
             {"edicion": edicion, "ids": [f["id"] for f in filas]},
+        )
+        db.ejecutar(
+            "DELETE FROM tk3tm_unidades WHERE edicion = :edicion AND NOT vigente "
+            "AND id NOT IN (SELECT unidad_id FROM tk3tm_lista_unidades)",
+            {"edicion": edicion},
         )
         return len(filas)
 
     @staticmethod
     def listar(db: Db, edicion: str, faccion: str | None = None, q: str | None = None) -> list[dict]:
-        sql = "SELECT * FROM tk3tm_unidades WHERE edicion = :edicion"
+        sql = "SELECT * FROM tk3tm_unidades WHERE edicion = :edicion AND vigente"
         params: dict = {"edicion": edicion}
         if faccion:
             sql += " AND faccion = :faccion"
@@ -48,7 +55,7 @@ class UnidadService:
     @staticmethod
     def facciones(db: Db, edicion: str) -> list[dict]:
         return db.todos(
-            "SELECT faccion, alianza, COUNT(*) AS unidades FROM tk3tm_unidades WHERE edicion = :edicion "
+            "SELECT faccion, alianza, COUNT(*) AS unidades FROM tk3tm_unidades WHERE edicion = :edicion AND vigente "
             "GROUP BY faccion, alianza ORDER BY alianza, faccion",
             {"edicion": edicion},
         )
@@ -64,7 +71,7 @@ def construir_filas(unidades: list[dict], edicion: str) -> list[dict]:
         base = u["points"]["base"]
         if not base:
             continue
-        tamanos = {u["composition"]["min_models"]: base}
+        tamanos = {u["composition"]["min_models"] or 1: base}
         for variante in u["points"]["variants"]:
             tamanos.setdefault(variante["models"], variante["points"])
         id_ = f"{edicion}-{u['id']}"

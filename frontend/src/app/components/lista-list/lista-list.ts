@@ -1,0 +1,48 @@
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { Lista } from '../../models/lista';
+import { ListaService } from '../../services/lista.service';
+import { mensajeError } from '../../services/mensaje-error';
+
+@Component({
+  selector: 'app-lista-list',
+  imports: [RouterLink],
+  templateUrl: './lista-list.html',
+  styleUrl: './lista-list.scss',
+})
+export class ListaList implements OnInit {
+  private readonly service = inject(ListaService);
+
+  protected readonly listas = signal<Lista[]>([]);
+  protected readonly cargando = signal(true);
+  protected readonly error = signal<string | null>(null);
+
+  ngOnInit(): void {
+    this.cargar();
+  }
+
+  protected cargar(): void {
+    this.cargando.set(true);
+    this.error.set(null);
+    this.service.listar().subscribe({
+      next: (listas) => {
+        this.listas.set(listas);
+        this.cargando.set(false);
+      },
+      error: (err) => {
+        this.error.set(mensajeError(err));
+        this.cargando.set(false);
+      },
+    });
+  }
+
+  protected borrar(lista: Lista): void {
+    if (!confirm(`¿Borrar la lista "${lista.nombre}"?`)) {
+      return;
+    }
+    this.service.borrar(lista.id).subscribe({
+      next: () => this.listas.update((ls) => ls.filter((l) => l.id !== lista.id)),
+      error: (err) => this.error.set(mensajeError(err)),
+    });
+  }
+}

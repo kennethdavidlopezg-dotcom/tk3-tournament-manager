@@ -1,0 +1,149 @@
+<a class="volver" routerLink="/listas">Volver a mis listas</a>
+
+<h1>{{ id() ? 'Editar lista' : 'Nueva lista' }}</h1>
+
+@if (cargando()) {
+  <p class="estado" aria-live="polite">Cargando lista…</p>
+} @else {
+  <form class="formulario" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+    <div class="datos">
+      <div class="campo">
+        <label for="nombre">Nombre</label>
+        <input
+          id="nombre"
+          type="text"
+          formControlName="nombre"
+          maxlength="255"
+          autocomplete="off"
+        />
+        @if (form.controls.nombre.touched && form.controls.nombre.invalid) {
+          <p class="error-campo">Escribe un nombre para la lista.</p>
+        }
+      </div>
+      <div class="campo">
+        <label for="faccion">Facción</label>
+        <select id="faccion" formControlName="faccion" (change)="cambiarFaccion()">
+          <option value="" disabled>Elige una facción</option>
+          @for (f of facciones(); track f.faccion) {
+            <option [value]="f.faccion">{{ f.alianza }} · {{ f.faccion }}</option>
+          }
+        </select>
+        @if (form.controls.faccion.touched && form.controls.faccion.invalid) {
+          <p class="error-campo">Elige la facción del ejército.</p>
+        }
+      </div>
+      <div class="campo">
+        <label for="limite">Límite de puntos</label>
+        <input
+          id="limite"
+          type="number"
+          formControlName="limite_puntos"
+          min="1"
+          max="10000"
+          step="50"
+        />
+      </div>
+    </div>
+
+    <p class="total" [class.excede]="excede()" aria-live="polite">
+      {{ total() }} / {{ limite() }} puntos
+      @if (excede()) {
+        <span>: supera el límite, se guardará como borrador</span>
+      }
+    </p>
+
+    @if (erroresServidor().length) {
+      <ul class="aviso errores">
+        @for (e of erroresServidor(); track $index) {
+          <li>{{ e }}</li>
+        }
+      </ul>
+    }
+
+    <div class="columnas">
+      <section aria-labelledby="titulo-ejercito">
+        <h2 id="titulo-ejercito">Ejército</h2>
+        @if (!entradas().length) {
+          <p class="estado">Añade unidades desde el catálogo.</p>
+        }
+        <ul class="entradas">
+          @for (e of entradas(); track $index; let i = $index) {
+            <li class="entrada">
+              <span class="unidad-nombre">{{ e.unidad.nombre }}</span>
+              <label>
+                <span class="oculto">Tamaño</span>
+                <select (change)="cambiar(i, 'tamano', $any($event.target).value)">
+                  @for (t of e.unidad.tamanos; track $index; let j = $index) {
+                    <option [value]="j" [selected]="j === e.tamano">
+                      {{ j === 0 ? 'Mínimo' : 'Desde ' + t.miniaturas + ' miniaturas' }} ·
+                      {{ t.puntos }} pts
+                    </option>
+                  }
+                </select>
+              </label>
+              <label>
+                <span class="oculto">Cantidad</span>
+                <input
+                  type="number"
+                  min="1"
+                  max="6"
+                  [value]="e.cantidad"
+                  (change)="cambiar(i, 'cantidad', $any($event.target).value)"
+                />
+              </label>
+              <span class="puntos">{{ puntos(e) }} pts</span>
+              <button type="button" class="boton boton-secundario" (click)="quitar(i)">
+                Quitar
+              </button>
+            </li>
+          }
+        </ul>
+      </section>
+
+      <section aria-labelledby="titulo-catalogo">
+        <h2 id="titulo-catalogo">Catálogo</h2>
+        @if (!form.controls.faccion.value) {
+          <p class="estado">Elige una facción para ver sus unidades.</p>
+        } @else {
+          <input
+            class="buscar"
+            type="search"
+            placeholder="Buscar unidad"
+            aria-label="Buscar unidad"
+            [value]="busqueda()"
+            (input)="busqueda.set($any($event.target).value)"
+          />
+          <ul class="catalogo">
+            @for (u of encontradas(); track u.id) {
+              <li>
+                <button type="button" class="unidad" (click)="anadir(u)">
+                  <span class="unidad-nombre">{{ u.nombre }}</span>
+                  <span class="atributos">
+                    @for (a of u.atributos | keyvalue: sinOrden; track a.key) {
+                      <span
+                        ><small>{{ a.key }}</small
+                        >{{ a.value }}</span
+                      >
+                    }
+                  </span>
+                  <span class="puntos">{{ u.puntos }} pts</span>
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+    </div>
+
+    @if (error(); as mensaje) {
+      <div class="aviso aviso-error" role="alert">{{ mensaje }}</div>
+    }
+
+    <div class="pie">
+      <button type="submit" class="boton boton-principal" [disabled]="guardando()">
+        {{ guardando() ? 'Guardando…' : 'Guardar lista' }}
+      </button>
+      <a class="boton boton-secundario" routerLink="/listas">Cancelar</a>
+    </div>
+  </form>
+}

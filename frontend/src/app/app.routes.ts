@@ -9,6 +9,8 @@ import { Informes } from './components/informes/informes';
 import { Login } from './components/login/login';
 import { Partida } from './components/partida/partida';
 import { Registro } from './components/registro/registro';
+import { ListaList } from './components/lista-list/lista-list';
+import { ListaForm } from './components/lista-form/lista-form';
 
 export const routes: Routes = [
   { path: '', redirectTo: 'participantes', pathMatch: 'full' },
@@ -36,6 +38,19 @@ export const routes: Routes = [
   },
   { path: 'torneos/:id', component: TorneoDetail, title: 'Torneo · TK3' },
   { path: 'partidas/:id', component: Partida, title: 'Partida · TK3' },
+  { path: 'listas', component: ListaList, canActivate: [authGuard], title: 'Mis listas · TK3' },
+  {
+    path: 'listas/nueva',
+    component: ListaForm,
+    canActivate: [authGuard],
+    title: 'Nueva lista · TK3',
+  },
+  {
+    path: 'listas/:id/editar',
+    component: ListaForm,
+    canActivate: [authGuard],
+    title: 'Editar lista · TK3',
+  },
   { path: 'informes', component: Informes, title: 'Informes · TK3' },
   { path: '**', redirectTo: 'participantes' },
 ];

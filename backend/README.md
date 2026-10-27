@@ -83,6 +83,16 @@ Leer es público. Crear o modificar exige `Authorization: Bearer <access_token>`
 
 Se importan del clon de OpenHammer (`database/openhammer`) con `python -m app.scripts.importar_unidades`; para actualizar, mover el submódulo (`git submodule update --remote`) y reimportar.
 
+### Listas de ejército (con sesión, solo las propias)
+
+- `GET /listas` - Listas del usuario
+- `GET /listas/{id}` - Una lista
+- `POST /listas` - `{"nombre", "faccion", "edicion": "10e", "limite_puntos": 2000, "unidades": [{"unidad_id", "tamano": 0, "cantidad": 1}]}`
+- `PUT /listas/{id}` - Reemplaza la lista entera
+- `DELETE /listas/{id}`
+
+`tamano` es la posición del tramo de puntos de la unidad. Cada respuesta trae `puntos`, `es_valida` y `errores`, calculados al leer: límite de puntos, facción y edición de cada unidad, tramo existente y unidades retiradas del catálogo (`vigente = false`). Una lista no válida se guarda igual, como borrador; una facción o unidad inexistente da 400.
+
 ### Informes
 
 - `GET /informes/participantes` - Torneos jugados/ganados, combates, victorias y derrotas por participante (ordenado por títulos y victorias; los BYEs no cuentan)
