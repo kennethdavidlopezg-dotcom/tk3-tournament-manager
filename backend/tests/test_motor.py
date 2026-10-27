@@ -1,0 +1,347 @@
+import copy
+import json
+
+import pytest
+
+from app.motor import AccionInvalida, acciones_disponibles, aplicar, crear_batalla, finalizar_por_desconexion
+from app.motor import hexes
+from app.motor.perfiles import hexes as a_hexes
+from app.motor.perfiles import perfil_desde_catalogo, tirar
+from app.motor.reglas import linea_de_vision, objetivos_controlados, tirada_herir, tirada_salvacion
+
+RIFLE = {"nombre": "Rifle", "tipo": "distancia", "alcance": 8, "ataques": "2", "habilidad": 3, "fuerza": 4, "fp": 0, "dano": "1"}
+ESPADA = {"nombre": "Espada", "tipo": "cuerpo", "alcance": 1, "ataques": "3", "habilidad": 3, "fuerza": 5, "fp": 1, "dano": "1"}
+
+
+def perfil(**cambios) -> dict:
+    base = {
+        "nombre": "Escuadra",
+        "movimiento": 2,
+        "resistencia": 4,
+        "salvacion": 3,
+        "invulnerable": None,
+        "heridas": 2,
+        "miniaturas": 5,
+        "control": 2,
+        "armas": [RIFLE, ESPADA],
+    }
+    return {**base, **cambios}
+
+
+def batalla(semilla=7, n=3) -> dict:
+    return crear_batalla(semilla, [perfil() for _ in range(n)], [perfil() for _ in range(n)])
+
+
+def colocar(estado, unidad_id, posicion):
+    """Test helper: put a unit somewhere, clearing the hex terrain."""
+    estado["tablero"]["terreno"].pop(hexes.clave(posicion), None)
+    next(u for u in estado["unidades"] if u["id"] == unidad_id)["posicion"] = posicion
+
+
+def unidad(estado, unidad_id):
+    return next(u for u in estado["unidades"] if u["id"] == unidad_id)
+
+
+# --- board -----------------------------------------------------------------------------------
+
+
+def test_distancia_y_vecinos():
+    assert hexes.distancia([0, 0], [0, 0]) == 0
+    assert hexes.distancia([3, 3], [4, 3]) == 1
+    assert hexes.distancia([0, 0], [12, 0]) == 12
+    assert all(hexes.distancia([5, 5], v) == 1 for v in hexes.vecinos([5, 5]))
+    assert len(hexes.vecinos([5, 5])) == 6
+    assert len(hexes.vecinos([0, 0])) < 6
+
+
+def test_linea_une_los_extremos_paso_a_paso():
+    trazo = hexes.linea([1, 1], [9, 7])
+    assert trazo[0] == [1, 1] and trazo[-1] == [9, 7]
+    assert all(hexes.distancia(a, b) == 1 for a, b in zip(trazo, trazo[1:]))
+
+
+@pytest.mark.parametrize("semilla", range(20))
+def test_terreno_reproducible_simetrico_y_sin_bloqueos(semilla):
+    terreno = hexes.generar_terreno(semilla)
+    assert terreno == hexes.generar_terreno(semilla)
+    for k, tipo in terreno.items():
+        c, f = map(int, k.split(","))
+        assert terreno[hexes.clave(hexes.espejo([c, f]))] == tipo
+        assert hexes.FILAS_DESPLIEGUE <= f < hexes.ALTO - hexes.FILAS_DESPLIEGUE
+    assert not any(hexes.clave(o) in terreno for o in hexes.OBJETIVOS)
+    assert hexes._todo_alcanzable(terreno)
+
+
+def test_muro_corta_la_linea_de_vision():
+    estado = batalla()
+    estado["tablero"]["terreno"] = {"6,5": hexes.MURO}
+    assert not linea_de_vision(estado, [6, 3], [6, 7])
+    estado["tablero"]["terreno"] = {"6,5": hexes.RUINAS}
+    assert linea_de_vision(estado, [6, 3], [6, 7])
+
+
+# --- profiles --------------------------------------------------------------------------------
+
+
+def test_perfil_desde_catalogo_openhammer():
+    unidad_catalogo = {
+        "name": "Blade Champion",
+        "stats": {"M": '6"', "T": "6", "SV": "2+", "W": "6", "LD": "6+", "OC": "2"},
+        "invuln_save": "4+",
+        "composition": {"min_models": 1, "max_models": 1},
+        "weapons": {
+            "ranged": [{"name": "Flamer", "Range": '12"', "A": "D6", "BS": "N/A", "S": "4", "AP": "0", "D": "1"}],
+            "melee": [
+                {"name": "➤ Vaultswords - Behemor", "Range": "Melee", "A": "6", "WS": "2+", "S": "7", "AP": "-2", "D": "2"},
+                {"name": "➤ Vaultswords - Victus", "Range": "Melee", "A": "5", "WS": "2+", "S": "6", "AP": "-3", "D": "3"},
+            ],
+        },
+    }
+    p = perfil_desde_catalogo(unidad_catalogo)
+    assert (p["movimiento"], p["resistencia"], p["salvacion"], p["invulnerable"]) == (2, 6, 2, 4)
+    assert (p["heridas"], p["miniaturas"], p["control"]) == (6, 1, 2)
+    assert [a["nombre"] for a in p["armas"]] == ["Flamer", "Vaultswords - Behemor"]
+    lanzallamas, espada = p["armas"]
+    assert lanzallamas["habilidad"] is None and lanzallamas["alcance"] == 4 and lanzallamas["ataques"] == "D6"
+    assert (espada["habilidad"], espada["fp"], espada["dano"]) == (2, 2, "2")
+
+
+def test_pulgadas_a_hexes_y_dados():
+    assert [a_hexes(p) for p in (1, 5, 6, 8, 12, 24)] == [1, 2, 2, 3, 4, 8]
+    import random
+
+    rng = random.Random(1)
+    assert tirar("3", rng) == 3
+    assert all(1 <= tirar("D6", rng) <= 6 for _ in range(50))
+    assert all(3 <= tirar("D6+2", rng) <= 8 for _ in range(50))
+    assert all(2 <= tirar("2D3", rng) <= 6 for _ in range(50))
+
+
+# --- rules -----------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("fuerza, resistencia, tirada", [(8, 4, 2), (5, 4, 3), (4, 4, 4), (3, 4, 5), (2, 4, 6), (4, 9, 6)])
+def test_tabla_de_herir(fuerza, resistencia, tirada):
+    assert tirada_herir(fuerza, resistencia) == tirada
+
+
+def test_salvacion_con_fp_cobertura_e_invulnerable():
+    objetivo = {"salvacion": 3, "invulnerable": None}
+    assert tirada_salvacion(objetivo, 0, False) == 3
+    assert tirada_salvacion(objetivo, 2, False) == 5
+    assert tirada_salvacion(objetivo, 1, True) == 3
+    assert tirada_salvacion(objetivo, 0, True) == 3  # 3+ gets no cover against AP 0
+    assert tirada_salvacion({"salvacion": 4, "invulnerable": None}, 0, True) == 3
+    assert tirada_salvacion({"salvacion": 3, "invulnerable": None}, 4, False) == 7
+    assert tirada_salvacion({"salvacion": 2, "invulnerable": 4}, 3, True) == 4
+
+
+def test_despliegue_en_cada_zona():
+    estado = batalla(n=4)
+    for u in estado["unidades"]:
+        assert u["posicion"] in hexes.zona_despliegue(u["bando"])
+    assert len({hexes.clave(u["posicion"]) for u in estado["unidades"]}) == 8
+    assert estado == batalla(n=4)
+
+
+def test_estado_serializable_en_json():
+    estado = batalla()
+    assert json.loads(json.dumps(estado)) == estado
+
+
+def test_mover_valida_turno_propiedad_y_alcance():
+    estado = batalla()
+    with pytest.raises(AccionInvalida, match="turno"):
+        aplicar(estado, 2, {"tipo": "mover", "unidad": "2-1", "destino": [6, 8]})
+    with pytest.raises(AccionInvalida, match="no es tuya"):
+        aplicar(estado, 1, {"tipo": "mover", "unidad": "2-1", "destino": [6, 8]})
+    with pytest.raises(AccionInvalida, match="llegar"):
+        aplicar(estado, 1, {"tipo": "mover", "unidad": "1-1", "destino": [6, 9]})
+
+    destino = acciones_disponibles(estado, "1-1")["mover"][0]
+    original = copy.deepcopy(estado)
+    nuevo, eventos = aplicar(estado, 1, {"tipo": "mover", "unidad": "1-1", "destino": destino})
+    assert estado == original  # pure: the input state is untouched
+    assert unidad(nuevo, "1-1")["posicion"] == destino
+    assert eventos[0]["tipo"] == "movimiento" and eventos[0]["secuencia"] == 1
+    with pytest.raises(AccionInvalida, match="ya no puede moverse"):
+        aplicar(nuevo, 1, {"tipo": "mover", "unidad": "1-1", "destino": destino})
+
+
+def test_movimiento_respeta_muros_enemigos_y_zona_de_control():
+    estado = batalla(n=1)
+    estado["tablero"]["terreno"] = {"5,5": hexes.MURO}
+    colocar(estado, "1-1", [4, 5])
+    colocar(estado, "2-1", [8, 5])
+    destinos = acciones_disponibles(estado, "1-1")["mover"]
+    assert [5, 5] not in destinos
+    assert all(hexes.distancia([4, 5], d) <= 2 for d in destinos)
+
+    colocar(estado, "2-1", [6, 5])
+    estado["tablero"]["terreno"] = {}
+    # [5, 5] touches the enemy: the unit can step in but not go past it
+    destinos = acciones_disponibles(estado, "1-1")["mover"]
+    assert [5, 5] in destinos and [6, 5] not in destinos and [7, 5] not in destinos
+
+
+def test_disparo_resuelve_tiradas_en_servidor_y_es_reproducible():
+    estado = batalla(n=1)
+    colocar(estado, "1-1", [6, 3])
+    colocar(estado, "2-1", [6, 7])
+    assert acciones_disponibles(estado, "1-1")["disparar"] == ["2-1"]
+    accion = {"tipo": "disparar", "unidad": "1-1", "objetivo": "2-1"}
+    nuevo, eventos = aplicar(estado, 1, accion)
+    assert (nuevo, eventos) == aplicar(estado, 1, accion)
+    ataque = eventos[0]
+    assert ataque["tipo"] == "ataque" and ataque["armas"][0]["arma"] == "Rifle"
+    assert ataque["armas"][0]["ataques"] == 10
+    assert unidad(nuevo, "1-1")["ha_atacado"]
+    with pytest.raises(AccionInvalida):
+        aplicar(nuevo, 1, accion)
+
+
+def test_fuera_de_alcance_o_sin_vision_no_dispara():
+    estado = batalla(n=1)
+    estado["tablero"]["terreno"] = {}
+    colocar(estado, "1-1", [0, 0])
+    colocar(estado, "2-1", [12, 10])
+    assert acciones_disponibles(estado, "1-1")["disparar"] == []
+    colocar(estado, "2-1", [6, 6])
+    colocar(estado, "1-1", [6, 2])
+    estado["tablero"]["terreno"] = {"6,4": hexes.MURO}
+    with pytest.raises(AccionInvalida, match="disparar"):
+        aplicar(estado, 1, {"tipo": "disparar", "unidad": "1-1", "objetivo": "2-1"})
+
+
+def test_unidad_trabada_combate_pero_no_dispara_y_retirarse_gasta_el_ataque():
+    estado = batalla(n=1)
+    colocar(estado, "1-1", [5, 5])
+    colocar(estado, "2-1", [6, 5])
+    disponibles = acciones_disponibles(estado, "1-1")
+    assert disponibles["disparar"] == [] and disponibles["combatir"] == ["2-1"]
+    _, eventos = aplicar(estado, 1, {"tipo": "combatir", "unidad": "1-1", "objetivo": "2-1"})
+    assert eventos[0]["cuerpo_a_cuerpo"] and eventos[0]["armas"][0]["arma"] == "Espada"
+
+    destino = next(d for d in disponibles["mover"] if hexes.distancia(d, [6, 5]) > 1)
+    nuevo, eventos = aplicar(estado, 1, {"tipo": "mover", "unidad": "1-1", "destino": destino})
+    assert eventos[0]["retirada"] and acciones_disponibles(nuevo, "1-1") == {"mover": [], "disparar": [], "combatir": []}
+
+
+def test_dano_sobrante_se_pierde_y_las_bajas_cuentan():
+    estado = batalla(n=1)
+    colocar(estado, "1-1", [5, 5])
+    colocar(estado, "2-1", [6, 5])
+    martillo = {**ESPADA, "nombre": "Martillo", "ataques": "20", "habilidad": 2, "fuerza": 10, "fp": 4, "dano": "6"}
+    unidad(estado, "1-1")["armas"] = [martillo]
+    unidad(estado, "1-1")["miniaturas"] = unidad(estado, "1-1")["miniaturas_vivas"] = 1
+    nuevo, eventos = aplicar(estado, 1, {"tipo": "combatir", "unidad": "1-1", "objetivo": "2-1"})
+    ataque = eventos[0]
+    # 2-wound models: each failed save kills one model and wastes 4 damage
+    assert ataque["armas"][0]["dano"] == 2 * ataque["bajas"]
+    assert unidad(nuevo, "2-1")["miniaturas_vivas"] == 5 - ataque["bajas"] or ataque["destruida"]
+
+
+def test_aniquilacion_termina_la_batalla():
+    estado = batalla(n=1)
+    colocar(estado, "1-1", [5, 5])
+    colocar(estado, "2-1", [6, 5])
+    unidad(estado, "2-1").update(miniaturas_vivas=1, herida_actual=1, salvacion=7)
+    unidad(estado, "1-1")["armas"] = [{**ESPADA, "ataques": "30", "habilidad": 2, "fuerza": 10}]
+    nuevo, eventos = aplicar(estado, 1, {"tipo": "combatir", "unidad": "1-1", "objetivo": "2-1"})
+    assert [e["tipo"] for e in eventos] == ["ataque", "fin_batalla"]
+    assert (nuevo["estado"], nuevo["ganador"], nuevo["motivo_fin"]) == ("finalizada", 1, "aniquilacion")
+    with pytest.raises(AccionInvalida, match="terminado"):
+        aplicar(nuevo, 2, {"tipo": "terminar_turno"})
+
+
+def test_objetivos_y_puntuacion_desde_la_segunda_ronda():
+    estado = batalla(n=2)
+    colocar(estado, "1-1", [6, 5])
+    colocar(estado, "1-2", [2, 4])
+    assert objetivos_controlados(estado, 1) == [[6, 5], [2, 5]]
+    colocar(estado, "2-1", [7, 5])  # same OC on the centre: nobody controls it
+    assert objetivos_controlados(estado, 1) == [[2, 5]]
+
+    estado, eventos = aplicar(estado, 1, {"tipo": "terminar_turno"})
+    assert eventos[0]["puntos_obtenidos"] == 0 and estado["bando_activo"] == 2
+    estado, _ = aplicar(estado, 2, {"tipo": "terminar_turno"})
+    assert estado["ronda"] == 2
+    estado, eventos = aplicar(estado, 1, {"tipo": "terminar_turno"})
+    assert eventos[0]["puntos_obtenidos"] == 5 and estado["puntos"] == [5, 0]
+
+
+def test_tope_de_puntos_por_turno():
+    estado = batalla(n=4)
+    estado["ronda"] = 2
+    for unidad_id, objetivo in zip(("1-1", "1-2", "1-3", "1-4"), hexes.OBJETIVOS):
+        colocar(estado, unidad_id, list(objetivo))
+    _, eventos = aplicar(estado, 1, {"tipo": "terminar_turno"})
+    assert eventos[0]["puntos_obtenidos"] == 15
+
+
+def test_fin_por_rondas_con_empate():
+    estado = batalla()
+    for _ in range(10):
+        estado, eventos = aplicar(estado, estado["bando_activo"], {"tipo": "terminar_turno"})
+    assert eventos[-1] == {**eventos[-1], "tipo": "fin_batalla", "ganador": None, "motivo": "rondas"}
+    assert estado["ronda"] == 5 and estado["estado"] == "finalizada"
+
+
+def test_rendirse_y_desconexion_dan_la_victoria_al_rival():
+    estado = batalla()
+    nuevo, _ = aplicar(estado, 2, {"tipo": "rendirse"})
+    assert (nuevo["ganador"], nuevo["motivo_fin"]) == (1, "abandono")
+    nuevo, _ = finalizar_por_desconexion(estado, 1)
+    assert (nuevo["ganador"], nuevo["motivo_fin"]) == (2, "desconexion")
+    with pytest.raises(AccionInvalida):
+        finalizar_por_desconexion(nuevo, 2)
+    with pytest.raises(AccionInvalida, match="desconocida"):
+        aplicar(estado, 1, {"tipo": "teletransportar"})
+
+
+# --- full battle -----------------------------------------------------------------------------
+
+
+def jugar_turno(estado):
+    """Scripted player: fight, else shoot, else advance on the nearest enemy and shoot."""
+    bando = estado["bando_activo"]
+    for u in [u for u in estado["unidades"] if u["bando"] == bando]:
+        if estado["estado"] != "en_juego" or u["miniaturas_vivas"] == 0:
+            continue
+        acciones = acciones_disponibles(estado, u["id"])
+        if not acciones["combatir"] and not acciones["disparar"] and acciones["mover"]:
+            enemigas = [e["posicion"] for e in estado["unidades"] if e["bando"] != bando and e["miniaturas_vivas"]]
+            destino = min(acciones["mover"], key=lambda d: min(hexes.distancia(d, e) for e in enemigas))
+            estado, _ = aplicar(estado, bando, {"tipo": "mover", "unidad": u["id"], "destino": destino})
+            acciones = acciones_disponibles(estado, u["id"])
+        for tipo in ("combatir", "disparar"):
+            if acciones[tipo]:
+                estado, _ = aplicar(estado, bando, {"tipo": tipo, "unidad": u["id"], "objetivo": acciones[tipo][0]})
+                break
+    if estado["estado"] == "en_juego":
+        estado, _ = aplicar(estado, bando, {"tipo": "terminar_turno"})
+    return estado
+
+
+@pytest.mark.parametrize("semilla", [1, 2, 3, 42])
+def test_batalla_completa_simulada(semilla):
+    def simular():
+        estado = crear_batalla(
+            semilla,
+            [perfil(), perfil(miniaturas=10, heridas=1, salvacion=4), perfil(nombre="Tanque", miniaturas=1, heridas=12, resistencia=10)],
+            [perfil(), perfil(miniaturas=10, heridas=1, salvacion=4), perfil(nombre="Tanque", miniaturas=1, heridas=12, resistencia=10)],
+        )
+        turnos = 0
+        while estado["estado"] == "en_juego":
+            estado = jugar_turno(estado)
+            turnos += 1
+            assert turnos <= 10
+        return estado
+
+    final = simular()
+    assert final == simular()
+    assert final["motivo_fin"] in ("rondas", "aniquilacion")
+    p1, p2 = final["puntos"]
+    if final["motivo_fin"] == "rondas":
+        assert final["ganador"] == (None if p1 == p2 else (1 if p1 > p2 else 2))
+    assert all(0 <= p <= 60 for p in final["puntos"])

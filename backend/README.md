@@ -133,6 +133,10 @@ La lógica está en `app/services/bracket.py` (funciones puras, sin acceso a BD)
 - Al registrar el último resultado de una ronda se genera la siguiente automáticamente; tras la final el torneo pasa a `finalizado`, guarda el campeón y no admite más cambios.
 - La restricción única `(torneo_id, ronda, posicion)` impide rondas duplicadas.
 
+## Mesa de Guerra (motor de reglas)
+
+`app/motor/` resuelve las batallas tácticas con funciones puras sobre un estado JSON: tablero hexagonal, movimiento, línea de visión, disparo, cuerpo a cuerpo, objetivos y final de batalla, con tiradas reproducibles a partir de una semilla. No depende de FastAPI ni de la base de datos. Reglas: [`docs/reglas-mesa-de-guerra.md`](../docs/reglas-mesa-de-guerra.md).
+
 ## Tests
 
 ```bash
@@ -149,6 +153,7 @@ backend/
 │   ├── schemas/         # Esquemas Pydantic
 │   ├── routers/         # Endpoints
 │   ├── services/        # Lógica de negocio
+│   ├── motor/           # Motor de reglas de Mesa de Guerra (puro)
 │   ├── scripts/         # Importación del catálogo de unidades
 │   ├── auth.py          # Dependencias de sesión (usuario_actual, usuario_opcional)
 │   ├── database.py      # Conexión a MariaDB (pool y consultas preparadas)
