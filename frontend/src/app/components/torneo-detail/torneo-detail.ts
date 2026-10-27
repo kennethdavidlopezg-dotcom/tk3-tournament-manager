@@ -1,22 +1,28 @@
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
-import { TorneoDetalle, nombreRonda, tamanoCuadro } from '../../models/torneo';
+import { Observable } from 'rxjs';
+import { Lista } from '../../models/lista';
+import { Combate, TorneoDetalle, nombreRonda, tamanoCuadro } from '../../models/torneo';
 import { AuthService } from '../../services/auth.service';
+import { ListaService } from '../../services/lista.service';
 import { PartidaService } from '../../services/partida.service';
 import { TorneoService } from '../../services/torneo.service';
 import { mensajeError } from '../../services/mensaje-error';
-import { Cuadro, ResultadoElegido } from '../cuadro/cuadro';
+import { Cuadro } from '../cuadro/cuadro';
 import { Historial } from '../historial/historial';
 import { ParticipanteLogo } from '../participante-logo/participante-logo';
+import { ResultadoEnviado, Resultados } from '../resultados/resultados';
 
 @Component({
   selector: 'app-torneo-detail',
-  imports: [RouterLink, Cuadro, Historial, ParticipanteLogo],
+  imports: [RouterLink, DatePipe, Cuadro, Historial, ParticipanteLogo, Resultados],
   templateUrl: './torneo-detail.html',
   styleUrl: './torneo-detail.scss',
 })
 export class TorneoDetail implements OnInit {
   private readonly service = inject(TorneoService);
+  private readonly listaService = inject(ListaService);
   private readonly partidas = inject(PartidaService);
   private readonly router = inject(Router);
   protected readonly auth = inject(AuthService);
@@ -25,14 +31,33 @@ export class TorneoDetail implements OnInit {
   readonly id = input.required<string>();
 
   protected readonly torneo = signal<TorneoDetalle | null>(null);
+  protected readonly misListas = signal<Lista[]>([]);
   protected readonly cargando = signal(true);
   protected readonly procesando = signal(false);
   protected readonly error = signal<string | null>(null);
 
-  /** The creator generates the bracket and records manual results. */
+  /** The creator closes registration and records or corrects results. */
   protected readonly esCreador = computed(() => {
     const id = this.auth.usuario()?.id;
     return !!id && id === this.torneo()?.creador_id;
+  });
+
+  protected readonly inscrito = computed(() => {
+    const participanteId = this.auth.usuario()?.participante_id;
+    return this.torneo()?.participantes.find((p) => p.id === participanteId) ?? null;
+  });
+
+  /** Lists that meet the tournament's edition and points limit. */
+  protected readonly listasAptas = computed(() => {
+    const t = this.torneo();
+    return this.misListas().filter(
+      (l) => t && l.es_valida && l.edicion === t.edicion && l.puntos <= t.limite_puntos,
+    );
+  });
+
+  protected readonly completo = computed(() => {
+    const t = this.torneo();
+    return !!t?.max_jugadores && t.num_participantes >= t.max_jugadores;
   });
 
   protected readonly byes = computed(() => {
@@ -45,47 +70,26 @@ export class TorneoDetail implements OnInit {
     return t?.participantes.find((p) => p.id === t.ganador_id) ?? null;
   });
 
-  /** Current round name and how many of its fights still need a winner. */
+  /** Current round name and how many of its fights still need a confirmed winner. */
   protected readonly progreso = computed(() => {
     const t = this.torneo();
     if (!t?.ronda_actual || t.estado === 'finalizado') {
       return null;
     }
     const pendientes = t.combates.filter(
-      (c) => c.ronda === t.ronda_actual && c.estado === 'pendiente',
+      (c) => c.ronda === t.ronda_actual && c.estado !== 'finalizado',
     ).length;
     return { ronda: nombreRonda(t.ronda_actual, t.total_rondas), pendientes };
   });
 
-  protected registrarResultado({ combate, ganadorId }: ResultadoElegido): void {
-    this.procesando.set(true);
-    this.error.set(null);
-    this.service.registrarResultado(combate.id, ganadorId).subscribe({
-      next: (t) => {
-        this.torneo.set(t);
-        this.procesando.set(false);
-      },
-      error: (err) => {
-        this.error.set(mensajeError(err));
-        this.procesando.set(false);
-      },
-    });
-  }
-
-  protected abrirPartida(combateId: number): void {
-    this.procesando.set(true);
-    this.error.set(null);
-    this.partidas.iniciar(combateId).subscribe({
-      next: (partida) => this.router.navigate(['/partidas', partida.id]),
-      error: (err) => {
-        this.error.set(mensajeError(err));
-        this.procesando.set(false);
-      },
-    });
-  }
-
   ngOnInit(): void {
     this.cargar();
+    if (this.auth.usuario()) {
+      this.listaService.listar().subscribe({
+        next: (listas) => this.misListas.set(listas),
+        error: (err) => this.error.set(mensajeError(err)),
+      });
+    }
   }
 
   protected cargar(): void {
@@ -103,10 +107,51 @@ export class TorneoDetail implements OnInit {
     });
   }
 
+  protected inscribirse(listaId: string): void {
+    this.ejecutar(this.service.inscribirse(Number(this.id()), Number(listaId)));
+  }
+
+  protected retirarse(): void {
+    this.ejecutar(this.service.retirarse(Number(this.id())));
+  }
+
   protected generarCuadro(): void {
+    this.ejecutar(this.service.generarCuadro(Number(this.id())));
+  }
+
+  protected reportar({ combate, datos }: ResultadoEnviado): void {
+    this.ejecutar(
+      this.esCreador()
+        ? this.service.registrarResultado(combate.id, datos)
+        : this.service.reportar(combate.id, datos),
+    );
+  }
+
+  protected confirmar(combate: Combate): void {
+    this.ejecutar(this.service.confirmar(combate.id));
+  }
+
+  protected rechazar(combate: Combate): void {
+    this.ejecutar(this.service.rechazar(combate.id));
+  }
+
+  protected abrirPartida(combateId: number): void {
     this.procesando.set(true);
     this.error.set(null);
-    this.service.generarCuadro(Number(this.id())).subscribe({
+    this.partidas.iniciar(combateId).subscribe({
+      next: (partida) => this.router.navigate(['/partidas', partida.id]),
+      error: (err) => {
+        this.error.set(mensajeError(err));
+        this.procesando.set(false);
+      },
+    });
+  }
+
+  /** Runs an action that returns the updated tournament. */
+  private ejecutar(accion: Observable<TorneoDetalle>): void {
+    this.procesando.set(true);
+    this.error.set(null);
+    accion.subscribe({
       next: (t) => {
         this.torneo.set(t);
         this.procesando.set(false);

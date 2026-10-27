@@ -21,6 +21,33 @@ h2 {
   margin: 0 0 1rem;
 }
 
+.descripcion {
+  max-width: 70ch;
+  margin: 0.5rem 0 0;
+}
+
+.inscripcion {
+  padding: 1.25rem;
+  margin-bottom: 1rem;
+  background: var(--panel);
+
+  p {
+    margin: 0 0 0.75rem;
+  }
+}
+
+.elegir-lista {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.4rem;
+}
+
+.lista {
+  display: block;
+  color: var(--muted);
+}
+
 .inscritos {
   list-style: none;
   margin: 0;

@@ -4,7 +4,7 @@ from app.auth import usuario_actual
 from app.database import Db, get_db
 from app.schemas.auth import Usuario
 from app.schemas.informe import HistorialTorneo
-from app.schemas.torneo import TorneoCreate, TorneoDetalle, TorneoResumen
+from app.schemas.torneo import InscripcionCreate, TorneoCreate, TorneoDetalle, TorneoResumen
 from app.services.informe_service import InformeService
 from app.services.torneo_service import TorneoService
 
@@ -21,21 +21,38 @@ def listar_torneos(db: Db = Depends(get_db)):
 def crear_torneo(
     torneo: TorneoCreate, db: Db = Depends(get_db), usuario: Usuario = Depends(usuario_actual)
 ):
-    """Crear un torneo inscribiendo participantes activos (mínimo 2); quien lo crea lo gestiona"""
+    """Crear un torneo con inscripciones abiertas; quien lo crea lo organiza"""
     return TorneoService.crear_torneo(db, torneo, usuario.id)
 
 
 @router.get("/{torneo_id}", response_model=TorneoDetalle)
 def obtener_torneo(torneo_id: int, db: Db = Depends(get_db)):
-    """Detalle de un torneo con participantes y combates"""
+    """Detalle de un torneo con participantes, sus listas y combates"""
     return TorneoService.obtener_detalle(db, torneo_id)
+
+
+@router.post("/{torneo_id}/inscripcion", response_model=TorneoDetalle)
+def inscribirse(
+    torneo_id: int,
+    inscripcion: InscripcionCreate,
+    db: Db = Depends(get_db),
+    usuario: Usuario = Depends(usuario_actual),
+):
+    """Inscribir al propio jugador con una lista válida de la edición y dentro del límite de puntos"""
+    return TorneoService.inscribirse(db, torneo_id, usuario, inscripcion.lista_id)
+
+
+@router.delete("/{torneo_id}/inscripcion", response_model=TorneoDetalle)
+def retirarse(torneo_id: int, db: Db = Depends(get_db), usuario: Usuario = Depends(usuario_actual)):
+    """Retirar al propio jugador mientras las inscripciones siguen abiertas"""
+    return TorneoService.retirarse(db, torneo_id, usuario)
 
 
 @router.post("/{torneo_id}/generar-cuadro", response_model=TorneoDetalle)
 def generar_cuadro(
     torneo_id: int, db: Db = Depends(get_db), usuario: Usuario = Depends(usuario_actual)
 ):
-    """Generar la primera ronda aleatoria (con BYEs si hace falta); solo el creador"""
+    """Cerrar inscripciones y generar la primera ronda aleatoria (con BYEs si hace falta); solo el creador"""
     return TorneoService.generar_cuadro(db, torneo_id, usuario.id)
 
 

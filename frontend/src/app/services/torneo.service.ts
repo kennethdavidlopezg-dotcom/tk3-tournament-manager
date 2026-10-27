@@ -2,12 +2,14 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_URL } from '../api.config';
-import { TorneoDetalle, TorneoInput, TorneoResumen } from '../models/torneo';
+import { ResultadoInput, TorneoDetalle, TorneoInput, TorneoResumen } from '../models/torneo';
 
+/** Every action returns the whole tournament, since it can create the next round or finish it. */
 @Injectable({ providedIn: 'root' })
 export class TorneoService {
   private readonly http = inject(HttpClient);
   private readonly url = `${API_URL}/torneos`;
+  private readonly combates = `${API_URL}/combates`;
 
   listar(): Observable<TorneoResumen[]> {
     return this.http.get<TorneoResumen[]>(this.url);
@@ -21,14 +23,33 @@ export class TorneoService {
     return this.http.post<TorneoDetalle>(this.url, datos);
   }
 
+  inscribirse(id: number, listaId: number): Observable<TorneoDetalle> {
+    return this.http.post<TorneoDetalle>(`${this.url}/${id}/inscripcion`, { lista_id: listaId });
+  }
+
+  retirarse(id: number): Observable<TorneoDetalle> {
+    return this.http.delete<TorneoDetalle>(`${this.url}/${id}/inscripcion`);
+  }
+
   generarCuadro(id: number): Observable<TorneoDetalle> {
     return this.http.post<TorneoDetalle>(`${this.url}/${id}/generar-cuadro`, {});
   }
 
-  /** Returns the whole tournament, since a result can create the next round or finish it. */
-  registrarResultado(combateId: number, ganadorId: number): Observable<TorneoDetalle> {
-    return this.http.post<TorneoDetalle>(`${API_URL}/combates/${combateId}/resultado`, {
-      ganador_id: ganadorId,
-    });
+  /** Organizer: the result is confirmed at once. */
+  registrarResultado(combateId: number, datos: ResultadoInput): Observable<TorneoDetalle> {
+    return this.http.post<TorneoDetalle>(`${this.combates}/${combateId}/resultado`, datos);
+  }
+
+  /** Player: the rival or the organizer has to confirm it. */
+  reportar(combateId: number, datos: ResultadoInput): Observable<TorneoDetalle> {
+    return this.http.post<TorneoDetalle>(`${this.combates}/${combateId}/reporte`, datos);
+  }
+
+  confirmar(combateId: number): Observable<TorneoDetalle> {
+    return this.http.post<TorneoDetalle>(`${this.combates}/${combateId}/confirmar`, {});
+  }
+
+  rechazar(combateId: number): Observable<TorneoDetalle> {
+    return this.http.post<TorneoDetalle>(`${this.combates}/${combateId}/rechazar`, {});
   }
 }

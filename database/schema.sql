@@ -51,7 +51,14 @@ create index idx_participantes_activo on tk3tm_participantes (activo);
 create table tk3tm_torneos (
     id bigint not null auto_increment primary key,
     nombre varchar(255) not null,
-    estado enum('en_curso', 'finalizado') not null default 'en_curso',
+    descripcion text,
+    formato enum('eliminacion', 'suizo') not null default 'eliminacion',
+    edicion varchar(8) not null default '10e',
+    limite_puntos int not null default 2000 check (limite_puntos > 0), -- de las listas inscritas
+    max_jugadores int check (max_jugadores >= 2), -- null = sin límite
+    fecha_inicio date,
+    -- inscripcion: abierto a jugadores; generar el cuadro lo pasa a en_curso
+    estado enum('inscripcion', 'en_curso', 'finalizado') not null default 'inscripcion',
     modo_juego enum('manual', 'cartas') not null default 'manual',
     ganador_id bigint,
     creador_id char(36),
@@ -67,6 +74,7 @@ create table tk3tm_participante_torneo (
     id bigint not null auto_increment primary key,
     torneo_id bigint not null,
     participante_id bigint not null,
+    lista_id bigint, -- lista de ejército; null = jugador local inscrito por el organizador
     fecha_inscripcion timestamp(6) not null default current_timestamp(6),
     constraint unique_participante_torneo unique (torneo_id, participante_id),
     constraint fk_part_torneo_torneo foreign key (torneo_id) references tk3tm_torneos (id) on delete cascade,
@@ -81,9 +89,16 @@ create table tk3tm_combates (
     participante1_id bigint,
     participante2_id bigint, -- null = BYE
     ganador_id bigint,
-    estado enum('pendiente', 'finalizado') not null default 'pendiente',
+    -- reportado: un jugador ha dado el resultado y falta que lo confirme el rival o el organizador.
+    -- finalizado = confirmado; solo entonces avanza el cuadro.
+    estado enum('pendiente', 'reportado', 'finalizado') not null default 'pendiente',
+    puntos_batalla1 int check (puntos_batalla1 between 0 and 100),
+    puntos_batalla2 int check (puntos_batalla2 between 0 and 100),
+    notas varchar(1000),
+    reportado_por char(36),
     fecha_creacion timestamp(6) not null default current_timestamp(6),
     fecha_actualizacion timestamp(6) not null default current_timestamp(6) on update current_timestamp(6),
+    constraint fk_combates_reportado_por foreign key (reportado_por) references tk3tm_usuarios (id) on delete set null,
     constraint unique_combate_posicion unique (torneo_id, ronda, posicion),
     constraint combate_rivales_distintos check (participante2_id is null or participante1_id <> participante2_id),
     constraint combate_ganador_valido check (ganador_id is null or ganador_id in (participante1_id, participante2_id)),
@@ -213,3 +228,6 @@ create table tk3tm_lista_unidades (
     constraint fk_lista_unidades_lista foreign key (lista_id) references tk3tm_listas (id) on delete cascade,
     constraint fk_lista_unidades_unidad foreign key (unidad_id) references tk3tm_unidades (id)
 ) engine = InnoDB default charset = utf8mb4 collate = utf8mb4_unicode_ci;
+-- La lista inscrita no se puede borrar; tk3tm_listas se crea después de las inscripciones
+alter table tk3tm_participante_torneo
+    add constraint fk_part_torneo_lista foreign key (lista_id) references tk3tm_listas (id);

@@ -2,14 +2,18 @@ from collections import Counter
 
 from app.database import Db, es_duplicado
 from app.models import EstadoCombate, EstadoTorneo, ModoJuego
-from app.schemas.torneo import TorneoCreate
+from app.schemas.auth import Usuario
+from app.schemas.torneo import ResultadoCreate, TorneoCreate
 from app.services.bracket import generar_primera_ronda, siguiente_ronda, total_rondas
 from app.services.errores import Conflicto, NoEncontrado, Prohibido
+from app.services.lista_service import ListaService
+from app.services.permisos import lados_controlados
 
 INSERTAR_COMBATE = (
     "INSERT INTO tk3tm_combates (torneo_id, ronda, posicion, participante1_id, participante2_id, ganador_id, estado) "
     "VALUES (:torneo_id, :ronda, :posicion, :participante1_id, :participante2_id, :ganador_id, :estado)"
 )
+CAMPOS_TORNEO = ("nombre", "descripcion", "formato", "edicion", "limite_puntos", "max_jugadores", "fecha_inicio")
 
 
 class TorneoService:
@@ -18,19 +22,24 @@ class TorneoService:
         ids = datos.participante_ids
         if len(set(ids)) != len(ids):
             raise ValueError("Hay participantes repetidos en la selección")
+        if datos.max_jugadores is not None and len(ids) > datos.max_jugadores:
+            raise ValueError(f"Has inscrito {len(ids)} jugadores y el máximo es {datos.max_jugadores}")
 
-        encontrados = db.todos("SELECT id, nick, activo FROM tk3tm_participantes WHERE id IN :ids", {"ids": ids})
-        faltan = set(ids) - {p["id"] for p in encontrados}
-        if faltan:
-            raise ValueError(f"No existen los participantes con id: {sorted(faltan)}")
-        inactivos = [p["nick"] for p in encontrados if not p["activo"]]
-        if inactivos:
-            raise ValueError(f"Solo se pueden inscribir participantes activos. Inactivos: {', '.join(inactivos)}")
+        if ids:
+            encontrados = db.todos("SELECT id, nick, activo FROM tk3tm_participantes WHERE id IN :ids", {"ids": ids})
+            faltan = set(ids) - {p["id"] for p in encontrados}
+            if faltan:
+                raise ValueError(f"No existen los participantes con id: {sorted(faltan)}")
+            inactivos = [p["nick"] for p in encontrados if not p["activo"]]
+            if inactivos:
+                raise ValueError(f"Solo se pueden inscribir participantes activos. Inactivos: {', '.join(inactivos)}")
 
+        valores = datos.model_dump(include=set(CAMPOS_TORNEO))
+        valores["formato"] = datos.formato.value
         torneo = db.uno(
-            "INSERT INTO tk3tm_torneos (nombre, modo_juego, creador_id) VALUES (:nombre, :modo_juego, :creador_id) "
-            "RETURNING id",
-            {"nombre": datos.nombre, "modo_juego": datos.modo_juego.value, "creador_id": creador_id},
+            f"INSERT INTO tk3tm_torneos ({', '.join(CAMPOS_TORNEO)}, modo_juego, creador_id) "
+            f"VALUES ({', '.join(':' + c for c in CAMPOS_TORNEO)}, :modo_juego, :creador_id) RETURNING id",
+            {**valores, "modo_juego": datos.modo_juego.value, "creador_id": creador_id},
         )
         try:
             db.ejecutar(
@@ -66,11 +75,23 @@ class TorneoService:
     def obtener_detalle(db: Db, torneo_id: int) -> dict:
         torneo = _obtener_torneo(db, torneo_id)
         inscritos = db.todos(
-            "SELECT p.id, p.nick, p.logo, p.activo, p.usuario_id FROM tk3tm_participante_torneo pt "
+            "SELECT p.id, p.nick, p.logo, p.activo, p.usuario_id, pt.lista_id FROM tk3tm_participante_torneo pt "
             "JOIN tk3tm_participantes p ON p.id = pt.participante_id WHERE pt.torneo_id = :torneo_id",
             {"torneo_id": torneo_id},
         )
-        participantes = sorted(inscritos, key=lambda p: p["nick"].lower())
+        listas = ListaService.evaluadas(db, [i["lista_id"] for i in inscritos if i["lista_id"]])
+        participantes = sorted(
+            (
+                {
+                    **i,
+                    "lista_nombre": listas[i["lista_id"]]["nombre"] if i["lista_id"] else None,
+                    "faccion": listas[i["lista_id"]]["faccion"] if i["lista_id"] else None,
+                    "lista_puntos": listas[i["lista_id"]]["puntos"] if i["lista_id"] else None,
+                }
+                for i in inscritos
+            ),
+            key=lambda p: p["nick"].lower(),
+        )
         combates = db.todos(
             "SELECT * FROM tk3tm_combates WHERE torneo_id = :torneo_id ORDER BY ronda, posicion",
             {"torneo_id": torneo_id},
@@ -94,7 +115,53 @@ class TorneoService:
         }
 
     @staticmethod
+    def inscribirse(db: Db, torneo_id: int, usuario: Usuario, lista_id: int) -> dict:
+        """The user's own player joins with one of their lists, while registration is open."""
+        torneo = _obtener_torneo(db, torneo_id)
+        if torneo["estado"] != EstadoTorneo.inscripcion.value:
+            raise Conflicto("Las inscripciones de este torneo están cerradas")
+        if usuario.participante_id is None:
+            raise ValueError("Tu cuenta no tiene un jugador asociado")
+        if torneo["max_jugadores"] is not None:
+            inscritos = db.uno(
+                "SELECT COUNT(*) AS n FROM tk3tm_participante_torneo WHERE torneo_id = :id", {"id": torneo_id}
+            )["n"]
+            if inscritos >= torneo["max_jugadores"]:
+                raise Conflicto("El torneo está completo")
+        lista = ListaService.obtener(db, lista_id, usuario.id)
+        if not lista["es_valida"]:
+            raise ValueError(f"La lista no es válida: {'. '.join(lista['errores'])}")
+        if lista["edicion"] != torneo["edicion"]:
+            raise ValueError(f"El torneo es de la edición {torneo['edicion']} y la lista de la {lista['edicion']}")
+        if lista["puntos"] > torneo["limite_puntos"]:
+            raise ValueError(f"La lista suma {lista['puntos']} puntos y el torneo admite {torneo['limite_puntos']}")
+        try:
+            db.ejecutar(
+                "INSERT INTO tk3tm_participante_torneo (torneo_id, participante_id, lista_id) "
+                "VALUES (:torneo_id, :participante_id, :lista_id)",
+                {"torneo_id": torneo_id, "participante_id": usuario.participante_id, "lista_id": lista_id},
+            )
+        except Exception as e:
+            if es_duplicado(e):
+                raise Conflicto("Ya estás inscrito en este torneo")
+            raise
+        return TorneoService.obtener_detalle(db, torneo_id)
+
+    @staticmethod
+    def retirarse(db: Db, torneo_id: int, usuario: Usuario) -> dict:
+        torneo = _obtener_torneo(db, torneo_id)
+        if torneo["estado"] != EstadoTorneo.inscripcion.value:
+            raise Conflicto("Las inscripciones de este torneo están cerradas")
+        if not db.ejecutar(
+            "DELETE FROM tk3tm_participante_torneo WHERE torneo_id = :torneo_id AND participante_id = :participante_id",
+            {"torneo_id": torneo_id, "participante_id": usuario.participante_id},
+        ):
+            raise NoEncontrado("No estás inscrito en este torneo")
+        return TorneoService.obtener_detalle(db, torneo_id)
+
+    @staticmethod
     def generar_cuadro(db: Db, torneo_id: int, usuario_id: str) -> dict:
+        """Close registration and draw the first round."""
         torneo = _obtener_torneo(db, torneo_id)
         _exigir_creador(torneo, usuario_id)
         if torneo["estado"] == EstadoTorneo.finalizado.value:
@@ -109,6 +176,8 @@ class TorneoService:
                 {"torneo_id": torneo_id},
             )
         ]
+        if len(ids) < 2:
+            raise Conflicto("Hacen falta al menos 2 inscritos para generar el cuadro")
         filas = [
             {
                 "torneo_id": torneo_id,
@@ -128,42 +197,97 @@ class TorneoService:
             if es_duplicado(e):
                 raise Conflicto("El cuadro de este torneo ya está generado")
             raise
+        db.ejecutar(
+            "UPDATE tk3tm_torneos SET estado = :en_curso WHERE id = :id",
+            {"en_curso": EstadoTorneo.en_curso.value, "id": torneo_id},
+        )
         _avanzar_si_ronda_completa(db, torneo_id, 1)
         return TorneoService.obtener_detalle(db, torneo_id)
 
     @staticmethod
-    def registrar_resultado(db: Db, combate_id: int, ganador_id: int, usuario_id: str) -> dict:
-        combate = db.uno("SELECT * FROM tk3tm_combates WHERE id = :id", {"id": combate_id})
-        if combate is None:
-            raise NoEncontrado("Combate no encontrado")
-
+    def registrar_resultado(db: Db, combate_id: int, resultado: ResultadoCreate, usuario_id: str) -> dict:
+        """The organizer records or corrects a result: it is confirmed at once."""
+        combate = _obtener_combate(db, combate_id)
         torneo = _obtener_torneo(db, combate["torneo_id"])
         _exigir_creador(torneo, usuario_id)
-        if torneo["modo_juego"] == ModoJuego.cartas.value:
-            raise Conflicto("En modo cartas el ganador se decide jugando la partida")
-        TorneoService.resolver_combate(db, combate, ganador_id)
+        _exigir_modo_manual(torneo)
+        TorneoService.resolver_combate(db, combate, resultado.ganador_id, _detalles(resultado, usuario_id))
         return TorneoService.obtener_detalle(db, combate["torneo_id"])
 
     @staticmethod
-    def resolver_combate(db: Db, combate: dict, ganador_id: int) -> None:
-        """Record the winner and advance the bracket; shared by manual results and card games."""
+    def reportar(db: Db, combate_id: int, resultado: ResultadoCreate, usuario_id: str) -> dict:
+        """A player of the fight gives the result; the rival or the organizer confirms it."""
+        combate = _obtener_combate(db, combate_id)
         torneo = _obtener_torneo(db, combate["torneo_id"])
-        if torneo["estado"] == EstadoTorneo.finalizado.value:
-            raise Conflicto("El torneo está finalizado y no admite cambios")
+        if torneo["creador_id"] == usuario_id:
+            return TorneoService.registrar_resultado(db, combate_id, resultado, usuario_id)
+        _exigir_modo_manual(torneo)
+        _exigir_disputable(torneo, combate, resultado.ganador_id)
+        if not _lados(db, torneo, combate, usuario_id):
+            raise Prohibido("No juegas en este combate")
+        if combate["estado"] != EstadoCombate.pendiente.value:
+            raise Conflicto("Ya hay un resultado reportado: confírmalo o recházalo")
+        if not db.ejecutar(
+            "UPDATE tk3tm_combates SET estado = :reportado, ganador_id = :ganador_id, puntos_batalla1 = :puntos_batalla1, "
+            "puntos_batalla2 = :puntos_batalla2, notas = :notas, reportado_por = :reportado_por "
+            "WHERE id = :id AND estado = :pendiente",
+            {
+                **_detalles(resultado, usuario_id),
+                "ganador_id": resultado.ganador_id,
+                "reportado": EstadoCombate.reportado.value,
+                "pendiente": EstadoCombate.pendiente.value,
+                "id": combate_id,
+            },
+        ):
+            raise Conflicto("Ya hay un resultado reportado: confírmalo o recházalo")
+        return TorneoService.obtener_detalle(db, combate["torneo_id"])
+
+    @staticmethod
+    def confirmar(db: Db, combate_id: int, usuario_id: str) -> dict:
+        combate, torneo = _reportado_revisable(db, combate_id, usuario_id)
+        # Same checks as a direct result, then the bracket advances
+        _exigir_disputable(torneo, combate, combate["ganador_id"])
+        if not db.ejecutar(
+            "UPDATE tk3tm_combates SET estado = :finalizado WHERE id = :id AND estado = :reportado",
+            {"finalizado": EstadoCombate.finalizado.value, "reportado": EstadoCombate.reportado.value, "id": combate_id},
+        ):
+            raise Conflicto("El resultado ya no está pendiente de confirmar")
+        _avanzar_si_ronda_completa(db, combate["torneo_id"], combate["ronda"])
+        return TorneoService.obtener_detalle(db, combate["torneo_id"])
+
+    @staticmethod
+    def rechazar(db: Db, combate_id: int, usuario_id: str) -> dict:
+        """Discard a reported result: the fight is pending again."""
+        combate, _ = _reportado_revisable(db, combate_id, usuario_id)
+        if not db.ejecutar(
+            "UPDATE tk3tm_combates SET estado = :pendiente, ganador_id = NULL, puntos_batalla1 = NULL, "
+            "puntos_batalla2 = NULL, notas = NULL, reportado_por = NULL WHERE id = :id AND estado = :reportado",
+            {"pendiente": EstadoCombate.pendiente.value, "reportado": EstadoCombate.reportado.value, "id": combate_id},
+        ):
+            raise Conflicto("El resultado ya no está pendiente de confirmar")
+        return TorneoService.obtener_detalle(db, combate["torneo_id"])
+
+    @staticmethod
+    def resolver_combate(db: Db, combate: dict, ganador_id: int, detalles: dict | None = None) -> None:
+        """Record the confirmed winner and advance the bracket; shared by manual results and card games."""
+        torneo = _obtener_torneo(db, combate["torneo_id"])
+        _exigir_disputable(torneo, combate, ganador_id)
         if combate["estado"] == EstadoCombate.finalizado.value:
             raise Conflicto("Este combate ya tiene ganador")
-        if ganador_id not in (combate["participante1_id"], combate["participante2_id"]):
-            raise ValueError("El ganador debe ser uno de los dos participantes del combate")
+        detalles = detalles or {"puntos_batalla1": None, "puntos_batalla2": None, "notas": None, "reportado_por": None}
 
         # Conditional update: if another request resolved it first, nothing is updated
         actualizado = db.ejecutar(
-            "UPDATE tk3tm_combates SET ganador_id = :ganador_id, estado = :finalizado "
-            "WHERE id = :id AND estado = :pendiente",
+            "UPDATE tk3tm_combates SET ganador_id = :ganador_id, estado = :finalizado, puntos_batalla1 = :puntos_batalla1, "
+            "puntos_batalla2 = :puntos_batalla2, notas = :notas, reportado_por = :reportado_por "
+            "WHERE id = :id AND estado IN (:pendiente, :reportado)",
             {
+                **detalles,
                 "ganador_id": ganador_id,
                 "finalizado": EstadoCombate.finalizado.value,
                 "id": combate["id"],
                 "pendiente": EstadoCombate.pendiente.value,
+                "reportado": EstadoCombate.reportado.value,
             },
         )
         if not actualizado:
@@ -208,6 +332,66 @@ def _avanzar_si_ronda_completa(db: Db, torneo_id: int, ronda: int) -> None:
         # The unique (torneo_id, ronda, posicion) constraint stops a round from being created twice
         if not es_duplicado(e):
             raise
+
+
+def _reportado_revisable(db: Db, combate_id: int, usuario_id: str) -> tuple[dict, dict]:
+    """The reported fight and its tournament, if the user may confirm or reject it: the organizer, or the rival."""
+    combate = _obtener_combate(db, combate_id)
+    torneo = _obtener_torneo(db, combate["torneo_id"])
+    if combate["estado"] != EstadoCombate.reportado.value:
+        raise Conflicto("Este combate no tiene un resultado pendiente de confirmar")
+    if torneo["creador_id"] != usuario_id:
+        if not _lados(db, torneo, combate, usuario_id):
+            raise Prohibido("No juegas en este combate")
+        if combate["reportado_por"] == usuario_id:
+            raise Prohibido("Debe confirmarlo tu rival o el organizador")
+    return combate, torneo
+
+
+def _lados(db: Db, torneo: dict, combate: dict, usuario_id: str) -> set[int]:
+    duenos = {
+        p["id"]: p["usuario_id"]
+        for p in db.todos(
+            "SELECT id, usuario_id FROM tk3tm_participantes WHERE id IN :ids",
+            {"ids": [combate["participante1_id"], combate["participante2_id"]]},
+        )
+    }
+    return lados_controlados(
+        usuario_id,
+        duenos.get(combate["participante1_id"]),
+        duenos.get(combate["participante2_id"]),
+        torneo["creador_id"],
+    )
+
+
+def _detalles(resultado: ResultadoCreate, usuario_id: str) -> dict:
+    return {
+        "puntos_batalla1": resultado.puntos_batalla1,
+        "puntos_batalla2": resultado.puntos_batalla2,
+        "notas": resultado.notas or None,
+        "reportado_por": usuario_id,
+    }
+
+
+def _exigir_disputable(torneo: dict, combate: dict, ganador_id: int) -> None:
+    if torneo["estado"] == EstadoTorneo.finalizado.value:
+        raise Conflicto("El torneo está finalizado y no admite cambios")
+    if combate["participante2_id"] is None:
+        raise Conflicto("Un BYE no se disputa")
+    if ganador_id not in (combate["participante1_id"], combate["participante2_id"]):
+        raise ValueError("El ganador debe ser uno de los dos participantes del combate")
+
+
+def _exigir_modo_manual(torneo: dict) -> None:
+    if torneo["modo_juego"] == ModoJuego.cartas.value:
+        raise Conflicto("En modo cartas el ganador se decide jugando la partida")
+
+
+def _obtener_combate(db: Db, combate_id: int) -> dict:
+    combate = db.uno("SELECT * FROM tk3tm_combates WHERE id = :id", {"id": combate_id})
+    if combate is None:
+        raise NoEncontrado("Combate no encontrado")
+    return combate
 
 
 def _obtener_torneo(db: Db, torneo_id: int) -> dict:

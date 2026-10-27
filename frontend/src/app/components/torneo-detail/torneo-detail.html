@@ -7,12 +7,18 @@
     <div>
       <h1>{{ t.nombre }}</h1>
       <p class="subtitulo">
-        {{ t.modo_juego === 'cartas' ? 'Partidas de cartas' : 'Resultados manuales' }}:
-        {{ t.num_participantes }} participantes
+        Warhammer 40K {{ t.edicion }} · {{ t.limite_puntos }} puntos · {{ t.num_participantes
+        }}{{ t.max_jugadores ? ' / ' + t.max_jugadores : '' }} jugadores
+        @if (t.fecha_inicio) {
+          · empieza el {{ t.fecha_inicio | date: 'd MMM y' }}
+        }
         @if (t.cuadro_generado) {
-          en un cuadro de {{ t.total_rondas }} {{ t.total_rondas === 1 ? 'ronda' : 'rondas' }}
+          · cuadro de {{ t.total_rondas }} {{ t.total_rondas === 1 ? 'ronda' : 'rondas' }}
         }
       </p>
+      @if (t.descripcion) {
+        <p class="descripcion">{{ t.descripcion }}</p>
+      }
     </div>
   </header>
 
@@ -35,31 +41,90 @@
       {{ p.pendientes === 1 ? 'queda 1 combate' : 'quedan ' + p.pendientes + ' combates' }}.
       @if (t.modo_juego === 'cartas') {
         Cada combate se decide con una partida de cartas: pulsa «Jugar» en los tuyos.
-      } @else if (esCreador()) {
-        Pulsa sobre el ganador de un combate y confirma.
       } @else {
-        El organizador registra los resultados.
+        Cada jugador reporta su resultado y lo confirma el rival o el organizador.
       }
       Al completar la ronda se genera la siguiente.
     </p>
   }
 
   @if (t.cuadro_generado) {
+    <app-resultados
+      [torneo]="t"
+      [usuarioId]="auth.usuario()?.id ?? null"
+      [ocupado]="procesando()"
+      (reportar)="reportar($event)"
+      (confirmar)="confirmar($event)"
+      (rechazar)="rechazar($event)"
+    />
     <app-cuadro
       [torneo]="t"
       [ocupado]="procesando()"
-      [puedeGestionar]="esCreador()"
       [usuarioId]="auth.usuario()?.id ?? null"
-      (resultado)="registrarResultado($event)"
       (jugar)="abrirPartida($event)"
     />
     <app-historial [torneo]="t" />
   } @else {
     <section class="sin-cuadro">
+      @if (t.estado === 'inscripcion') {
+        <div class="inscripcion">
+          @if (!auth.usuario()) {
+            <p>
+              <a routerLink="/login">Entra</a> con tu cuenta para inscribirte con una de tus listas.
+            </p>
+          } @else if (inscrito(); as yo) {
+            <p>
+              Estás inscrito
+              @if (yo.lista_nombre) {
+                con <strong>{{ yo.lista_nombre }}</strong> ({{ yo.faccion }},
+                {{ yo.lista_puntos }} pts)
+              }
+              .
+            </p>
+            <button
+              type="button"
+              class="boton boton-secundario"
+              [disabled]="procesando()"
+              (click)="retirarse()"
+            >
+              Retirarme
+            </button>
+          } @else if (completo()) {
+            <p>El torneo está completo.</p>
+          } @else if (listasAptas().length) {
+            <label for="lista"
+              >Inscríbete con una lista válida de hasta {{ t.limite_puntos }} pts</label
+            >
+            <div class="elegir-lista">
+              <select id="lista" #lista>
+                @for (l of listasAptas(); track l.id) {
+                  <option [value]="l.id">
+                    {{ l.nombre }} · {{ l.faccion }} · {{ l.puntos }} pts
+                  </option>
+                }
+              </select>
+              <button
+                type="button"
+                class="boton boton-principal"
+                [disabled]="procesando()"
+                (click)="inscribirse(lista.value)"
+              >
+                Inscribirme
+              </button>
+            </div>
+          } @else {
+            <p>
+              No tienes ninguna lista válida de la {{ t.edicion }} de hasta {{ t.limite_puntos }}
+              puntos.
+            </p>
+            <a class="boton boton-secundario" routerLink="/listas/nueva">Crear una lista</a>
+          }
+        </div>
+      }
+
       <div class="generar">
         <p>
-          El cuadro todavía no está generado. Los emparejamientos de la primera ronda se sortean al
-          azar.
+          Al generar el cuadro se cierran las inscripciones y la primera ronda se sortea al azar.
           @if (byes()) {
             Habrá {{ byes() }} {{ byes() === 1 ? 'BYE' : 'BYEs' }}:
             {{ byes() === 1 ? 'un participante pasa' : 'esos participantes pasan' }}
@@ -70,10 +135,10 @@
           <button
             type="button"
             class="boton boton-principal"
-            [disabled]="procesando()"
+            [disabled]="procesando() || t.num_participantes < 2"
             (click)="generarCuadro()"
           >
-            {{ procesando() ? 'Generando…' : 'Generar cuadro' }}
+            {{ procesando() ? 'Generando…' : 'Cerrar inscripciones y generar cuadro' }}
           </button>
         } @else {
           <p class="nota">Solo quien creó el torneo puede generar el cuadro.</p>
@@ -81,11 +146,19 @@
       </div>
 
       <h2>Inscritos</h2>
+      @if (!t.participantes.length) {
+        <p class="estado">Todavía no hay nadie inscrito.</p>
+      }
       <ul class="inscritos">
         @for (p of t.participantes; track p.id) {
           <li>
             <app-participante-logo class="logo" [logo]="p.logo" [nick]="p.nick" />
-            {{ p.nick }}
+            <span>
+              {{ p.nick }}
+              @if (p.lista_nombre) {
+                <small class="lista">{{ p.faccion }} · {{ p.lista_puntos }} pts</small>
+              }
+            </span>
           </li>
         }
       </ul>

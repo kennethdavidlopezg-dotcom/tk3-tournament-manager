@@ -1,0 +1,83 @@
+@if (filas().length) {
+  <section class="resultados" aria-labelledby="titulo-resultados">
+    <h2 id="titulo-resultados">Resultados por confirmar</h2>
+    <ul>
+      @for (f of filas(); track f.combate.id) {
+        <li class="fila" [attr.data-estado]="f.combate.estado">
+          <p class="enfrentamiento">
+            <strong>{{ f.p1.nick }}</strong> vs <strong>{{ f.p2.nick }}</strong>
+            <span class="ronda">Ronda {{ f.combate.ronda }}</span>
+          </p>
+
+          @if (f.combate.estado === 'reportado') {
+            <p class="reportado">
+              Reportado: gana <strong>{{ nick(f, f.combate.ganador_id) }}</strong>
+              @if (f.combate.puntos_batalla1 !== null || f.combate.puntos_batalla2 !== null) {
+                ({{ f.combate.puntos_batalla1 ?? '–' }} – {{ f.combate.puntos_batalla2 ?? '–' }}
+                puntos de batalla)
+              }
+              @if (f.combate.notas) {
+                <span class="notas">«{{ f.combate.notas }}»</span>
+              }
+            </p>
+            @if (f.puedeRevisar) {
+              <div class="acciones">
+                <button
+                  type="button"
+                  class="boton boton-principal"
+                  [disabled]="ocupado()"
+                  (click)="confirmar.emit(f.combate)"
+                >
+                  Confirmar
+                </button>
+                <button
+                  type="button"
+                  class="boton boton-secundario"
+                  [disabled]="ocupado()"
+                  (click)="rechazar.emit(f.combate)"
+                >
+                  Rechazar
+                </button>
+              </div>
+            } @else {
+              <p class="nota">Esperando la confirmación del rival o del organizador.</p>
+            }
+          } @else if (f.puedeReportar) {
+            <form
+              class="reporte"
+              (submit)="
+                $event.preventDefault();
+                enviar(f.combate, ganador.value, pb1.value, pb2.value, notas.value)
+              "
+            >
+              <label>
+                Ganador
+                <select #ganador required>
+                  <option [value]="f.p1.id">{{ f.p1.nick }}</option>
+                  <option [value]="f.p2.id">{{ f.p2.nick }}</option>
+                </select>
+              </label>
+              <label>
+                Puntos {{ f.p1.nick }}
+                <input #pb1 type="number" min="0" max="100" />
+              </label>
+              <label>
+                Puntos {{ f.p2.nick }}
+                <input #pb2 type="number" min="0" max="100" />
+              </label>
+              <label class="ancho">
+                Notas
+                <input #notas type="text" maxlength="1000" />
+              </label>
+              <button type="submit" class="boton boton-principal" [disabled]="ocupado()">
+                {{ esCreador() ? 'Registrar resultado' : 'Reportar resultado' }}
+              </button>
+            </form>
+          } @else {
+            <p class="nota">Pendiente de que lo reporte uno de los jugadores.</p>
+          }
+        </li>
+      }
+    </ul>
+  </section>
+}

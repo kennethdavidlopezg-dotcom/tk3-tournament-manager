@@ -28,6 +28,11 @@ export class TorneoForm implements OnInit {
 
   protected readonly form = inject(NonNullableFormBuilder).group({
     nombre: ['', [Validators.required, Validators.maxLength(255), Validators.pattern(/\S/)]],
+    descripcion: ['', Validators.maxLength(2000)],
+    limite_puntos: [2000, [Validators.required, Validators.min(1), Validators.max(10000)]],
+    // Empty = no limit
+    max_jugadores: ['', [Validators.min(2), Validators.max(256)]],
+    fecha_inicio: [''],
     modo_juego: ['manual' as ModoJuego],
   });
 
@@ -75,17 +80,23 @@ export class TorneoForm implements OnInit {
 
   protected guardar(): void {
     this.enviado.set(true);
-    if (this.form.invalid || this.seleccion().size < 2) {
+    if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
     }
     this.guardando.set(true);
     this.error.set(null);
+    const valores = this.form.getRawValue();
     this.torneoService
       .crear({
-        nombre: this.form.getRawValue().nombre.trim(),
+        nombre: valores.nombre.trim(),
+        descripcion: valores.descripcion.trim() || null,
+        edicion: '10e',
+        limite_puntos: valores.limite_puntos,
+        max_jugadores: valores.max_jugadores ? Number(valores.max_jugadores) : null,
+        fecha_inicio: valores.fecha_inicio || null,
         participante_ids: [...this.seleccion()],
-        modo_juego: this.form.getRawValue().modo_juego,
+        modo_juego: valores.modo_juego,
       })
       .subscribe({
         next: (torneo) => this.router.navigate(['/torneos', torneo.id]),
