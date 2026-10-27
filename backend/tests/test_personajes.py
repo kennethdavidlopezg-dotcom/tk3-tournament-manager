@@ -4,7 +4,8 @@ import httpx
 import pytest
 
 from app.services.errores import ServicioNoDisponible
-from app.services.personaje_service import PersonajeService, construir_filas
+from app.services import personaje_service
+from app.services.personaje_service import PersonajeService, construir_filas, exportar_catalogo
 
 
 def _detalle(id_, ki, transformaciones=()):
@@ -37,12 +38,25 @@ def test_fila_sin_transformacion_jugable():
     assert fila["transformacion_nombre"] is None and fila["transformacion_ki"] is None
 
 
-def test_api_caida_no_escribe_nada(monkeypatch):
+def test_api_caida_no_toca_el_catalogo(monkeypatch, tmp_path):
     def caida(self, url, **kwargs):
         raise httpx.ConnectError("down")
 
     monkeypatch.setattr(httpx.Client, "get", caida)
-    db = MagicMock()
+    catalogo = tmp_path / "personajes.json"
+    catalogo.write_text("[]", encoding="utf-8")
+    monkeypatch.setattr(personaje_service, "CATALOGO", catalogo)
     with pytest.raises(ServicioNoDisponible):
-        PersonajeService.sincronizar(db)
-    db.ejecutar.assert_not_called()
+        exportar_catalogo()
+    assert catalogo.read_text(encoding="utf-8") == "[]"
+
+
+def test_sincronizar_no_usa_la_red(monkeypatch):
+    def red(self, url, **kwargs):
+        raise AssertionError("network used")
+
+    monkeypatch.setattr(httpx.Client, "get", red)
+    db = MagicMock()
+    db.todos.return_value = []
+    assert PersonajeService.sincronizar(db) == 43
+    db.ejecutar.assert_called_once()

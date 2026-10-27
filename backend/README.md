@@ -89,7 +89,7 @@ Leer es público. Crear o modificar exige `Authorization: Bearer <access_token>`
 - `404` recurso inexistente
 - `409` acción no permitida en el estado actual (cuadro ya generado, combate ya resuelto, torneo finalizado…)
 - `422` cuerpo de la petición con formato incorrecto (validación Pydantic)
-- `503` la base de datos no responde, o la API de Dragon Ball no responde (solo al crear la primera partida con el catálogo vacío)
+- `503` la base de datos no responde
 
 ### Ejemplo: Crear participante
 ```bash
@@ -114,7 +114,7 @@ La lógica está en `app/services/bracket.py` (funciones puras, sin acceso a BD)
 
 ## Juego de cartas
 
-- **Catálogo**: `app/services/personaje_service.py` copia de dragonball-api.com los personajes con ki numérico (43) a la tabla `personajes`, con su transformación más fuerte, y los reparte en 5 niveles por ki. Se sincroniza solo la primera vez; para resincronizar: `python -m app.scripts.sincronizar_personajes`.
+- **Catálogo**: `app/services/personaje_service.py` carga en la tabla `personajes` el catálogo versionado en `app/data/personajes.json`: los personajes de dragonball-api.com con ki numérico (43), con su transformación más fuerte y repartidos en 5 niveles por ki. Se carga solo la primera vez y el juego nunca llama a la API (las imágenes siguen enlazadas a ella). Para regenerar el JSON desde la API y recargarlo: `python -m app.scripts.sincronizar_personajes`.
 - **Quién juega cada lado**: el usuario del participante o, si es un participante sin cuenta, el creador del torneo. Si una misma persona controla los dos lados, la partida es en el mismo dispositivo.
 - **Reglas** (`app/services/reglas_cartas.py`, funciones puras):
   - Cada lado recibe 5 cartas, una por nivel, sin repetir personaje.
@@ -139,7 +139,7 @@ backend/
 │   ├── schemas/         # Esquemas Pydantic
 │   ├── routers/         # Endpoints
 │   ├── services/        # Lógica de negocio
-│   ├── scripts/         # Sincronización del catálogo de personajes
+│   ├── scripts/         # Regeneración del catálogo de personajes
 │   ├── auth.py          # Dependencias de sesión (usuario_actual, usuario_opcional)
 │   ├── database.py      # Conexión a MariaDB (pool y consultas preparadas)
 │   └── main.py          # Aplicación FastAPI
