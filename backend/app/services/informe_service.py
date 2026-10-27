@@ -3,6 +3,7 @@ from collections import Counter
 from app.database import Db
 from app.models import EstadoCombate, EstadoTorneo
 from app.services.bracket import total_rondas
+from app.services.suizo import rondas_por_defecto
 from app.services.errores import NoEncontrado
 
 # Finished fights with two participants (excludes BYEs)
@@ -26,6 +27,9 @@ class InformeService:
         )
         victorias, derrotas = Counter(), Counter()
         for c in db.todos(COMBATES_DISPUTADOS, {"finalizado": EstadoCombate.finalizado.value}):
+            if c["ganador_id"] is None:
+                # A swiss draw: a fight for both, a win for neither
+                continue
             perdedor = c["participante2_id"] if c["ganador_id"] == c["participante1_id"] else c["participante1_id"]
             victorias[c["ganador_id"]] += 1
             derrotas[perdedor] += 1
@@ -50,7 +54,7 @@ class InformeService:
     @staticmethod
     def historial_torneo(db: Db, torneo_id: int) -> dict:
         """Fights actually played in a tournament (BYEs excluded), in bracket order."""
-        torneo = db.uno("SELECT id, nombre, estado FROM tk3tm_torneos WHERE id = :id", {"id": torneo_id})
+        torneo = db.uno("SELECT id, nombre, estado, formato, num_rondas FROM tk3tm_torneos WHERE id = :id", {"id": torneo_id})
         if torneo is None:
             raise NoEncontrado("Torneo no encontrado")
 
@@ -68,7 +72,9 @@ class InformeService:
             "torneo_id": torneo["id"],
             "nombre": torneo["nombre"],
             "estado": torneo["estado"],
-            "total_rondas": total_rondas(len(nicks)) if len(nicks) >= 2 else 0,
+            "total_rondas": 0 if len(nicks) < 2
+            else (torneo["num_rondas"] or rondas_por_defecto(len(nicks))) if torneo["formato"] == "suizo"
+            else total_rondas(len(nicks)),
             "combates": [
                 {
                     "id": c["id"],
@@ -76,7 +82,7 @@ class InformeService:
                     "posicion": c["posicion"],
                     "participante1_nick": nicks[c["participante1_id"]],
                     "participante2_nick": nicks[c["participante2_id"]],
-                    "ganador_nick": nicks[c["ganador_id"]],
+                    "ganador_nick": nicks.get(c["ganador_id"]),
                     "fecha": c["fecha_actualizacion"],
                 }
                 for c in combates

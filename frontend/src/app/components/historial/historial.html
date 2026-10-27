@@ -23,7 +23,7 @@
                 c.participante2_nick
               }}</span>
             </span>
-            <span class="resultado">Gana {{ c.ganador_nick }}</span>
+            <span class="resultado">{{ c.ganador_nick ? 'Gana ' + c.ganador_nick : 'Empate' }}</span>
             <time class="fecha" [attr.datetime]="c.fecha">{{
               c.fecha | date: 'd MMM, HH:mm'
             }}</time>

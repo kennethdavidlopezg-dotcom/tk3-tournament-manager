@@ -9,6 +9,7 @@ import { BatallaService } from '../../services/batalla.service';
 import { ListaService } from '../../services/lista.service';
 import { TorneoService } from '../../services/torneo.service';
 import { mensajeError } from '../../services/mensaje-error';
+import { Clasificacion } from '../clasificacion/clasificacion';
 import { Cuadro } from '../cuadro/cuadro';
 import { Historial } from '../historial/historial';
 import { ParticipanteLogo } from '../participante-logo/participante-logo';
@@ -16,7 +17,7 @@ import { ResultadoEnviado, Resultados } from '../resultados/resultados';
 
 @Component({
   selector: 'app-torneo-detail',
-  imports: [RouterLink, DatePipe, Cuadro, Historial, ParticipanteLogo, Resultados],
+  imports: [RouterLink, DatePipe, Clasificacion, Cuadro, Historial, ParticipanteLogo, Resultados],
   templateUrl: './torneo-detail.html',
   styleUrl: './torneo-detail.scss',
 })
@@ -80,7 +81,7 @@ export class TorneoDetail implements OnInit {
     const pendientes = t.combates.filter(
       (c) => c.ronda === t.ronda_actual && c.estado !== 'finalizado',
     ).length;
-    return { ronda: nombreRonda(t.ronda_actual, t.total_rondas), pendientes };
+    return { ronda: nombreRonda(t.ronda_actual, t.total_rondas, t.formato), pendientes };
   });
 
   ngOnInit(): void {

@@ -16,6 +16,7 @@ class TorneoCreate(BaseModel):
     edicion: Edicion = "10e"
     limite_puntos: int = Field(2000, ge=1, le=10000, description="Puntos máximos de las listas inscritas")
     max_jugadores: Optional[int] = Field(None, ge=2, le=256)
+    num_rondas: Optional[int] = Field(None, ge=1, le=20, description="Solo suizo; por defecto ceil(log2(inscritos))")
     fecha_inicio: Optional[date] = None
     participante_ids: list[int] = Field(
         default_factory=list, description="Jugadores locales que inscribe el organizador (sin lista)"
@@ -30,6 +31,7 @@ class TorneoResumen(BaseModel):
     edicion: Edicion
     limite_puntos: int
     max_jugadores: Optional[int]
+    num_rondas: Optional[int]
     fecha_inicio: Optional[date]
     estado: EstadoTorneo
     creador_id: Optional[str]
@@ -69,11 +71,27 @@ class CombateResponse(BaseModel):
     batalla_id: Optional[int] = None
 
 
+class FilaClasificacion(BaseModel):
+    posicion: int
+    participante_id: int
+    nick: str
+    puntos: int
+    victorias: int
+    empates: int
+    derrotas: int
+    byes: int
+    buchholz: int
+    diferencia: int
+
+
 class TorneoDetalle(TorneoResumen):
     participantes: list[ParticipanteInscrito]
     combates: list[CombateResponse]
     total_rondas: int
     ronda_actual: Optional[int] = Field(None, description="Última ronda generada; null sin cuadro")
+    clasificacion: list[FilaClasificacion] = Field(
+        default_factory=list, description="Suizo: clasificación con los combates confirmados"
+    )
 
 
 class InscripcionCreate(BaseModel):
@@ -81,7 +99,7 @@ class InscripcionCreate(BaseModel):
 
 
 class ResultadoCreate(BaseModel):
-    ganador_id: int = Field(..., description="ID del participante que gana el combate")
+    ganador_id: Optional[int] = Field(..., description="Participante que gana el combate; null = empate (solo suizo)")
     puntos_batalla1: Optional[PuntosBatalla] = None
     puntos_batalla2: Optional[PuntosBatalla] = None
     notas: Optional[Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)]] = None

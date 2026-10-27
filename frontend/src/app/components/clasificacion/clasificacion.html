@@ -1,0 +1,36 @@
+@let t = torneo();
+<div class="tabla-contenedor" role="region" aria-label="Clasificación del torneo" tabindex="0">
+  <table class="tabla">
+    <thead>
+      <tr>
+        <th scope="col" class="num">Puesto</th>
+        <th scope="col">Jugador</th>
+        <th scope="col" class="num">Puntos</th>
+        <th scope="col" class="num" title="Victorias, empates y derrotas">V-E-D</th>
+        <th scope="col" class="num" title="Suma de los puntos de sus rivales">Buchholz</th>
+        <th scope="col" class="num" title="Puntos de batalla a favor menos en contra">Dif. PB</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (f of t.clasificacion; track f.participante_id) {
+        <tr [class.lider]="f.posicion === 1">
+          <td class="num puesto">{{ f.posicion }}</td>
+          <th scope="row">
+            {{ f.nick }}
+            @if (f.byes) {
+              <span class="etiqueta">{{ f.byes === 1 ? '1 descanso' : f.byes + ' descansos' }}</span>
+            }
+          </th>
+          <td class="num puntos">{{ f.puntos }}</td>
+          <td class="num">{{ f.victorias }}-{{ f.empates }}-{{ f.derrotas }}</td>
+          <td class="num">{{ f.buchholz }}</td>
+          <td class="num">{{ f.diferencia > 0 ? '+' : '' }}{{ f.diferencia }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>
+<p class="nota">
+  Victoria 3, empate 1, descanso 3. Empates en puntos: Buchholz y después diferencia de puntos de
+  batalla. Solo cuentan los resultados confirmados.
+</p>

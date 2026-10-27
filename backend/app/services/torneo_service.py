@@ -1,7 +1,8 @@
+import random
 from collections import Counter
 
 from app.database import Db, es_duplicado
-from app.models import EstadoCombate, EstadoTorneo
+from app.models import EstadoCombate, EstadoTorneo, Formato
 from app.schemas.auth import Usuario
 from app.schemas.torneo import ResultadoCreate, TorneoCreate
 from app.services.bracket import generar_primera_ronda, siguiente_ronda, total_rondas
@@ -9,12 +10,13 @@ from app.services.errores import Conflicto, NoEncontrado, Prohibido
 from app.services.lista_service import ListaService
 from app.services.permisos import lados_controlados
 from app.services.salas import salas
+from app.services.suizo import clasificacion, emparejar, rondas_maximas, rondas_por_defecto
 
 INSERTAR_COMBATE = (
     "INSERT INTO tk3tm_combates (torneo_id, ronda, posicion, participante1_id, participante2_id, ganador_id, estado) "
     "VALUES (:torneo_id, :ronda, :posicion, :participante1_id, :participante2_id, :ganador_id, :estado)"
 )
-CAMPOS_TORNEO = ("nombre", "descripcion", "formato", "edicion", "limite_puntos", "max_jugadores", "fecha_inicio")
+CAMPOS_TORNEO = ("nombre", "descripcion", "formato", "edicion", "limite_puntos", "max_jugadores", "num_rondas", "fecha_inicio")
 
 
 class TorneoService:
@@ -35,6 +37,8 @@ class TorneoService:
             if inactivos:
                 raise ValueError(f"Solo se pueden inscribir participantes activos. Inactivos: {', '.join(inactivos)}")
 
+        if datos.num_rondas is not None and datos.formato != Formato.suizo:
+            raise ValueError("El número de rondas solo se elige en el sistema suizo")
         valores = datos.model_dump(include=set(CAMPOS_TORNEO))
         valores["formato"] = datos.formato.value
         torneo = db.uno(
@@ -111,8 +115,9 @@ class TorneoService:
             **_resumen(torneo, len(participantes), bool(combates), nicks.get(torneo["ganador_id"])),
             "participantes": participantes,
             "combates": [{**_combate(c), "batalla_id": batallas.get(c["id"])} for c in combates],
-            "total_rondas": total_rondas(len(participantes)) if len(participantes) >= 2 else 0,
+            "total_rondas": _total_rondas(torneo, len(participantes)),
             "ronda_actual": combates[-1]["ronda"] if combates else None,
+            "clasificacion": _clasificacion(torneo, nicks, combates),
         }
 
     @staticmethod
@@ -179,6 +184,13 @@ class TorneoService:
         ]
         if len(ids) < 2:
             raise Conflicto("Hacen falta al menos 2 inscritos para generar el cuadro")
+        if torneo["formato"] == Formato.suizo.value:
+            rondas = min(torneo["num_rondas"] or rondas_por_defecto(len(ids)), rondas_maximas(len(ids)))
+            db.ejecutar("UPDATE tk3tm_torneos SET num_rondas = :n WHERE id = :id", {"n": rondas, "id": torneo_id})
+            random.shuffle(ids)
+            primera = emparejar(ids, [])
+        else:
+            primera = generar_primera_ronda(ids)
         filas = [
             {
                 "torneo_id": torneo_id,
@@ -190,7 +202,7 @@ class TorneoService:
                 "ganador_id": p1 if p2 is None else None,
                 "estado": (EstadoCombate.finalizado if p2 is None else EstadoCombate.pendiente).value,
             }
-            for posicion, (p1, p2) in enumerate(generar_primera_ronda(ids), start=1)
+            for posicion, (p1, p2) in enumerate(primera, start=1)
         ]
         try:
             db.ejecutar(INSERTAR_COMBATE, filas)
@@ -321,6 +333,10 @@ def _avanzar_si_ronda_completa(db: Db, torneo_id: int, ronda: int) -> None:
     )
     if any(c["estado"] != EstadoCombate.finalizado.value for c in combates):
         return
+    torneo = _obtener_torneo(db, torneo_id)
+    if torneo["formato"] == Formato.suizo.value:
+        _avanzar_suizo(db, torneo, ronda)
+        return
 
     ganadores = [c["ganador_id"] for c in combates]
     if len(ganadores) == 1:
@@ -330,17 +346,49 @@ def _avanzar_si_ronda_completa(db: Db, torneo_id: int, ronda: int) -> None:
         )
         return
 
+    _crear_ronda(db, torneo_id, ronda + 1, siguiente_ronda(ganadores))
+
+
+def _avanzar_suizo(db: Db, torneo: dict, ronda: int) -> None:
+    """Pair the next round from the standings, or close the tournament with the leader as champion."""
+    nicks = {
+        i["id"]: i["nick"]
+        for i in db.todos(
+            "SELECT p.id, p.nick FROM tk3tm_participante_torneo pt JOIN tk3tm_participantes p ON p.id = pt.participante_id "
+            "WHERE pt.torneo_id = :torneo_id",
+            {"torneo_id": torneo["id"]},
+        )
+    }
+    combates = db.todos(
+        "SELECT * FROM tk3tm_combates WHERE torneo_id = :torneo_id AND estado = :finalizado",
+        {"torneo_id": torneo["id"], "finalizado": EstadoCombate.finalizado.value},
+    )
+    tabla = clasificacion(nicks, combates)
+    if ronda >= torneo["num_rondas"]:
+        db.ejecutar(
+            "UPDATE tk3tm_torneos SET estado = :estado, ganador_id = :ganador_id WHERE id = :id",
+            {"estado": EstadoTorneo.finalizado.value, "ganador_id": tabla[0]["participante_id"], "id": torneo["id"]},
+        )
+        return
+    parejas = emparejar([f["participante_id"] for f in tabla], combates)
+    _crear_ronda(db, torneo["id"], ronda + 1, parejas)
+    # A bye is decided on creation, so a round of only byes (impossible with 2+ players) never blocks
+    _avanzar_si_ronda_completa(db, torneo["id"], ronda + 1)
+
+
+def _crear_ronda(db: Db, torneo_id: int, ronda: int, parejas: list[tuple[int, int | None]]) -> None:
     filas = [
         {
             "torneo_id": torneo_id,
-            "ronda": ronda + 1,
+            "ronda": ronda,
             "posicion": posicion,
             "participante1_id": p1,
             "participante2_id": p2,
-            "ganador_id": None,
-            "estado": EstadoCombate.pendiente.value,
+            # A bye is a free win, decided at once
+            "ganador_id": p1 if p2 is None else None,
+            "estado": (EstadoCombate.finalizado if p2 is None else EstadoCombate.pendiente).value,
         }
-        for posicion, (p1, p2) in enumerate(siguiente_ronda(ganadores), start=1)
+        for posicion, (p1, p2) in enumerate(parejas, start=1)
     ]
     try:
         db.ejecutar(INSERTAR_COMBATE, filas)
@@ -348,6 +396,20 @@ def _avanzar_si_ronda_completa(db: Db, torneo_id: int, ronda: int) -> None:
         # The unique (torneo_id, ronda, posicion) constraint stops a round from being created twice
         if not es_duplicado(e):
             raise
+
+
+def _total_rondas(torneo: dict, num_participantes: int) -> int:
+    if num_participantes < 2:
+        return 0
+    if torneo["formato"] == Formato.suizo.value:
+        return torneo["num_rondas"] or rondas_por_defecto(num_participantes)
+    return total_rondas(num_participantes)
+
+
+def _clasificacion(torneo: dict, nicks: dict[int, str], combates: list[dict]) -> list[dict]:
+    if torneo["formato"] != Formato.suizo.value or not combates:
+        return []
+    return clasificacion(nicks, [c for c in combates if c["estado"] == EstadoCombate.finalizado.value])
 
 
 def _reportado_revisable(db: Db, combate_id: int, usuario_id: str) -> tuple[dict, dict]:
@@ -394,7 +456,10 @@ def _exigir_disputable(torneo: dict, combate: dict, ganador_id: int) -> None:
         raise Conflicto("El torneo está finalizado y no admite cambios")
     if combate["participante2_id"] is None:
         raise Conflicto("Un BYE no se disputa")
-    if ganador_id not in (combate["participante1_id"], combate["participante2_id"]):
+    if ganador_id is None:
+        if torneo["formato"] != Formato.suizo.value:
+            raise ValueError("En eliminación directa el combate necesita un ganador")
+    elif ganador_id not in (combate["participante1_id"], combate["participante2_id"]):
         raise ValueError("El ganador debe ser uno de los dos participantes del combate")
 
 
@@ -427,4 +492,4 @@ def _resumen(torneo: dict, num_participantes: int, cuadro_generado: bool, ganado
 
 
 def _combate(combate: dict) -> dict:
-    return {**combate, "es_bye": combate["ronda"] == 1 and combate["participante2_id"] is None}
+    return {**combate, "es_bye": combate["participante2_id"] is None}

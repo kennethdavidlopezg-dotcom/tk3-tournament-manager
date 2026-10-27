@@ -9,6 +9,7 @@ class EstadoTorneo(str, enum.Enum):
 
 class Formato(str, enum.Enum):
     eliminacion = "eliminacion"
+    suizo = "suizo"
 
 
 class EstadoCombate(str, enum.Enum):
