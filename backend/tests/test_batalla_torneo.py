@@ -8,8 +8,11 @@ from tests.test_motor import perfil
 
 
 class DbFalsa:
+    def __init__(self, formato="eliminacion"):
+        self.formato = formato
+
     def uno(self, sql, params=None):
-        return {"id": params["id"], "estado": "pendiente"}
+        return {"id": params["id"], "estado": "pendiente", "formato": self.formato}
 
 
 @pytest.fixture
@@ -38,6 +41,12 @@ def test_empate_se_desempata_porque_el_ko_necesita_ganador(llamadas):
     servicio._cerrar_combate(DbFalsa(), {"id": 1, "combate_id": 5}, final(None, "rondas"), "u1")
     tipo, ganador, detalles = llamadas[0]
     assert tipo == "confirmado" and ganador in (10, 20) and "desempate" in detalles["notas"]
+
+
+def test_empate_en_suizo_se_queda_en_empate(llamadas):
+    servicio._cerrar_combate(DbFalsa("suizo"), {"id": 1, "combate_id": 5}, final(None, "rondas"), "u1")
+    tipo, ganador, detalles = llamadas[0]
+    assert (tipo, ganador) == ("confirmado", None) and "desempate" not in detalles["notas"]
 
 
 def test_victoria_por_desconexion_solo_se_reporta(llamadas):

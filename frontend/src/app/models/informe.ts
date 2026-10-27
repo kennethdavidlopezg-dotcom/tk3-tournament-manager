@@ -18,7 +18,8 @@ export interface CombateHistorial {
   posicion: number;
   participante1_nick: string;
   participante2_nick: string;
-  ganador_nick: string;
+  /** null = draw (swiss). */
+  ganador_nick: string | null;
   fecha: string;
 }
 

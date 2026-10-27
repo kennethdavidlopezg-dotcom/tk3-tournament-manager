@@ -3,7 +3,7 @@ import { Edicion } from './lista';
 export type EstadoTorneo = 'inscripcion' | 'en_curso' | 'finalizado';
 /** `reportado`: a player gave the result and the rival or the organizer must confirm it. */
 export type EstadoCombate = 'pendiente' | 'reportado' | 'finalizado';
-export type Formato = 'eliminacion';
+export type Formato = 'eliminacion' | 'suizo';
 
 export interface TorneoResumen {
   id: number;
@@ -13,6 +13,8 @@ export interface TorneoResumen {
   edicion: Edicion;
   limite_puntos: number;
   max_jugadores: number | null;
+  /** Swiss rounds; null until the first round is drawn with the default. */
+  num_rondas: number | null;
   fecha_inicio: string | null;
   estado: EstadoTorneo;
   creador_id: string | null;
@@ -53,25 +55,44 @@ export interface Combate {
   batalla_id: number | null;
 }
 
+/** Swiss standings row: win 3, draw 1, bye 3; ties by Buchholz, then battle point difference. */
+export interface FilaClasificacion {
+  posicion: number;
+  participante_id: number;
+  nick: string;
+  puntos: number;
+  victorias: number;
+  empates: number;
+  derrotas: number;
+  byes: number;
+  buchholz: number;
+  diferencia: number;
+}
+
 export interface TorneoDetalle extends TorneoResumen {
   participantes: ParticipanteInscrito[];
   combates: Combate[];
   total_rondas: number;
   ronda_actual: number | null;
+  /** Swiss only, from confirmed fights. */
+  clasificacion: FilaClasificacion[];
 }
 
 export interface TorneoInput {
   nombre: string;
   descripcion: string | null;
+  formato: Formato;
   edicion: Edicion;
   limite_puntos: number;
   max_jugadores: number | null;
+  num_rondas: number | null;
   fecha_inicio: string | null;
   participante_ids: number[];
 }
 
 export interface ResultadoInput {
-  ganador_id: number;
+  /** null = draw, only in swiss. */
+  ganador_id: number | null;
   puntos_batalla1: number | null;
   puntos_batalla2: number | null;
   notas: string | null;
@@ -86,8 +107,11 @@ export function tamanoCuadro(n: number): number {
   return tamano;
 }
 
-/** Display name of a round counted from the final backwards. */
-export function nombreRonda(ronda: number, total: number): string {
+/** Display name of a round: knockout rounds count from the final backwards. */
+export function nombreRonda(ronda: number, total: number, formato: Formato = 'eliminacion'): string {
+  if (formato === 'suizo') {
+    return `Ronda ${ronda} de ${total}`;
+  }
   switch (total - ronda) {
     case 0:
       return 'Final';

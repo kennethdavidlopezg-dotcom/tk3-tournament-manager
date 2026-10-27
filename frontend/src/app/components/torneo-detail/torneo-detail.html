@@ -49,8 +49,13 @@
       (jugar)="jugar($event)"
       (rechazar)="rechazar($event)"
     />
-    <h2>Cuadro</h2>
-    <app-cuadro [torneo]="t" />
+    @if (t.formato === 'suizo') {
+      <h2>Clasificación</h2>
+      <app-clasificacion [torneo]="t" />
+    } @else {
+      <h2>Cuadro</h2>
+      <app-cuadro [torneo]="t" />
+    }
     <app-historial [torneo]="t" />
   } @else {
     <div class="preparacion">
@@ -103,7 +108,13 @@
           <h2 id="titulo-organizar">Organizas este torneo</h2>
           <p>
             Cuando estén todos, cierra la inscripción: los emparejamientos se sortean al azar.
-            @if (byes()) {
+            @if (t.formato === 'suizo') {
+              Sistema suizo a {{ t.num_rondas ? t.num_rondas + ' rondas' : 'tantas rondas como haga falta' }};
+              cada ronda empareja a jugadores con puntos parecidos.
+              @if (t.num_participantes % 2) {
+                Con un número impar, cada ronda descansa uno (cuenta como victoria).
+              }
+            } @else if (byes()) {
               {{ byes() === 1 ? 'Un jugador pasará' : byes() + ' jugadores pasarán' }} directamente
               a la segunda ronda.
             }

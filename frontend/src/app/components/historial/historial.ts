@@ -22,12 +22,13 @@ export class Historial {
 
   protected readonly porRonda = computed(() => {
     const h = this.historial();
+    const formato = this.torneo().formato;
     if (!h) {
       return [];
     }
     const rondas = [...new Set(h.combates.map((c) => c.ronda))];
     return rondas.map((ronda) => ({
-      nombre: nombreRonda(ronda, h.total_rondas),
+      nombre: nombreRonda(ronda, h.total_rondas, formato),
       combates: h.combates.filter((c) => c.ronda === ronda),
     }));
   });

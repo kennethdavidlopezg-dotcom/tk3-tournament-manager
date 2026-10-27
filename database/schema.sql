@@ -56,6 +56,7 @@ create table tk3tm_torneos (
     edicion varchar(8) not null default '10e',
     limite_puntos int not null default 2000 check (limite_puntos > 0), -- de las listas inscritas
     max_jugadores int check (max_jugadores >= 2), -- null = sin límite
+    num_rondas smallint check (num_rondas between 1 and 20), -- suizo; null = ceil(log2(inscritos))
     fecha_inicio date,
     -- inscripcion: abierto a jugadores; generar el cuadro lo pasa a en_curso
     estado enum('inscripcion', 'en_curso', 'finalizado') not null default 'inscripcion',
@@ -89,6 +90,7 @@ create table tk3tm_combates (
     participante1_id bigint,
     participante2_id bigint, -- null = BYE
     ganador_id bigint,
+    -- ganador_id null en un combate finalizado = empate (solo en suizo); participante2_id null = BYE.
     -- reportado: un jugador ha dado el resultado y falta que lo confirme el rival o el organizador.
     -- finalizado = confirmado; solo entonces avanza el cuadro.
     estado enum('pendiente', 'reportado', 'finalizado') not null default 'pendiente',

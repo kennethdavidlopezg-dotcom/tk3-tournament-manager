@@ -90,7 +90,7 @@ export class Resultados {
     this.reportar.emit({
       combate,
       datos: {
-        ganador_id: Number(ganador),
+        ganador_id: ganador === '' ? null : Number(ganador),
         puntos_batalla1: puntos1 === '' ? null : Number(puntos1),
         puntos_batalla2: puntos2 === '' ? null : Number(puntos2),
         notas: notas.trim() || null,

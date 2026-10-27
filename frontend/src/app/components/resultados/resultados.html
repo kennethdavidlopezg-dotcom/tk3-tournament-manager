@@ -27,7 +27,12 @@
           @if (f.combate.estado === 'reportado') {
             <p class="reportado sello oro estampar">
               <span>
-                Reportado: gana <strong>{{ nick(f, f.combate.ganador_id) }}</strong>
+                Reportado:
+                @if (f.combate.ganador_id === null) {
+                  <strong>empate</strong>
+                } @else {
+                  gana <strong>{{ nick(f, f.combate.ganador_id) }}</strong>
+                }
                 @if (f.combate.puntos_batalla1 !== null || f.combate.puntos_batalla2 !== null) {
                   ({{ f.combate.puntos_batalla1 ?? '–' }} – {{ f.combate.puntos_batalla2 ?? '–' }}
                   puntos de batalla)
@@ -72,6 +77,9 @@
                 <select #ganador required>
                   <option [value]="f.p1.id">{{ f.p1.nick }}</option>
                   <option [value]="f.p2.id">{{ f.p2.nick }}</option>
+                  @if (torneo().formato === 'suizo') {
+                    <option value="">Empate</option>
+                  }
                 </select>
               </label>
               <label>

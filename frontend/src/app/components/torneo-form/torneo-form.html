@@ -2,8 +2,8 @@
 
 <h1>Convocar un torneo</h1>
 <p class="subtitulo">
-  Eliminación directa de Warhammer 40K, 10ª edición. Los jugadores se inscriben con su ejército y tú
-  cierras la inscripción cuando quieras empezar.
+  Warhammer 40K, 10ª edición. Los jugadores se inscriben con su ejército y tú cierras la
+  inscripción cuando quieras empezar.
 </p>
 
 <form class="formulario" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
@@ -21,6 +21,31 @@
       <p class="error-campo">Ponle un nombre al torneo.</p>
     }
   </div>
+
+  <fieldset class="opciones">
+    <legend>Formato</legend>
+    <label>
+      <input type="radio" formControlName="formato" value="eliminacion" />
+      <strong>Eliminación directa</strong>
+      <small>Quien pierde, queda fuera. Gana quien sobrevive a la final.</small>
+    </label>
+    <label>
+      <input type="radio" formControlName="formato" value="suizo" />
+      <strong>Sistema suizo</strong>
+      <small>Todos juegan todas las rondas contra rivales de su nivel. Gana quien más puntos suma.</small>
+    </label>
+  </fieldset>
+
+  @if (form.controls.formato.value === 'suizo') {
+    <div class="campo fecha">
+      <label for="rondas">Rondas</label>
+      <select id="rondas" formControlName="num_rondas">
+        @for (r of rondas; track r) {
+          <option [ngValue]="r">{{ r ? r + ' rondas' : 'Automático (según los inscritos)' }}</option>
+        }
+      </select>
+    </div>
+  }
 
   <fieldset class="opciones">
     <legend>Tamaño de batalla</legend>

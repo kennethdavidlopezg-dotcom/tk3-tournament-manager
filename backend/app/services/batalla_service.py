@@ -291,18 +291,22 @@ def _guardar(
 
 def _cerrar_combate(db: Db, batalla: dict, estado: dict, autor: str | None) -> None:
     """The server's result goes to the tournament fight. A knockout needs a winner, so a draw is broken
-    (`desempate`). A win by disconnection is only reported: the rival or the organizer confirms it."""
+    (`desempate`); the swiss system keeps it. A win by disconnection is only reported: the rival or the organizer confirms it."""
     participantes = {b["bando"]: b["participante_id"] for b in _bandos(db, batalla["id"])}
-    ganador = participantes[estado["ganador"] or desempate(estado)]
+    combate = db.uno(
+        "SELECT c.*, t.formato FROM tk3tm_combates c JOIN tk3tm_torneos t ON t.id = c.torneo_id WHERE c.id = :id",
+        {"id": batalla["combate_id"]},
+    )
+    empate_valido = estado["ganador"] is None and combate["formato"] == "suizo"
+    ganador = None if empate_valido else participantes[estado["ganador"] or desempate(estado)]
     motivo = estado["motivo_fin"]
     detalles = {
         "puntos_batalla1": estado["puntos"][0],
         "puntos_batalla2": estado["puntos"][1],
         "notas": f"Mesa de Guerra, batalla {batalla['id']}: {_MOTIVOS[motivo]}"
-        + ("; empate a PV, decidido por desempate" if estado["ganador"] is None else ""),
+        + ("; empate a PV, decidido por desempate" if estado["ganador"] is None and not empate_valido else ""),
         "reportado_por": autor if motivo == "desconexion" else None,
     }
-    combate = db.uno("SELECT * FROM tk3tm_combates WHERE id = :id", {"id": batalla["combate_id"]})
     try:
         if motivo == "desconexion":
             TorneoService.reportar_resultado(db, combate, ganador, detalles)

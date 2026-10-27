@@ -24,7 +24,7 @@ class CombateHistorial(BaseModel):
     posicion: int
     participante1_nick: str
     participante2_nick: str
-    ganador_nick: str
+    ganador_nick: Optional[str]  # null = empate (suizo)
     fecha: datetime
 
 

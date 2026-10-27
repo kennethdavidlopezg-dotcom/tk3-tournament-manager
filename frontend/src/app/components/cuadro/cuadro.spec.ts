@@ -28,6 +28,7 @@ const torneo: TorneoDetalle = {
   edicion: '10e',
   limite_puntos: 2000,
   max_jugadores: null,
+  num_rondas: null,
   fecha_inicio: null,
   estado: 'en_curso',
   creador_id: 'creador',
@@ -39,6 +40,7 @@ const torneo: TorneoDetalle = {
   fecha_actualizacion: '',
   total_rondas: 2,
   ronda_actual: 1,
+  clasificacion: [],
   participantes: [1, 2, 3].map((id) => ({
     id,
     nick: `P${id}`,
