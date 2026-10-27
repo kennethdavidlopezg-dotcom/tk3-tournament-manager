@@ -61,7 +61,7 @@ Leer es público. Crear o modificar exige `Authorization: Bearer <access_token>`
 ### Torneos
 
 - `GET /torneos` - Listar (más reciente primero)
-- `POST /torneos` - Crear con inscripciones abiertas: `{"nombre": "Copa", "descripcion", "edicion": "10e", "limite_puntos": 2000, "max_jugadores": 16, "fecha_inicio": "2026-11-20", "participante_ids": [], "modo_juego": "manual" | "cartas"}`. `participante_ids` son jugadores locales sin lista. Quien lo crea es el organizador
+- `POST /torneos` - Crear con inscripciones abiertas: `{"nombre": "Copa", "descripcion", "edicion": "10e", "limite_puntos": 2000, "max_jugadores": 16, "fecha_inicio": "2026-11-20", "participante_ids": []}`. `participante_ids` son jugadores locales sin lista. Quien lo crea es el organizador
 - `GET /torneos/{id}` - Detalle con participantes (y la facción y puntos de su lista) y combates
 - `POST /torneos/{id}/inscripcion` - `{"lista_id": 4}`: el usuario inscribe a su jugador con una lista propia, válida, de la edición y dentro del límite (solo con estado `inscripcion` y plazas libres)
 - `DELETE /torneos/{id}/inscripcion` - Retirarse mientras sigan abiertas
@@ -76,16 +76,9 @@ Estados: `pendiente → reportado → finalizado` (finalizado = confirmado; solo
 - `POST /combates/{id}/reporte` - Un jugador del combate reporta: `{"ganador_id": 3, "puntos_batalla1": 70, "puntos_batalla2": 40, "notas": "..."}` (puntos de 0 a 100, opcionales). Si lo envía el organizador queda confirmado
 - `POST /combates/{id}/confirmar` - El rival o el organizador confirma el resultado reportado (quien lo reportó no puede)
 - `POST /combates/{id}/rechazar` - El rival o el organizador lo descarta y el combate vuelve a `pendiente`
-- `POST /combates/{id}/resultado` - El organizador registra o corrige un resultado, confirmado al momento (solo en modo `manual`)
+- `POST /combates/{id}/resultado` - El organizador registra o corrige un resultado, confirmado al momento
 
 Todas devuelven el torneo actualizado.
-- `POST /combates/{id}/partida` - Empezar la partida de cartas del combate, o devolver la ya empezada
-
-### Partidas de cartas
-
-- `GET /partidas/{id}` - Estado de la partida. Solo incluye los mazos de los lados que controla quien pregunta; la carta elegida en la mano en curso nunca se muestra hasta que se resuelve
-- `POST /partidas/{id}/jugadas` - `{"lado": 1, "carta_id": 7, "transformar": false}`
-- `POST /partidas/{id}/abandonar` - `{"lado": 1}`: gana el rival
 
 ### Unidades (Warhammer 40K)
 
@@ -140,17 +133,6 @@ La lógica está en `app/services/bracket.py` (funciones puras, sin acceso a BD)
 - Al registrar el último resultado de una ronda se genera la siguiente automáticamente; tras la final el torneo pasa a `finalizado`, guarda el campeón y no admite más cambios.
 - La restricción única `(torneo_id, ronda, posicion)` impide rondas duplicadas.
 
-## Juego de cartas
-
-- **Catálogo**: `app/services/personaje_service.py` carga en la tabla `personajes` el catálogo versionado en `app/data/personajes.json`: los personajes de dragonball-api.com con ki numérico (43), con su transformación más fuerte y repartidos en 5 niveles por ki. Se carga solo la primera vez y el juego nunca llama a la API (las imágenes siguen enlazadas a ella). Para regenerar el JSON desde la API y recargarlo: `python -m app.scripts.sincronizar_personajes`.
-- **Quién juega cada lado**: el usuario del participante o, si es un participante sin cuenta, el creador del torneo. Si una misma persona controla los dos lados, la partida es en el mismo dispositivo.
-- **Reglas** (`app/services/reglas_cartas.py`, funciones puras):
-  - Cada lado recibe 5 cartas, una por nivel, sin repetir personaje.
-  - En cada mano los dos eligen carta en secreto; gana el ki mayor y con el mismo ki nadie puntúa. Cada lado puede transformar una carta una vez por partida.
-  - Gana quien llega a 3 manos. Tras 5 manos gana quien tenga más puntos; si empatan, la mayor suma de ki, y si también empatan, un sorteo.
-  - Al terminar, el ganador pasa de ronda en el torneo igual que con un resultado manual.
-- **Concurrencia**: las jugadas usan updates condicionales y la mano se resuelve con `pendiente → resuelta`, así que si los dos jugadores envían su carta a la vez la mano se resuelve una sola vez.
-
 ## Tests
 
 ```bash
@@ -163,11 +145,11 @@ python -m pytest
 ```
 backend/
 ├── app/
-│   ├── models/          # Enums de estado y modo de juego
+│   ├── models/          # Enums de estado
 │   ├── schemas/         # Esquemas Pydantic
 │   ├── routers/         # Endpoints
 │   ├── services/        # Lógica de negocio
-│   ├── scripts/         # Regeneración del catálogo de personajes
+│   ├── scripts/         # Importación del catálogo de unidades
 │   ├── auth.py          # Dependencias de sesión (usuario_actual, usuario_opcional)
 │   ├── database.py      # Conexión a MariaDB (pool y consultas preparadas)
 │   └── main.py          # Aplicación FastAPI

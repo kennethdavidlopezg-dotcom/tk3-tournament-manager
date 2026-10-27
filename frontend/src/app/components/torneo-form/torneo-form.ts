@@ -44,7 +44,6 @@ export class TorneoForm {
         max_jugadores: Number(valores.max_jugadores),
         fecha_inicio: valores.fecha_inicio || null,
         participante_ids: [],
-        modo_juego: 'manual',
       })
       .subscribe({
         next: (torneo) => this.router.navigate(['/torneos', torneo.id]),

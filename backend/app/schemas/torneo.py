@@ -3,7 +3,7 @@ from typing import Annotated, Optional
 
 from pydantic import BaseModel, Field, StringConstraints
 
-from app.models import EstadoCombate, EstadoTorneo, Formato, ModoJuego
+from app.models import EstadoCombate, EstadoTorneo, Formato
 from app.schemas.unidad import Edicion
 
 PuntosBatalla = Annotated[int, Field(ge=0, le=100)]
@@ -20,7 +20,6 @@ class TorneoCreate(BaseModel):
     participante_ids: list[int] = Field(
         default_factory=list, description="Jugadores locales que inscribe el organizador (sin lista)"
     )
-    modo_juego: ModoJuego = ModoJuego.manual
 
 
 class TorneoResumen(BaseModel):
@@ -33,7 +32,6 @@ class TorneoResumen(BaseModel):
     max_jugadores: Optional[int]
     fecha_inicio: Optional[date]
     estado: EstadoTorneo
-    modo_juego: ModoJuego
     creador_id: Optional[str]
     ganador_id: Optional[int]
     ganador_nick: Optional[str]
@@ -68,7 +66,6 @@ class CombateResponse(BaseModel):
     notas: Optional[str]
     reportado_por: Optional[str]
     es_bye: bool
-    partida_id: Optional[int] = None
 
 
 class TorneoDetalle(TorneoResumen):

@@ -15,7 +15,6 @@ const combate = (c: Partial<Combate>): Combate => ({
   notas: null,
   reportado_por: null,
   es_bye: false,
-  partida_id: null,
   ...c,
 });
 
@@ -30,7 +29,6 @@ const torneo: TorneoDetalle = {
   max_jugadores: null,
   fecha_inicio: null,
   estado: 'en_curso',
-  modo_juego: 'manual',
   creador_id: 'creador',
   ganador_id: null,
   ganador_nick: null,

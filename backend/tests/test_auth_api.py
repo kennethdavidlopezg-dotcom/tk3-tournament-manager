@@ -34,11 +34,11 @@ def test_login_credenciales_malas_401(monkeypatch):
     assert respuesta.status_code == 401
 
 
-def test_token_caducado_en_lectura_publica_401(monkeypatch):
-    # An expired token must not silently downgrade a player to spectator: 401 lets the client refresh
+def test_token_caducado_401(monkeypatch):
+    # An expired token answers 401 so the client refreshes it
     def caducado(db, token):
         raise NoAutenticado("Sesión no válida o caducada")
 
     monkeypatch.setattr(AuthService, "usuario_desde_token", staticmethod(caducado))
-    respuesta = client.get("/partidas/1", headers={"Authorization": "Bearer caducado"})
+    respuesta = client.get("/listas/1", headers={"Authorization": "Bearer caducado"})
     assert respuesta.status_code == 401

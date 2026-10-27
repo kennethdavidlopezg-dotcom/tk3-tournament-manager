@@ -11,11 +11,6 @@ class Formato(str, enum.Enum):
     eliminacion = "eliminacion"
 
 
-class ModoJuego(str, enum.Enum):
-    manual = "manual"
-    cartas = "cartas"
-
-
 class EstadoCombate(str, enum.Enum):
     pendiente = "pendiente"
     # A player gave the result and the rival (or the organizer) has to confirm it
