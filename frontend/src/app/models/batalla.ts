@@ -88,6 +88,8 @@ export interface Batalla {
   bandos: Bando[];
   mis_bandos: (1 | 2)[];
   estado: EstadoBatalla;
+  /** The organizer decided the fight by hand: the battle is no longer played. */
+  interrumpida: boolean;
   eventos: Evento[];
 }
 

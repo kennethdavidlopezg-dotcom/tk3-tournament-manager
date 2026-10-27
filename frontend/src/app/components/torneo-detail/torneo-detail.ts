@@ -1,10 +1,11 @@
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
 import { Lista, nombreBatalla } from '../../models/lista';
 import { Combate, TorneoDetalle, nombreRonda, tamanoCuadro } from '../../models/torneo';
 import { AuthService } from '../../services/auth.service';
+import { BatallaService } from '../../services/batalla.service';
 import { ListaService } from '../../services/lista.service';
 import { TorneoService } from '../../services/torneo.service';
 import { mensajeError } from '../../services/mensaje-error';
@@ -22,6 +23,8 @@ import { ResultadoEnviado, Resultados } from '../resultados/resultados';
 export class TorneoDetail implements OnInit {
   private readonly service = inject(TorneoService);
   private readonly listaService = inject(ListaService);
+  private readonly batallaService = inject(BatallaService);
+  private readonly router = inject(Router);
   protected readonly auth = inject(AuthService);
   protected readonly nombreBatalla = nombreBatalla;
 
@@ -123,6 +126,18 @@ export class TorneoDetail implements OnInit {
         ? this.service.registrarResultado(combate.id, datos)
         : this.service.reportar(combate.id, datos),
     );
+  }
+
+  protected jugar(combate: Combate): void {
+    this.procesando.set(true);
+    this.error.set(null);
+    this.batallaService.deCombate(combate.id).subscribe({
+      next: (b) => this.router.navigate(['/batallas', b.id]),
+      error: (err) => {
+        this.error.set(mensajeError(err));
+        this.procesando.set(false);
+      },
+    });
   }
 
   protected confirmar(combate: Combate): void {

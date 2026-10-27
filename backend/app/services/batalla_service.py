@@ -6,12 +6,14 @@ import random
 import uuid
 
 from app.database import Db, es_duplicado
-from app.motor import AccionInvalida, acciones_disponibles, aplicar, crear_batalla, finalizar_por_desconexion, ia
+from app.models import EstadoCombate, EstadoTorneo
+from app.motor import AccionInvalida, acciones_disponibles, aplicar, crear_batalla, desempate, finalizar_por_desconexion, ia
 from app.schemas.auth import Usuario
 from app.schemas.batalla import AccionInput
 from app.services.errores import Conflicto, NoEncontrado, Prohibido
 from app.services.lista_service import ListaService
 from app.services.salas import salas
+from app.services.torneo_service import TorneoService
 from app.services.unidad_service import miniaturas_en_mesa, para_motor
 
 EVENTOS_RECIENTES = 40
@@ -27,37 +29,56 @@ class BatallaService:
         """Practice battle outside tournaments: the user's list against one of their lists (or the same),
         led by the AI or by the user on the same device."""
         listas = [ListaService.obtener(db, i, usuario.id) for i in (lista_id, lista_rival_id or lista_id)]
-        ejercitos = [_ejercito(db, l) for l in listas]
-        semilla = random.SystemRandom().randrange(2**53)
-        estado = crear_batalla(semilla, *ejercitos)
-        batalla = db.uno(
-            "INSERT INTO tk3tm_batallas (semilla, estado_json) VALUES (:semilla, :estado) RETURNING id",
-            {"semilla": semilla, "estado": json.dumps(estado)},
-        )
-        db.ejecutar(
-            "INSERT INTO tk3tm_batalla_bandos (batalla_id, bando, usuario_id, lista_id) "
-            "VALUES (:batalla_id, :bando, :usuario_id, :lista_id)",
-            [
-                {"batalla_id": batalla["id"], "bando": b, "usuario_id": dueno, "lista_id": l["id"]}
-                for b, l, dueno in ((1, listas[0], usuario.id), (2, listas[1], None if contra_ia else usuario.id))
-            ],
-        )
-        db.ejecutar(
-            "INSERT INTO tk3tm_batalla_unidades (batalla_id, clave, bando, unidad_id, nombre, perfil) "
-            "VALUES (:batalla_id, :clave, :bando, :unidad_id, :nombre, :perfil)",
-            [
-                {
-                    "batalla_id": batalla["id"],
-                    "clave": u["id"],
-                    "bando": u["bando"],
-                    "unidad_id": u["unidad_id"],
-                    "nombre": u["nombre"],
-                    "perfil": json.dumps({k: u[k] for k in _PERFIL}),
-                }
-                for u in estado["unidades"]
-            ],
-        )
-        return BatallaService.vista(db, batalla["id"], usuario)
+        batalla_id = _crear(db, listas, [(usuario.id, None), (None if contra_ia else usuario.id, None)], None)
+        return BatallaService.vista(db, batalla_id, usuario)
+
+    @staticmethod
+    def de_combate(db: Db, combate_id: int, usuario: Usuario) -> dict:
+        """The battle of a tournament fight, created the first time one of its players opens it.
+        Side 1 is participant 1 with their registered list; a local participant is led by the organizer."""
+        existente = db.uno("SELECT id FROM tk3tm_batallas WHERE combate_id = :id", {"id": combate_id})
+        if existente:
+            return BatallaService.vista(db, existente["id"], usuario)
+        combate = db.uno("SELECT * FROM tk3tm_combates WHERE id = :id", {"id": combate_id})
+        if combate is None:
+            raise NoEncontrado("Combate no encontrado")
+        torneo = db.uno("SELECT estado, creador_id FROM tk3tm_torneos WHERE id = :id", {"id": combate["torneo_id"]})
+        if torneo["estado"] != EstadoTorneo.en_curso.value:
+            raise Conflicto("El torneo no está en curso")
+        if combate["participante2_id"] is None:
+            raise Conflicto("Un BYE no se disputa")
+        if combate["estado"] != EstadoCombate.pendiente.value:
+            raise Conflicto("Este combate ya tiene un resultado")
+        inscritos = {
+            i["participante_id"]: i
+            for i in db.todos(
+                "SELECT pt.participante_id, pt.lista_id, p.nick, p.usuario_id FROM tk3tm_participante_torneo pt "
+                "JOIN tk3tm_participantes p ON p.id = pt.participante_id "
+                "WHERE pt.torneo_id = :torneo_id AND pt.participante_id IN :ids",
+                {"torneo_id": combate["torneo_id"], "ids": [combate["participante1_id"], combate["participante2_id"]]},
+            )
+        }
+        jugadores = [inscritos[combate["participante1_id"]], inscritos[combate["participante2_id"]]]
+        sin_lista = [j["nick"] for j in jugadores if j["lista_id"] is None]
+        if sin_lista:
+            raise Conflicto(f"Sin lista inscrita ({', '.join(sin_lista)}): este combate se decide con un resultado manual")
+        duenos = [j["usuario_id"] or torneo["creador_id"] for j in jugadores]
+        if usuario.id not in duenos and usuario.id != torneo["creador_id"]:
+            raise Prohibido("No juegas en este combate")
+        listas = ListaService.evaluadas(db, [j["lista_id"] for j in jugadores])
+        try:
+            batalla_id = _crear(
+                db,
+                [listas[j["lista_id"]] for j in jugadores],
+                [(d, j["participante_id"]) for d, j in zip(duenos, jugadores)],
+                combate_id,
+            )
+        except Exception as e:
+            # Both players opened it at once: the other request created it
+            if not es_duplicado(e):
+                raise
+            batalla_id = db.uno("SELECT id FROM tk3tm_batallas WHERE combate_id = :id", {"id": combate_id})["id"]
+        return BatallaService.vista(db, batalla_id, usuario)
 
     @staticmethod
     def listar(db: Db, usuario: Usuario) -> list[dict]:
@@ -85,6 +106,7 @@ class BatallaService:
             "bandos": bandos,
             "mis_bandos": _mis_bandos(bandos, usuario),
             "estado": json.loads(batalla["estado_json"]),
+            "interrumpida": batalla["estado"] == "interrumpida",
             "eventos": [json.loads(e["datos"]) for e in reversed(eventos)],
         }
 
@@ -104,11 +126,14 @@ class BatallaService:
         rival = 3 - mis_bandos[0]
         if next(b["usuario_id"] for b in bandos if b["bando"] == rival) is None:
             raise Conflicto("La IA no se desconecta")
+        _exigir_no_interrumpida(batalla)
         estado = json.loads(batalla["estado_json"])
         if estado["estado"] != "en_juego":
             raise Conflicto("La batalla ha terminado")
         if estado["bando_activo"] != rival:
             raise Conflicto("Solo se puede reclamar durante el turno del rival")
+        if rival in salas.presentes(batalla_id):
+            raise Conflicto("Tu rival sigue conectado")
         ausente = salas.segundos_ausente(batalla_id, rival)
         if ausente < PLAZO_DESCONEXION:
             raise Conflicto(
@@ -138,6 +163,7 @@ class BatallaService:
         mis_bandos = _mis_bandos(_bandos(db, batalla_id), usuario)
         if not mis_bandos:
             raise Prohibido("No juegas en esta batalla")
+        _exigir_no_interrumpida(batalla)
         if accion.version != batalla["version"]:
             raise Conflicto("La batalla ha cambiado; se ha recargado el estado")
         estado = json.loads(batalla["estado_json"])
@@ -156,6 +182,41 @@ class BatallaService:
             autores += [None] * len(turno_ia)
         _guardar(db, batalla, nuevo, eventos, autores, accion.accion_id)
         return BatallaService.vista(db, batalla_id, usuario)
+
+
+def _crear(db: Db, listas: list[dict], bandos: list[tuple[str | None, int | None]], combate_id: int | None) -> int:
+    """Store a new battle; `bandos` = (controlling user or None for the AI, participant) per side."""
+    ejercitos = [_ejercito(db, l) for l in listas]
+    semilla = random.SystemRandom().randrange(2**53)
+    estado = crear_batalla(semilla, *ejercitos)
+    batalla = db.uno(
+        "INSERT INTO tk3tm_batallas (combate_id, semilla, estado_json) VALUES (:combate_id, :semilla, :estado) RETURNING id",
+        {"combate_id": combate_id, "semilla": semilla, "estado": json.dumps(estado)},
+    )
+    db.ejecutar(
+        "INSERT INTO tk3tm_batalla_bandos (batalla_id, bando, usuario_id, participante_id, lista_id) "
+        "VALUES (:batalla_id, :bando, :usuario_id, :participante_id, :lista_id)",
+        [
+            {"batalla_id": batalla["id"], "bando": b, "usuario_id": dueno, "participante_id": participante, "lista_id": l["id"]}
+            for b, l, (dueno, participante) in zip((1, 2), listas, bandos)
+        ],
+    )
+    db.ejecutar(
+        "INSERT INTO tk3tm_batalla_unidades (batalla_id, clave, bando, unidad_id, nombre, perfil) "
+        "VALUES (:batalla_id, :clave, :bando, :unidad_id, :nombre, :perfil)",
+        [
+            {
+                "batalla_id": batalla["id"],
+                "clave": u["id"],
+                "bando": u["bando"],
+                "unidad_id": u["unidad_id"],
+                "nombre": u["nombre"],
+                "perfil": json.dumps({k: u[k] for k in _PERFIL}),
+            }
+            for u in estado["unidades"]
+        ],
+    )
+    return batalla["id"]
 
 
 _PERFIL = ("movimiento", "resistencia", "salvacion", "invulnerable", "heridas", "miniaturas", "control", "armas")
@@ -206,7 +267,7 @@ def _guardar(
         if es_duplicado(e):
             raise Conflicto("La batalla ha cambiado; se ha recargado el estado")
         raise
-    db.ejecutar(
+    guardada = db.ejecutar(
         "UPDATE tk3tm_batallas SET estado_json = :estado, version = version + 1, ronda = :ronda, "
         "bando_activo = :bando_activo, puntos1 = :puntos1, puntos2 = :puntos2, ganador_bando = :ganador, "
         "motivo_fin = :motivo, estado = :fase WHERE id = :id AND version = :version",
@@ -223,7 +284,46 @@ def _guardar(
             "fase": estado["estado"],
         },
     )
+    if guardada and estado["estado"] == "finalizada" and batalla["combate_id"]:
+        _cerrar_combate(db, batalla, estado, autores[-1])
     salas.avisar(batalla["id"], batalla["version"] + 1)
+
+
+def _cerrar_combate(db: Db, batalla: dict, estado: dict, autor: str | None) -> None:
+    """The server's result goes to the tournament fight. A knockout needs a winner, so a draw is broken
+    (`desempate`). A win by disconnection is only reported: the rival or the organizer confirms it."""
+    participantes = {b["bando"]: b["participante_id"] for b in _bandos(db, batalla["id"])}
+    ganador = participantes[estado["ganador"] or desempate(estado)]
+    motivo = estado["motivo_fin"]
+    detalles = {
+        "puntos_batalla1": estado["puntos"][0],
+        "puntos_batalla2": estado["puntos"][1],
+        "notas": f"Mesa de Guerra, batalla {batalla['id']}: {_MOTIVOS[motivo]}"
+        + ("; empate a PV, decidido por desempate" if estado["ganador"] is None else ""),
+        "reportado_por": autor if motivo == "desconexion" else None,
+    }
+    combate = db.uno("SELECT * FROM tk3tm_combates WHERE id = :id", {"id": batalla["combate_id"]})
+    try:
+        if motivo == "desconexion":
+            TorneoService.reportar_resultado(db, combate, ganador, detalles)
+        else:
+            TorneoService.resolver_combate(db, combate, ganador, detalles)
+    except Conflicto:
+        # The organizer already decided this fight by hand
+        pass
+
+
+_MOTIVOS = {
+    "rondas": "cinco rondas",
+    "aniquilacion": "aniquilación",
+    "abandono": "rendición",
+    "desconexion": "desconexión del rival",
+}
+
+
+def _exigir_no_interrumpida(batalla: dict) -> None:
+    if batalla["estado"] == "interrumpida":
+        raise Conflicto("El organizador ha decidido este combate: la batalla ya no se juega")
 
 
 def _obtener(db: Db, batalla_id: int) -> dict:

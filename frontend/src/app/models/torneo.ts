@@ -49,6 +49,8 @@ export interface Combate {
   notas: string | null;
   reportado_por: string | null;
   es_bye: boolean;
+  /** Mesa de Guerra battle that decides this fight, once someone opened it. */
+  batalla_id: number | null;
 }
 
 export interface TorneoDetalle extends TorneoResumen {

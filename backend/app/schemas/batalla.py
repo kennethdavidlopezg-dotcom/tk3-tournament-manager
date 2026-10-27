@@ -37,6 +37,7 @@ class BatallaVista(BaseModel):
     bandos: list[Bando]
     mis_bandos: list[int]
     estado: dict = Field(..., description="Estado completo del motor (docs/reglas-mesa-de-guerra.md)")
+    interrumpida: bool = Field(False, description="El organizador decidió el combate a mano; ya no se juega")
     eventos: list[dict] = Field(..., description="Últimos eventos, del más antiguo al más reciente")
 
 

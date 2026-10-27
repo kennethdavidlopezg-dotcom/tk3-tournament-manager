@@ -1,6 +1,6 @@
 # TK3 Cruzada – Torneos de Warhammer 40K
 
-Aplicación web para organizar torneos de Warhammer 40K: listas de ejército con el catálogo de 10ª edición, inscripción con lista, cuadro KO con BYEs, resultados reportados y confirmados, campeón e informes. Incluye Mesa de Guerra, un juego táctico por turnos sobre un tablero hexagonal ([reglas](docs/reglas-mesa-de-guerra.md)); de momento, en batallas de entrenamiento contra la IA o a dos manos. Siguiente paso: multijugador online e integración con los torneos ([plan](docs/plan-juego-tk3-cruzada-v2.md)).
+Aplicación web para organizar torneos de Warhammer 40K: listas de ejército con el catálogo de 10ª edición, inscripción con lista, cuadro KO con BYEs, resultados reportados y confirmados, campeón e informes. Incluye Mesa de Guerra, un juego táctico por turnos sobre un tablero hexagonal ([reglas](docs/reglas-mesa-de-guerra.md)); los combates de un torneo se juegan online entre los dos jugadores, sincronizados por WebSocket, y el resultado pasa solo al cuadro. También hay batallas de entrenamiento contra la IA o a dos manos ([plan](docs/plan-juego-tk3-cruzada-v2.md)).
 
 | Capa          | Tecnología              | Carpeta     |
 |---------------|-------------------------|-------------|

@@ -8,6 +8,7 @@ from app.services.bracket import generar_primera_ronda, siguiente_ronda, total_r
 from app.services.errores import Conflicto, NoEncontrado, Prohibido
 from app.services.lista_service import ListaService
 from app.services.permisos import lados_controlados
+from app.services.salas import salas
 
 INSERTAR_COMBATE = (
     "INSERT INTO tk3tm_combates (torneo_id, ronda, posicion, participante1_id, participante2_id, ganador_id, estado) "
@@ -97,10 +98,19 @@ class TorneoService:
             {"torneo_id": torneo_id},
         )
         nicks = {p["id"]: p["nick"] for p in participantes}
+        batallas = {}
+        if combates:
+            batallas = {
+                b["combate_id"]: b["id"]
+                for b in db.todos(
+                    "SELECT id, combate_id FROM tk3tm_batallas WHERE combate_id IN :ids",
+                    {"ids": [c["id"] for c in combates]},
+                )
+            }
         return {
             **_resumen(torneo, len(participantes), bool(combates), nicks.get(torneo["ganador_id"])),
             "participantes": participantes,
-            "combates": [_combate(c) for c in combates],
+            "combates": [{**_combate(c), "batalla_id": batallas.get(c["id"])} for c in combates],
             "total_rondas": total_rondas(len(participantes)) if len(participantes) >= 2 else 0,
             "ronda_actual": combates[-1]["ronda"] if combates else None,
         }
@@ -202,6 +212,14 @@ class TorneoService:
         torneo = _obtener_torneo(db, combate["torneo_id"])
         _exigir_creador(torneo, usuario_id)
         TorneoService.resolver_combate(db, combate, resultado.ganador_id, _detalles(resultado, usuario_id))
+        # The organizer's word ends a battle still being played for this fight
+        if db.ejecutar(
+            "UPDATE tk3tm_batallas SET estado = 'interrumpida', version = version + 1 "
+            "WHERE combate_id = :id AND estado = 'en_juego'",
+            {"id": combate_id},
+        ):
+            batalla = db.uno("SELECT id, version FROM tk3tm_batallas WHERE combate_id = :id", {"id": combate_id})
+            salas.avisar(batalla["id"], batalla["version"])
         return TorneoService.obtener_detalle(db, combate["torneo_id"])
 
     @staticmethod
@@ -214,6 +232,16 @@ class TorneoService:
         _exigir_disputable(torneo, combate, resultado.ganador_id)
         if not _lados(db, torneo, combate, usuario_id):
             raise Prohibido("No juegas en este combate")
+        if db.uno(
+            "SELECT id FROM tk3tm_batallas WHERE combate_id = :id AND estado = 'en_juego'", {"id": combate_id}
+        ):
+            raise Conflicto("Este combate se está jugando en la Mesa de Guerra: el resultado sale de la batalla")
+        TorneoService.reportar_resultado(db, combate, resultado.ganador_id, _detalles(resultado, usuario_id))
+        return TorneoService.obtener_detalle(db, combate["torneo_id"])
+
+    @staticmethod
+    def reportar_resultado(db: Db, combate: dict, ganador_id: int, detalles: dict) -> None:
+        """Leave a result waiting for confirmation; shared by player reports and battles won by disconnection."""
         if combate["estado"] != EstadoCombate.pendiente.value:
             raise Conflicto("Ya hay un resultado reportado: confírmalo o recházalo")
         if not db.ejecutar(
@@ -221,15 +249,14 @@ class TorneoService:
             "puntos_batalla2 = :puntos_batalla2, notas = :notas, reportado_por = :reportado_por "
             "WHERE id = :id AND estado = :pendiente",
             {
-                **_detalles(resultado, usuario_id),
-                "ganador_id": resultado.ganador_id,
+                **detalles,
+                "ganador_id": ganador_id,
                 "reportado": EstadoCombate.reportado.value,
                 "pendiente": EstadoCombate.pendiente.value,
-                "id": combate_id,
+                "id": combate["id"],
             },
         ):
             raise Conflicto("Ya hay un resultado reportado: confírmalo o recházalo")
-        return TorneoService.obtener_detalle(db, combate["torneo_id"])
 
     @staticmethod
     def confirmar(db: Db, combate_id: int, usuario_id: str) -> dict:

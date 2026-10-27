@@ -70,7 +70,7 @@ En cualquier tirada un 1 falla siempre y un 6 acierta siempre, salvo si no hay s
 | `abandono` | Un jugador se rinde (en cualquier momento) | El rival |
 | `desconexion` | El servidor da por perdido a un jugador tras el tiempo de espera (bloque J5) | El rival |
 
-El empate en un torneo KO se resolverá al integrar las batallas con los torneos (bloque J6).
+En un torneo KO hace falta un ganador. Si la batalla acaba en empate, se desempata en este orden: gana el bando que conserva mayor proporción de las heridas de su ejército; si siguen iguales, el que controla más objetivos al final; y si aún empatan, un sorteo reproducible a partir de la semilla de la batalla.
 
 ## IA de entrenamiento
 

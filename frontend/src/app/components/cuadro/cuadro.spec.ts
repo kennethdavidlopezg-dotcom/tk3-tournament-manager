@@ -15,6 +15,7 @@ const combate = (c: Partial<Combate>): Combate => ({
   notas: null,
   reportado_por: null,
   es_bye: false,
+  batalla_id: null,
   ...c,
 });
 

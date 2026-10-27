@@ -46,7 +46,9 @@ export class Batalla implements OnInit {
   /** The viewer plays the side whose turn it is. */
   protected readonly miTurno = computed(() => {
     const b = this.batalla();
-    return !!b && b.estado.estado === 'en_juego' && b.mis_bandos.includes(b.estado.bando_activo);
+    return (
+      !!b && !b.interrumpida && b.estado.estado === 'en_juego' && b.mis_bandos.includes(b.estado.bando_activo)
+    );
   });
 
   protected readonly dimensiones = computed(() => {
@@ -167,7 +169,7 @@ export class Batalla implements OnInit {
 
   protected readonly rivalAusente = computed(() => {
     const b = this.batalla();
-    if (!b || !this.online() || b.mis_bandos.length !== 1 || b.estado.estado !== 'en_juego') {
+    if (!b || b.interrumpida || !this.online() || b.mis_bandos.length !== 1 || b.estado.estado !== 'en_juego') {
       return false;
     }
     const rival = 3 - b.mis_bandos[0];

@@ -3,7 +3,9 @@ from fastapi import APIRouter, Depends
 from app.auth import usuario_actual
 from app.database import Db, get_db
 from app.schemas.auth import Usuario
+from app.schemas.batalla import BatallaVista
 from app.schemas.torneo import ResultadoCreate, TorneoDetalle
+from app.services.batalla_service import BatallaService
 from app.services.torneo_service import TorneoService
 
 router = APIRouter(prefix="/combates", tags=["Combates"])
@@ -46,3 +48,9 @@ def rechazar_resultado(
     """El rival o el organizador descarta el resultado reportado; el combate vuelve a pendiente"""
     return TorneoService.rechazar(db, combate_id, usuario.id)
 
+
+
+@router.post("/{combate_id}/batalla", response_model=BatallaVista)
+def abrir_batalla(combate_id: int, db: Db = Depends(get_db), usuario: Usuario = Depends(usuario_actual)):
+    """Batalla de la Mesa de Guerra del combate: la crea la primera vez (cada bando con su lista inscrita)"""
+    return BatallaService.de_combate(db, combate_id, usuario)

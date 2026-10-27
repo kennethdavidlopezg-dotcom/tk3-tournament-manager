@@ -66,6 +66,7 @@ class CombateResponse(BaseModel):
     notas: Optional[str]
     reportado_por: Optional[str]
     es_bye: bool
+    batalla_id: Optional[int] = None
 
 
 class TorneoDetalle(TorneoResumen):
