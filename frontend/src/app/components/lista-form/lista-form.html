@@ -1,11 +1,11 @@
-<a class="volver" routerLink="/listas">Volver a mis listas</a>
+<a class="volver" routerLink="/listas">Mis ejércitos</a>
 
-<h1>{{ id() ? 'Editar lista' : 'Nueva lista' }}</h1>
+<h1>{{ id() ? 'Editar ejército' : 'Reunir un ejército' }}</h1>
 
 @if (cargando()) {
-  <p class="estado" aria-live="polite">Cargando lista…</p>
+  <p class="estado" aria-live="polite">Consultando los archivos…</p>
 } @else {
-  <form class="formulario" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+  <form class="formulario editor" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
     <div class="datos">
       <div class="campo">
         <label for="nombre">Nombre</label>
@@ -15,45 +15,56 @@
           formControlName="nombre"
           maxlength="255"
           autocomplete="off"
+          placeholder="Dinastía Szarekhan"
         />
         @if (form.controls.nombre.touched && form.controls.nombre.invalid) {
-          <p class="error-campo">Escribe un nombre para la lista.</p>
+          <p class="error-campo">Ponle un nombre al ejército.</p>
         }
       </div>
       <div class="campo">
         <label for="faccion">Facción</label>
         <select id="faccion" formControlName="faccion" (change)="cambiarFaccion()">
           <option value="" disabled>Elige una facción</option>
-          @for (f of facciones(); track f.faccion) {
-            <option [value]="f.faccion">{{ f.alianza }} · {{ f.faccion }}</option>
+          @for (grupo of alianzas(); track grupo.alianza) {
+            <optgroup [label]="grupo.alianza">
+              @for (f of grupo.facciones; track f.faccion) {
+                <option [value]="f.faccion">{{ f.faccion }}</option>
+              }
+            </optgroup>
           }
         </select>
         @if (form.controls.faccion.touched && form.controls.faccion.invalid) {
           <p class="error-campo">Elige la facción del ejército.</p>
         }
       </div>
-      <div class="campo">
-        <label for="limite">Límite de puntos</label>
-        <input
-          id="limite"
-          type="number"
-          formControlName="limite_puntos"
-          min="1"
-          max="10000"
-          step="50"
-        />
+    </div>
+
+    <fieldset class="opciones">
+      <legend>Tamaño de batalla</legend>
+      @for (t of tamanos; track t.puntos) {
+        <label>
+          <input type="radio" formControlName="limite_puntos" [value]="t.puntos" />
+          <strong>{{ t.nombre }}</strong>
+          <small>{{ t.puntos }} puntos</small>
+        </label>
+      }
+    </fieldset>
+
+    <!-- Points tally: a gilt bar that turns to wax red past the limit -->
+    <div class="recuento" [class.excede]="excede()" aria-live="polite">
+      <p>
+        <strong>{{ total() }}</strong> de {{ limite() }} puntos
+        @if (excede()) {
+          <span>: te pasas {{ total() - limite() }}. Puedes guardarlo como borrador.</span>
+        }
+      </p>
+      <div class="barra-puntos" aria-hidden="true">
+        <span [style.width.%]="porcentaje()"></span>
       </div>
     </div>
 
-    <p class="total" [class.excede]="excede()" aria-live="polite">
-      {{ total() }} / {{ limite() }} puntos
-      @if (excede()) {
-        <span>: supera el límite, se guardará como borrador</span>
-      }
-    </p>
-
     @if (erroresServidor().length) {
-      <ul class="aviso errores">
+      <ul class="aviso aviso-error errores">
         @for (e of erroresServidor(); track $index) {
           <li>{{ e }}</li>
         }
@@ -62,39 +73,54 @@
 
     <div class="columnas">
       <section aria-labelledby="titulo-ejercito">
-        <h2 id="titulo-ejercito">Ejército</h2>
+        <h2 id="titulo-ejercito">Tu ejército</h2>
         @if (!entradas().length) {
-          <p class="estado">Añade unidades desde el catálogo.</p>
+          <p class="vacio">
+            {{
+              form.controls.faccion.value
+                ? 'Pulsa una unidad del catálogo para añadirla.'
+                : 'Elige primero una facción.'
+            }}
+          </p>
         }
         <ul class="entradas">
           @for (e of entradas(); track $index; let i = $index) {
-            <li class="entrada">
+            <li class="entrada placa">
               <span class="unidad-nombre">{{ e.unidad.nombre }}</span>
-              <label>
-                <span class="oculto">Tamaño</span>
-                <select (change)="cambiar(i, 'tamano', $any($event.target).value)">
-                  @for (t of e.unidad.tamanos; track $index; let j = $index) {
-                    <option [value]="j" [selected]="j === e.tamano">
-                      {{ j === 0 ? 'Mínimo' : 'Desde ' + t.miniaturas + ' miniaturas' }} ·
-                      {{ t.puntos }} pts
-                    </option>
-                  }
-                </select>
-              </label>
-              <label>
-                <span class="oculto">Cantidad</span>
-                <input
-                  type="number"
-                  min="1"
-                  max="6"
-                  [value]="e.cantidad"
-                  (change)="cambiar(i, 'cantidad', $any($event.target).value)"
-                />
-              </label>
               <span class="puntos">{{ puntos(e) }} pts</span>
-              <button type="button" class="boton boton-secundario" (click)="quitar(i)">
-                Quitar
-              </button>
+              @if (e.unidad.tamanos.length > 1) {
+                <label class="control">
+                  Escuadra
+                  <select (change)="cambiar(i, 'tamano', $any($event.target).value)">
+                    @for (t of e.unidad.tamanos; track $index; let j = $index) {
+                      <option [value]="j" [selected]="j === e.tamano">
+                        {{ j === 0 ? 'Mínima' : 'Ampliada, ' + t.miniaturas + '+ miniaturas' }}
+                        ({{ t.puntos }} pts)
+                      </option>
+                    }
+                  </select>
+                </label>
+              }
+              <span class="control cantidad">
+                <button
+                  type="button"
+                  class="boton boton-secundario"
+                  [attr.aria-label]="'Una menos de ' + e.unidad.nombre"
+                  (click)="e.cantidad > 1 ? cambiar(i, 'cantidad', e.cantidad - 1 + '') : quitar(i)"
+                >
+                  {{ e.cantidad > 1 ? '−' : '✕' }}
+                </button>
+                <span>×{{ e.cantidad }}</span>
+                <button
+                  type="button"
+                  class="boton boton-secundario"
+                  [attr.aria-label]="'Una más de ' + e.unidad.nombre"
+                  [disabled]="e.cantidad >= 6"
+                  (click)="cambiar(i, 'cantidad', e.cantidad + 1 + '')"
+                >
+                  +
+                </button>
+              </span>
             </li>
           }
         </ul>
@@ -102,9 +128,7 @@
 
       <section aria-labelledby="titulo-catalogo">
         <h2 id="titulo-catalogo">Catálogo</h2>
-        @if (!form.controls.faccion.value) {
-          <p class="estado">Elige una facción para ver sus unidades.</p>
-        } @else {
+        @if (form.controls.faccion.value) {
           <input
             class="buscar"
             type="search"
@@ -118,6 +142,7 @@
               <li>
                 <button type="button" class="unidad" (click)="anadir(u)">
                   <span class="unidad-nombre">{{ u.nombre }}</span>
+                  <span class="puntos">{{ u.puntos }} pts</span>
                   <span class="atributos">
                     @for (a of u.atributos | keyvalue: sinOrden; track a.key) {
                       <span
@@ -126,11 +151,12 @@
                       >
                     }
                   </span>
-                  <span class="puntos">{{ u.puntos }} pts</span>
                 </button>
               </li>
             }
           </ul>
+        } @else {
+          <p class="vacio">Las unidades aparecen al elegir facción.</p>
         }
       </section>
     </div>
@@ -141,7 +167,7 @@
 
     <div class="pie">
       <button type="submit" class="boton boton-principal" [disabled]="guardando()">
-        {{ guardando() ? 'Guardando…' : 'Guardar lista' }}
+        {{ guardando() ? 'Guardando…' : 'Guardar ejército' }}
       </button>
       <a class="boton boton-secundario" routerLink="/listas">Cancelar</a>
     </div>

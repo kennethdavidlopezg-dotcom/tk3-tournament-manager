@@ -4,7 +4,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { Edicion, Faccion, ListaInput, Unidad } from '../../models/lista';
+import { Edicion, Faccion, ListaInput, TAMANOS_BATALLA, Unidad } from '../../models/lista';
 import { ListaService } from '../../services/lista.service';
 import { mensajeError } from '../../services/mensaje-error';
 
@@ -41,7 +41,18 @@ export class ListaForm implements OnInit {
   protected readonly form = inject(NonNullableFormBuilder).group({
     nombre: ['', [Validators.required, Validators.maxLength(255), Validators.pattern(/\S/)]],
     faccion: ['', Validators.required],
-    limite_puntos: [2000, [Validators.required, Validators.min(1), Validators.max(10000)]],
+    limite_puntos: [2000],
+  });
+
+  protected readonly tamanos = TAMANOS_BATALLA;
+
+  /** Factions grouped by allegiance (Imperium, Chaos, Xenos...) for the picker. */
+  protected readonly alianzas = computed(() => {
+    const grupos = new Map<string, Faccion[]>();
+    for (const f of this.facciones()) {
+      grupos.set(f.alianza, [...(grupos.get(f.alianza) ?? []), f]);
+    }
+    return [...grupos].map(([alianza, facciones]) => ({ alianza, facciones }));
   });
 
   protected readonly limite = toSignal(this.form.controls.limite_puntos.valueChanges, {
@@ -58,6 +69,10 @@ export class ListaForm implements OnInit {
   );
 
   protected readonly excede = computed(() => this.total() > this.limite());
+
+  protected readonly porcentaje = computed(() =>
+    Math.min(100, (this.total() / Number(this.limite())) * 100),
+  );
 
   /** Keeps the stats in the data's order (M, T, SV, W, LD, OC). */
   protected readonly sinOrden = () => 0;

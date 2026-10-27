@@ -1,12 +1,6 @@
-import { Component, computed, input, output } from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import {
-  Combate,
-  ParticipanteInscrito,
-  TorneoDetalle,
-  ladosControlados,
-  nombreRonda,
-} from '../../models/torneo';
+import { Combate, ParticipanteInscrito, TorneoDetalle, nombreRonda } from '../../models/torneo';
 import { ParticipanteLogo } from '../participante-logo/participante-logo';
 
 /** A bracket slot: the stored fight, or (if not generated yet) who already advanced into it. */
@@ -31,37 +25,10 @@ interface Ronda {
 })
 export class Cuadro {
   readonly torneo = input.required<TorneoDetalle>();
-  /** Disables the play buttons while an action is running. */
-  readonly ocupado = input(false);
-  readonly usuarioId = input<string | null>(null);
-  /** Card mode: id of the fight whose game should be opened. */
-  readonly jugar = output<number>();
-
-  protected readonly modoCartas = computed(() => this.torneo().modo_juego === 'cartas');
 
   /** Only a confirmed result decides a fight. */
   protected ganador(combate: Combate | null): number | null {
     return combate?.estado === 'finalizado' ? combate.ganador_id : null;
-  }
-
-  private disputable(combate: Combate | null): combate is Combate {
-    return (
-      this.torneo().estado === 'en_curso' &&
-      combate?.estado === 'pendiente' &&
-      combate.participante1_id !== null &&
-      combate.participante2_id !== null
-    );
-  }
-
-  /** Card mode button: "Jugar" for whoever plays a side, "Ver partida" once a game exists. */
-  protected accionPartida(combate: Combate | null): string | null {
-    if (!this.modoCartas() || !this.disputable(combate)) {
-      return null;
-    }
-    if (ladosControlados(this.torneo(), combate, this.usuarioId()).length) {
-      return 'Jugar';
-    }
-    return combate.partida_id ? 'Ver partida' : null;
   }
 
   protected readonly participantes = computed(

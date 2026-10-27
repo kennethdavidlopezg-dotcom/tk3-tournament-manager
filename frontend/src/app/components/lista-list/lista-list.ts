@@ -37,7 +37,7 @@ export class ListaList implements OnInit {
   }
 
   protected borrar(lista: Lista): void {
-    if (!confirm(`¿Borrar la lista "${lista.nombre}"?`)) {
+    if (!confirm(`¿Disolver el ejército "${lista.nombre}"? No se puede deshacer.`)) {
       return;
     }
     this.service.borrar(lista.id).subscribe({

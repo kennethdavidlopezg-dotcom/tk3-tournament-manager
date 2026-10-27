@@ -1,22 +1,28 @@
 // Rounds are columns of equal height; space-around puts each fight halfway
 // between the two fights that feed it, so the bracket lines up without math.
+//
+// On load the bracket is forged left to right: each round heats up after the
+// previous one (--i is the round index) and its gilt links draw towards the next.
+$paso: 0.35s;
+
 .cuadro {
   display: flex;
-  gap: 2rem;
+  gap: 2.5rem;
   overflow-x: auto;
-  padding: 0.25rem 0.25rem 1rem;
+  padding: 0.5rem 0.25rem 1.5rem;
 }
 
 .ronda {
   display: flex;
   flex-direction: column;
-  flex: 0 0 15rem;
+  flex: 0 0 16rem;
 
   h3 {
-    margin: 0 0 0.75rem;
-    font-family: var(--font-display);
-    font-size: 1rem;
-    color: var(--muted);
+    margin: 0 0 1rem;
+    font-size: 1.35rem;
+    color: var(--oro-vivo);
+    animation: forjar 0.5s ease-out both;
+    animation-delay: calc(var(--i) * #{$paso});
   }
 }
 
@@ -25,7 +31,7 @@
   display: flex;
   flex-direction: column;
   justify-content: space-around;
-  gap: 1rem;
+  gap: 1.25rem;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -35,28 +41,38 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  background: var(--panel);
-  border-left: 3px solid var(--borde);
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.04), transparent 50%), var(--panel);
+  box-shadow: inset 3px 0 0 var(--borde);
+  animation: forjar 0.5s ease-out both;
+  animation-delay: calc(var(--i) * #{$paso} + 0.1s);
 
-  &.pendiente {
-    border-left-color: var(--oro);
+  // Still being fought: a slow ember along the left edge
+  &.abierto {
+    box-shadow: inset 3px 0 0 var(--oro);
+    animation:
+      forjar 0.5s ease-out both,
+      brasa 2.4s ease-in-out infinite;
+    animation-delay: calc(var(--i) * #{$paso} + 0.1s), 1s;
   }
 
   // Not generated yet: only shows who has already advanced
   &.prevista {
     background: transparent;
-    outline: 1px dashed var(--borde);
-    outline-offset: -1px;
+    box-shadow: inset 0 0 0 1px var(--borde);
   }
 
-  // Stub towards the next round
+  // Gilt link towards the next round, drawn after the fight appears
   &::after {
     content: '';
     position: absolute;
     top: 50%;
-    right: -2rem;
-    width: 2rem;
-    border-top: 1px solid var(--borde);
+    right: -2.5rem;
+    width: 2.5rem;
+    height: 2px;
+    background: linear-gradient(90deg, var(--oro), var(--borde));
+    transform-origin: left;
+    animation: trazar 0.4s ease-out both;
+    animation-delay: calc(var(--i) * #{$paso} + 0.35s);
   }
 }
 
@@ -65,79 +81,127 @@
 }
 
 .vs {
-  align-self: flex-start;
-  margin: -0.55rem 0 -0.55rem 2.9rem;
-  padding: 0 0.35rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0.7rem;
   font-family: var(--font-display);
-  font-size: 0.7rem;
-  font-weight: 700;
+  font-size: 0.8rem;
+  line-height: 1;
   color: var(--muted);
-  background: var(--fondo);
-  position: relative;
-  z-index: 1;
+
+  &::before,
+  &::after {
+    content: '';
+    flex: 1;
+    border-top: 1px solid var(--borde);
+  }
 }
 
 .plaza {
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  min-height: 2.75rem;
-  padding: 0.4rem 0.6rem;
+  min-height: 3.1rem;
+  padding: 0.45rem 0.7rem;
   width: 100%;
-  font: inherit;
   color: var(--texto);
-  text-align: left;
-  background: none;
-  border: 0;
 }
 
 .por-confirmar {
   margin: 0;
-  padding: 0.4rem 0.6rem;
+  padding: 0.35rem 0.7rem;
+  font-size: 0.9rem;
+  font-style: italic;
+  color: var(--oro-vivo);
   border-top: 1px solid var(--borde);
-  font-size: 0.85rem;
-  color: var(--oro);
 }
 
 .logo {
-  width: 1.9rem;
+  width: 2rem;
   flex-shrink: 0;
   font-size: 0.75rem;
 }
 
 .nick {
   flex: 1;
-  font-weight: 600;
+  min-width: 0;
+  font-weight: 700;
+  line-height: 1.2;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+
+  small {
+    display: block;
+    font-weight: 400;
+    font-size: 0.8rem;
+    color: var(--muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
 
 .vacia {
   color: var(--muted);
   font-style: italic;
-  font-size: 0.9rem;
-  padding-left: 0.9rem;
+  font-size: 0.95rem;
+  padding-left: 1rem;
 }
 
 .ganador {
-  background: color-mix(in srgb, var(--oro) 14%, transparent);
+  background: linear-gradient(90deg, rgb(184 145 58 / 0.22), transparent);
 
   .nick {
-    color: var(--oro);
+    color: var(--oro-vivo);
   }
 }
 
-.marca-ganador {
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: var(--oro);
+// Small seal next to the winner; the word is for screen readers only
+.victoria {
+  &::before {
+    width: 1.5rem;
+    height: 1.5rem;
+    font-size: 0.75rem;
+    animation-delay: calc(var(--i) * #{$paso} + 0.6s);
+  }
+
+  span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
 }
 
 .eliminado {
-  opacity: 0.45;
+  opacity: 0.4;
 
   .nick {
     text-decoration: line-through;
+    text-decoration-color: var(--rojo-vivo);
+  }
+}
+
+@keyframes forjar {
+  from {
+    opacity: 0;
+    filter: brightness(2.2) sepia(1);
+    transform: translateY(0.4rem);
+  }
+}
+
+@keyframes trazar {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes brasa {
+  50% {
+    box-shadow:
+      inset 3px 0 0 var(--oro-vivo),
+      inset 12px 0 18px -14px var(--oro-vivo);
   }
 }

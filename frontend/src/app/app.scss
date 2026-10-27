@@ -1,42 +1,82 @@
+// The header is a forged iron beam with a gilt lower edge
 .barra {
+  position: sticky;
+  top: 0;
+  z-index: 10;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: 0.75rem 1.5rem;
-  padding: 0.9rem clamp(1rem, 4vw, 2.5rem);
-  border-bottom: 1px solid var(--borde);
+  gap: 0.75rem 2rem;
+  padding: 0.7rem clamp(1rem, 4vw, 2.5rem);
+  background: linear-gradient(180deg, #2c2d34, #1f2025);
+  box-shadow:
+    0 1px 0 var(--oro),
+    0 6px 18px rgb(0 0 0 / 0.55);
 }
 
 .marca {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
   font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 1.4rem;
-  color: var(--oro);
+  font-weight: 800;
+  font-size: 1.75rem;
+  line-height: 1;
+  color: var(--texto);
   text-decoration: none;
+}
 
-  span {
-    color: var(--texto);
-    font-weight: 500;
-    font-size: 1rem;
-  }
+.cruz {
+  display: grid;
+  place-items: center;
+  width: 2.3rem;
+  height: 2.3rem;
+  font-size: 1.3rem;
+  color: #2a1f08;
+  background: radial-gradient(circle at 35% 30%, var(--oro-vivo), var(--oro) 60%, #5e4616);
+  clip-path: var(--chaflan);
 }
 
 nav {
   display: flex;
-  gap: 1.5rem;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.75rem;
 }
 
 nav a {
+  position: relative;
+  padding: 0.35rem 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.3rem;
   color: var(--muted);
   text-decoration: none;
-  font-weight: 600;
-  padding-bottom: 0.25rem;
-  border-bottom: 2px solid transparent;
+  transition: color 0.15s;
+
+  &:hover {
+    color: var(--texto);
+  }
+
+  // Active section: a gilt bar that grows from the centre
+  &::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    background: var(--oro-vivo);
+    transform: scaleX(0);
+    transition: transform 0.25s ease-out;
+  }
 
   &.activo {
-    color: var(--texto);
-    border-color: var(--oro);
+    color: var(--oro-vivo);
+
+    &::after {
+      transform: scaleX(1);
+    }
   }
 }
 
@@ -47,8 +87,7 @@ nav a {
 }
 
 .nick {
-  font-family: var(--font-display);
-  font-weight: 600;
+  font-weight: 700;
   max-width: 10rem;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -56,13 +95,26 @@ nav a {
 }
 
 .contenido {
-  max-width: 72rem;
+  max-width: 76rem;
   margin: 0 auto;
-  padding: 2rem clamp(1rem, 4vw, 2.5rem) 4rem;
+  padding: 2.5rem clamp(1rem, 4vw, 2.5rem) 5rem;
 }
 
-@media (max-width: 30rem) {
-  .marca span {
-    display: none;
+@media (max-width: 40rem) {
+  .barra {
+    position: static;
+  }
+
+  nav {
+    order: 3;
+    width: 100%;
+    flex-wrap: nowrap;
+    gap: 1.25rem;
+    overflow-x: auto;
+  }
+
+  nav a {
+    font-size: 1.1rem;
+    white-space: nowrap;
   }
 }

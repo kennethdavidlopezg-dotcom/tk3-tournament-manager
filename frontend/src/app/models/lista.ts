@@ -1,5 +1,16 @@
 export type Edicion = '10e';
 
+/** The game's official battle sizes: lists and tournaments pick one instead of typing points. */
+export const TAMANOS_BATALLA = [
+  { nombre: 'Incursión', puntos: 1000, descripcion: 'Partida rápida' },
+  { nombre: 'Fuerza de choque', puntos: 2000, descripcion: 'El estándar de torneo' },
+  { nombre: 'Asalto', puntos: 3000, descripcion: 'Batalla épica' },
+] as const;
+
+export function nombreBatalla(puntos: number): string {
+  return TAMANOS_BATALLA.find((t) => t.puntos === puntos)?.nombre ?? `${puntos} puntos`;
+}
+
 /** Points from `miniaturas` models up (BSData gives thresholds, not exact squad sizes). */
 export interface Tramo {
   miniaturas: number;

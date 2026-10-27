@@ -1,9 +1,12 @@
 <header class="barra">
-  <a class="marca" routerLink="/">TK3 <span>Tournament Manager</span></a>
+  <a class="marca" routerLink="/torneos">
+    <span class="cruz" aria-hidden="true">✠</span>
+    TK3 Cruzada
+  </a>
   <nav aria-label="Principal">
-    <a routerLink="/participantes" routerLinkActive="activo">Participantes</a>
     <a routerLink="/torneos" routerLinkActive="activo">Torneos</a>
-    <a routerLink="/listas" routerLinkActive="activo">Listas</a>
+    <a routerLink="/listas" routerLinkActive="activo">Mis ejércitos</a>
+    <a routerLink="/participantes" routerLinkActive="activo">Jugadores</a>
     <a routerLink="/informes" routerLinkActive="activo">Informes</a>
   </nav>
   <div class="cuenta">
@@ -11,7 +14,7 @@
       <span class="nick">{{ usuario.nick ?? usuario.email }}</span>
       <button type="button" class="boton boton-secundario" (click)="salir()">Salir</button>
     } @else {
-      <a class="boton boton-secundario" routerLink="/login">Entrar</a>
+      <a class="boton boton-principal" routerLink="/login">Entrar</a>
     }
   </div>
 </header>

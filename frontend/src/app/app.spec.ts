@@ -21,6 +21,6 @@ describe('App', () => {
     await fixture.whenStable();
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('.marca')?.textContent).toContain('TK3');
-    expect(compiled.querySelector('nav')?.textContent).toContain('Participantes');
+    expect(compiled.querySelector('nav')?.textContent).toContain('Mis ejércitos');
   });
 });

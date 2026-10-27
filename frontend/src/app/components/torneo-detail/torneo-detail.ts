@@ -1,12 +1,11 @@
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
-import { Lista } from '../../models/lista';
+import { Lista, nombreBatalla } from '../../models/lista';
 import { Combate, TorneoDetalle, nombreRonda, tamanoCuadro } from '../../models/torneo';
 import { AuthService } from '../../services/auth.service';
 import { ListaService } from '../../services/lista.service';
-import { PartidaService } from '../../services/partida.service';
 import { TorneoService } from '../../services/torneo.service';
 import { mensajeError } from '../../services/mensaje-error';
 import { Cuadro } from '../cuadro/cuadro';
@@ -23,9 +22,8 @@ import { ResultadoEnviado, Resultados } from '../resultados/resultados';
 export class TorneoDetail implements OnInit {
   private readonly service = inject(TorneoService);
   private readonly listaService = inject(ListaService);
-  private readonly partidas = inject(PartidaService);
-  private readonly router = inject(Router);
   protected readonly auth = inject(AuthService);
+  protected readonly nombreBatalla = nombreBatalla;
 
   /** Route param, bound by withComponentInputBinding(). */
   readonly id = input.required<string>();
@@ -133,18 +131,6 @@ export class TorneoDetail implements OnInit {
 
   protected rechazar(combate: Combate): void {
     this.ejecutar(this.service.rechazar(combate.id));
-  }
-
-  protected abrirPartida(combateId: number): void {
-    this.procesando.set(true);
-    this.error.set(null);
-    this.partidas.iniciar(combateId).subscribe({
-      next: (partida) => this.router.navigate(['/partidas', partida.id]),
-      error: (err) => {
-        this.error.set(mensajeError(err));
-        this.procesando.set(false);
-      },
-    });
   }
 
   /** Runs an action that returns the updated tournament. */

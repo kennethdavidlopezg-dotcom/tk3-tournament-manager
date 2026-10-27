@@ -1,24 +1,26 @@
 @if (filas().length) {
   <section class="resultados" aria-labelledby="titulo-resultados">
-    <h2 id="titulo-resultados">Resultados por confirmar</h2>
+    <h2 id="titulo-resultados">Combates de esta ronda</h2>
     <ul>
       @for (f of filas(); track f.combate.id) {
-        <li class="fila" [attr.data-estado]="f.combate.estado">
+        <li class="fila placa" [attr.data-estado]="f.combate.estado">
           <p class="enfrentamiento">
             <strong>{{ f.p1.nick }}</strong> vs <strong>{{ f.p2.nick }}</strong>
             <span class="ronda">Ronda {{ f.combate.ronda }}</span>
           </p>
 
           @if (f.combate.estado === 'reportado') {
-            <p class="reportado">
-              Reportado: gana <strong>{{ nick(f, f.combate.ganador_id) }}</strong>
-              @if (f.combate.puntos_batalla1 !== null || f.combate.puntos_batalla2 !== null) {
-                ({{ f.combate.puntos_batalla1 ?? '–' }} – {{ f.combate.puntos_batalla2 ?? '–' }}
-                puntos de batalla)
-              }
-              @if (f.combate.notas) {
-                <span class="notas">«{{ f.combate.notas }}»</span>
-              }
+            <p class="reportado sello oro estampar">
+              <span>
+                Reportado: gana <strong>{{ nick(f, f.combate.ganador_id) }}</strong>
+                @if (f.combate.puntos_batalla1 !== null || f.combate.puntos_batalla2 !== null) {
+                  ({{ f.combate.puntos_batalla1 ?? '–' }} – {{ f.combate.puntos_batalla2 ?? '–' }}
+                  puntos de batalla)
+                }
+                @if (f.combate.notas) {
+                  <span class="notas">«{{ f.combate.notas }}»</span>
+                }
+              </span>
             </p>
             @if (f.puedeRevisar) {
               <div class="acciones">
