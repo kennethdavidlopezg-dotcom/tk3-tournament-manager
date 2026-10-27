@@ -166,10 +166,10 @@ class TorneoService:
         return TorneoService.obtener_detalle(db, torneo_id)
 
     @staticmethod
-    def generar_cuadro(db: Db, torneo_id: int, usuario_id: str) -> dict:
-        """Close registration and draw the first round."""
+    def generar_cuadro(db: Db, torneo_id: int, usuario: Usuario) -> dict:
+        """Close registration and draw the first round. The organizer can do it at any time; once every
+        seat is taken, any registered player can too, since there is nobody left to wait for."""
         torneo = _obtener_torneo(db, torneo_id)
-        _exigir_creador(torneo, usuario_id)
         if torneo["estado"] == EstadoTorneo.finalizado.value:
             raise Conflicto("El torneo está finalizado")
         if db.uno("SELECT id FROM tk3tm_combates WHERE torneo_id = :torneo_id LIMIT 1", {"torneo_id": torneo_id}):
@@ -182,6 +182,10 @@ class TorneoService:
                 {"torneo_id": torneo_id},
             )
         ]
+        if torneo["creador_id"] != usuario.id:
+            completo = torneo["max_jugadores"] is not None and len(ids) >= torneo["max_jugadores"]
+            if not (completo and usuario.participante_id in ids):
+                raise Prohibido("Hasta que se llenen las plazas, solo el organizador puede empezar el torneo")
         if len(ids) < 2:
             raise Conflicto("Hacen falta al menos 2 inscritos para generar el cuadro")
         if torneo["formato"] == Formato.suizo.value:

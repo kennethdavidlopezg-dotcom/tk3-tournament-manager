@@ -52,8 +52,8 @@ def retirarse(torneo_id: int, db: Db = Depends(get_db), usuario: Usuario = Depen
 def generar_cuadro(
     torneo_id: int, db: Db = Depends(get_db), usuario: Usuario = Depends(usuario_actual)
 ):
-    """Cerrar inscripciones y generar la primera ronda aleatoria (con BYEs si hace falta); solo el creador"""
-    return TorneoService.generar_cuadro(db, torneo_id, usuario.id)
+    """Cerrar inscripciones y generar la primera ronda aleatoria (con BYEs si hace falta). El creador en cualquier momento; con todas las plazas ocupadas, también cualquier inscrito"""
+    return TorneoService.generar_cuadro(db, torneo_id, usuario)
 
 
 @router.get("/{torneo_id}/historial", response_model=HistorialTorneo)

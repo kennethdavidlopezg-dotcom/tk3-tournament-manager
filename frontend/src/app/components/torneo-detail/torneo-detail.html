@@ -103,6 +103,24 @@
         }
       </section>
 
+      @if (!esCreador() && inscrito() && completo()) {
+        <section class="organizar placa" aria-labelledby="titulo-empezar">
+          <h2 id="titulo-empezar">Plazas completas</h2>
+          <p>
+            Ya están todos los jugadores: cualquiera de los inscritos puede empezar el torneo. Los
+            emparejamientos se sortean al azar.
+          </p>
+          <button
+            type="button"
+            class="boton boton-principal"
+            [disabled]="procesando()"
+            (click)="generarCuadro()"
+          >
+            {{ procesando() ? 'Sorteando…' : 'Empezar torneo' }}
+          </button>
+        </section>
+      }
+
       @if (esCreador()) {
         <section class="organizar placa" aria-labelledby="titulo-organizar">
           <h2 id="titulo-organizar">Organizas este torneo</h2>
