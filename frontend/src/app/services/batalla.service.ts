@@ -13,10 +13,11 @@ export class BatallaService {
     return this.http.get<BatallaResumen[]>(this.url);
   }
 
-  entrenar(listaId: number, listaRivalId: number | null): Observable<Batalla> {
+  entrenar(listaId: number, listaRivalId: number | null, contraIa: boolean): Observable<Batalla> {
     return this.http.post<Batalla>(`${this.url}/entrenamiento`, {
       lista_id: listaId,
       lista_rival_id: listaRivalId,
+      contra_ia: contraIa,
     });
   }
 

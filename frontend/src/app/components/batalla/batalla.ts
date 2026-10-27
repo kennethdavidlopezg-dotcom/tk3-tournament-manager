@@ -10,7 +10,7 @@ import {
 } from '../../models/batalla';
 import { BatallaService } from '../../services/batalla.service';
 import { mensajeError } from '../../services/mensaje-error';
-import { centro, puntosHex, textoEvento } from './batalla-texto';
+import { MOTIVOS, centro, puntosHex, textoEvento } from './batalla-texto';
 
 const RADIO = 30;
 
@@ -31,6 +31,9 @@ export class Batalla implements OnInit {
   protected readonly acciones = signal<AccionesDisponibles | null>(null);
   protected readonly enviando = signal(false);
   protected readonly error = signal<string | null>(null);
+  /** Units hit by the latest attacks, flashed for a moment. */
+  protected readonly impactadas = signal<ReadonlySet<string>>(new Set());
+  private temporizador?: ReturnType<typeof setTimeout>;
 
   protected readonly estado = computed(() => this.batalla()?.estado ?? null);
   protected readonly radio = RADIO;
@@ -116,12 +119,39 @@ export class Batalla implements OnInit {
       return {
         bando,
         nombre: datos?.nick ?? datos?.lista_nombre ?? `Bando ${bando}`,
+        ia: !!datos && datos.usuario_id === null,
         faccion: datos?.faccion ?? '',
         puntos: b?.estado.puntos[bando - 1] ?? 0,
         unidades: vivas.length,
       };
     }),
   );
+
+  /** Outcome seen from the viewer's side; spectators and hot seat get the neutral wording. */
+  protected readonly final = computed(() => {
+    const b = this.batalla();
+    if (!b || b.estado.estado !== 'finalizada') {
+      return null;
+    }
+    const { ganador, motivo_fin, puntos } = b.estado;
+    const propio = b.mis_bandos.length === 1 ? b.mis_bandos[0] : null;
+    const titulo =
+      ganador === null
+        ? 'Empate'
+        : propio === null
+          ? `Victoria del bando ${ganador}`
+          : ganador === propio
+            ? 'Victoria'
+            : 'Derrota';
+    return {
+      titulo,
+      tono: ganador === null ? 'empate' : propio !== null && ganador !== propio ? 'derrota' : 'victoria',
+      detalle: motivo_fin ? `Batalla decidida ${MOTIVOS[motivo_fin]}.` : '',
+      puntos,
+    };
+  });
+
+  protected readonly verTablero = signal(false);
 
   ngOnInit(): void {
     this.cargar();
@@ -214,6 +244,13 @@ export class Batalla implements OnInit {
   }
 
   private mostrar(b: BatallaModelo): void {
+    const vista = this.batalla()?.estado.secuencia ?? b.estado.secuencia;
+    const golpeadas = b.eventos.flatMap((e) => (e.tipo === 'ataque' && e.secuencia > vista ? [e.objetivo] : []));
+    if (golpeadas.length) {
+      clearTimeout(this.temporizador);
+      this.impactadas.set(new Set(golpeadas));
+      this.temporizador = setTimeout(() => this.impactadas.set(new Set()), 700);
+    }
     const mismoTurno = this.batalla()?.estado.bando_activo === b.estado.bando_activo;
     this.batalla.set(b);
     const elegida =

@@ -269,6 +269,62 @@
   }
 }
 
+.ia {
+  margin-left: 0.4rem;
+  padding: 0 0.35rem;
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  border: 1px solid var(--holo-verde);
+  color: var(--holo-verde);
+  vertical-align: middle;
+}
+
+// A short red flash on units that were just shot or charged
+.ficha.impacto .cuerpo {
+  animation: impacto 0.7s ease-out;
+}
+
+@keyframes impacto {
+  0%,
+  40% {
+    fill: var(--rojo-vivo);
+    stroke-width: 6;
+  }
+}
+
+.final {
+  margin-bottom: 1rem;
+  text-align: center;
+  border-top: 3px solid var(--oro-vivo);
+
+  h2 {
+    font-size: clamp(2.2rem, 6vw, 3.2rem);
+    margin: 0;
+  }
+
+  &.derrota {
+    border-top-color: var(--rojo-vivo);
+  }
+
+  &.empate {
+    border-top-color: var(--muted);
+  }
+
+  p {
+    margin: 0.25rem 0 0.75rem;
+  }
+
+  .ordenes {
+    justify-content: center;
+  }
+}
+
+.marcador-final {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  color: var(--oro-vivo);
+}
+
 @media (max-width: 960px) {
   .mesa {
     grid-template-columns: 1fr;
@@ -280,6 +336,14 @@
     .ronda {
       grid-column: 1 / -1;
       grid-row: 1;
+      display: flex;
+      justify-content: center;
+      align-items: baseline;
+      gap: 0.5rem;
+
+      strong {
+        font-size: 1.4rem;
+      }
     }
   }
 }
@@ -287,5 +351,10 @@
 @media (prefers-reduced-motion: reduce) {
   .ficha {
     transition: none;
+  }
+
+  .ficha.impacto .cuerpo {
+    animation: none;
+    stroke: var(--rojo-vivo);
   }
 }

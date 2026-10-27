@@ -26,6 +26,7 @@ export class BatallaList implements OnInit {
 
   protected listaId: number | null = null;
   protected rivalId: number | null = null;
+  protected contraIa = true;
 
   ngOnInit(): void {
     this.listaService.listar().subscribe({
@@ -54,7 +55,7 @@ export class BatallaList implements OnInit {
     }
     this.creando.set(true);
     this.error.set(null);
-    this.service.entrenar(this.listaId, this.rivalId).subscribe({
+    this.service.entrenar(this.listaId, this.rivalId, this.contraIa).subscribe({
       next: (b) => this.router.navigate(['/batallas', b.id]),
       error: (err) => {
         this.creando.set(false);
