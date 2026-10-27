@@ -32,6 +32,13 @@
           }
         </select>
       </label>
+      <label>
+        Rival
+        <select name="contraIa" [(ngModel)]="contraIa">
+          <option [ngValue]="true">La IA del Mechanicus</option>
+          <option [ngValue]="false">Yo mismo, en este dispositivo</option>
+        </select>
+      </label>
       <button type="submit" class="boton boton-principal" [disabled]="creando()">
         {{ creando() ? 'Desplegando…' : 'Desplegar' }}
       </button>

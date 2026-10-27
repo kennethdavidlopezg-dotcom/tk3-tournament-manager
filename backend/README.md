@@ -83,7 +83,7 @@ Todas devuelven el torneo actualizado.
 ### Batallas (Mesa de Guerra)
 
 - `GET /batallas` - Batallas del usuario, la más reciente primero
-- `POST /batallas/entrenamiento` - `{"lista_id": 4, "lista_rival_id": 5}`: batalla con listas propias (sin rival, la misma lista)
+- `POST /batallas/entrenamiento` - `{"lista_id": 4, "lista_rival_id": 5, "contra_ia": true}`: batalla con listas propias (sin rival, la misma lista). Contra la IA, el servidor juega el turno del bando 2 en cuanto el jugador termina el suyo; con `contra_ia: false` el usuario maneja los dos bandos en el mismo dispositivo
 - `GET /batallas/{id}` - Estado autoritativo del motor y últimos eventos; tras recargar, la partida sigue donde estaba
 - `GET /batallas/{id}/unidades/{unidad}/acciones` - Casillas a las que puede mover y objetivos a los que puede disparar o atacar
 - `POST /batallas/{id}/acciones` - `{"accion_id": "<uuid>", "version": 3, "tipo": "mover", "unidad": "1-2", "destino": [4, 3]}`; también `disparar`/`combatir` con `objetivo`, `terminar_turno` y `rendirse`. El servidor valida turno, propiedad y reglas, tira los dados y devuelve el estado. Repetir el mismo `accion_id` no repite la acción; una `version` antigua devuelve 409
@@ -145,7 +145,7 @@ La lógica está en `app/services/bracket.py` (funciones puras, sin acceso a BD)
 
 ## Mesa de Guerra (motor de reglas)
 
-`app/motor/` resuelve las batallas tácticas con funciones puras sobre un estado JSON: tablero hexagonal, movimiento, línea de visión, disparo, cuerpo a cuerpo, objetivos y final de batalla, con tiradas reproducibles a partir de una semilla. No depende de FastAPI ni de la base de datos. Reglas: [`docs/reglas-mesa-de-guerra.md`](../docs/reglas-mesa-de-guerra.md).
+`app/motor/` resuelve las batallas tácticas con funciones puras sobre un estado JSON: tablero hexagonal, movimiento, línea de visión, disparo, cuerpo a cuerpo, objetivos y final de batalla, con tiradas reproducibles a partir de una semilla. No depende de FastAPI ni de la base de datos. `app/motor/ia.py` es la IA de entrenamiento: cada unidad va a por un objetivo libre y ataca a la unidad enemiga más débil a su alcance, solo con acciones legales. Reglas: [`docs/reglas-mesa-de-guerra.md`](../docs/reglas-mesa-de-guerra.md).
 
 ## Tests
 

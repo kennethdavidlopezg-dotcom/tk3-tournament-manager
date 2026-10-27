@@ -1,6 +1,6 @@
 # TK3 Cruzada – Torneos de Warhammer 40K
 
-Aplicación web para organizar torneos de Warhammer 40K: listas de ejército con el catálogo de 10ª edición, inscripción con lista, cuadro KO con BYEs, resultados reportados y confirmados, campeón e informes. En desarrollo: Mesa de Guerra, un juego táctico online para disputar los combates desde la web ([plan](docs/plan-juego-tk3-cruzada-v2.md)).
+Aplicación web para organizar torneos de Warhammer 40K: listas de ejército con el catálogo de 10ª edición, inscripción con lista, cuadro KO con BYEs, resultados reportados y confirmados, campeón e informes. Incluye Mesa de Guerra, un juego táctico por turnos sobre un tablero hexagonal ([reglas](docs/reglas-mesa-de-guerra.md)); de momento, en batallas de entrenamiento contra la IA o a dos manos. Siguiente paso: multijugador online e integración con los torneos ([plan](docs/plan-juego-tk3-cruzada-v2.md)).
 
 | Capa          | Tecnología              | Carpeta     |
 |---------------|-------------------------|-------------|
@@ -21,7 +21,7 @@ Flujo: Angular → HTTP/JSON → API FastAPI → MariaDB. Las cuentas las gestio
    .venv\Scripts\activate          # Windows
    pip install -r requirements.txt
    cp .env.example .env            # DB_HOST, DB_USER, DB_PASSWORD, DB_NAME y JWT_SECRET
-   python -m app.scripts.importar_unidades   # catálogo de unidades 10ª edición
+   python -m app.scripts.importar_unidades   # catálogo de unidades 10ª edición, con sus armas
    python -m uvicorn app.main:app --reload --port 8000
    ```
    Documentación interactiva: http://localhost:8000/docs

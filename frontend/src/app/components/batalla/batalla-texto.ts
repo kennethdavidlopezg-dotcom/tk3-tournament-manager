@@ -1,6 +1,6 @@
 import { Evento, EstadoBatalla, MotivoFin } from '../../models/batalla';
 
-const MOTIVOS: Record<MotivoFin, string> = {
+export const MOTIVOS: Record<MotivoFin, string> = {
   rondas: 'tras cinco rondas',
   aniquilacion: 'por aniquilación',
   abandono: 'por rendición',

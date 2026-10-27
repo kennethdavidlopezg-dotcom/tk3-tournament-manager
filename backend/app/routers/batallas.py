@@ -19,8 +19,8 @@ def listar_batallas(db: Db = Depends(get_db), usuario: Usuario = Depends(usuario
 def crear_entrenamiento(
     datos: EntrenamientoCreate, db: Db = Depends(get_db), usuario: Usuario = Depends(usuario_actual)
 ):
-    """Batalla de entrenamiento con una lista propia contra otra lista propia (o la misma)"""
-    return BatallaService.crear_entrenamiento(db, usuario, datos.lista_id, datos.lista_rival_id)
+    """Batalla de entrenamiento contra la IA (o a dos manos) con listas propias"""
+    return BatallaService.crear_entrenamiento(db, usuario, datos.lista_id, datos.lista_rival_id, datos.contra_ia)
 
 
 @router.get("/{batalla_id}", response_model=BatallaVista)

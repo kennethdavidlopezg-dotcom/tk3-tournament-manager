@@ -72,6 +72,10 @@ En cualquier tirada un 1 falla siempre y un 6 acierta siempre, salvo si no hay s
 
 El empate en un torneo KO se resolverá al integrar las batallas con los torneos (bloque J6).
 
+## IA de entrenamiento
+
+`backend/app/motor/ia.py` juega un turno completo con acciones legales: cada unidad reclama el objetivo libre más cercano (o, si no quedan, va a por el enemigo más cercano), prefiere acabar en ruinas, no se mueve si está trabada y ataca a la unidad enemiga con menos heridas restantes, primero cuerpo a cuerpo y si no, disparando. Es determinista y sirve para entrenar y para probar el motor, no como rival exigente.
+
 ## Autoridad y reproducibilidad
 
 - El cliente solo envía acciones: `mover {unidad, destino}`, `disparar|combatir {unidad, objetivo}`, `terminar_turno` y `rendirse`. El servidor las valida (`AccionInvalida` con un mensaje para el jugador), tira los dados y devuelve el nuevo estado y los eventos.
