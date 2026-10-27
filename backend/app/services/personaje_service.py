@@ -1,4 +1,6 @@
+import json
 from collections import defaultdict
+from pathlib import Path
 
 import httpx
 
@@ -7,6 +9,8 @@ from app.services.errores import ServicioNoDisponible
 from app.services.ki import asignar_niveles, parsear_ki
 
 API_DRAGON_BALL = "https://dragonball-api.com/api"
+# Versioned catalog: games never depend on the API being up
+CATALOGO = Path(__file__).resolve().parent.parent / "data" / "personajes.json"
 
 
 COLUMNAS = (
@@ -23,8 +27,8 @@ UPSERT = (
 class PersonajeService:
     @staticmethod
     def sincronizar(db: Db) -> int:
-        """Copy the playable characters of dragonball-api.com into `personajes`; returns how many."""
-        filas = construir_filas(_descargar())
+        """Load the catalog in `app/data/personajes.json` into `personajes`; returns how many."""
+        filas = json.loads(CATALOGO.read_text(encoding="utf-8"))
         db.ejecutar(UPSERT, filas)
 
         # Characters no longer playable are removed unless a game already used them
@@ -54,6 +58,13 @@ class PersonajeService:
         for p in db.todos("SELECT * FROM tk3tm_personajes"):
             niveles[p["nivel"]].append(p)
         return dict(niveles)
+
+
+def exportar_catalogo() -> int:
+    """Rebuild `app/data/personajes.json` from dragonball-api.com; returns how many."""
+    filas = construir_filas(_descargar())
+    CATALOGO.write_text(json.dumps(filas, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+    return len(filas)
 
 
 def construir_filas(detalles: list[dict]) -> list[dict]:

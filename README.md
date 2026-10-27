@@ -8,7 +8,7 @@ Aplicación web para crear y gestionar torneos de eliminación directa (KO): par
 | Backend       | Python · FastAPI        | `backend/`  |
 | Base de datos | MariaDB (remota)        | `database/` |
 
-Flujo: Angular → HTTP/JSON → API FastAPI → MariaDB. Las cuentas las gestiona la propia API (bcrypt + JWT). Los personajes salen de https://dragonball-api.com.
+Flujo: Angular → HTTP/JSON → API FastAPI → MariaDB. Las cuentas las gestiona la propia API (bcrypt + JWT). Los personajes salen de https://dragonball-api.com, copiados en `backend/app/data/personajes.json`.
 
 ## Puesta en marcha
 
