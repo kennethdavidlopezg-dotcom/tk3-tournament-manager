@@ -88,6 +88,9 @@ Todas devuelven el torneo actualizado.
 - `GET /batallas/{id}/unidades/{unidad}/acciones` - Casillas a las que puede mover y objetivos a los que puede disparar o atacar
 - `POST /batallas/{id}/acciones` - `{"accion_id": "<uuid>", "version": 3, "tipo": "mover", "unidad": "1-2", "destino": [4, 3]}`; también `disparar`/`combatir` con `objetivo`, `terminar_turno` y `rendirse`. El servidor valida turno, propiedad y reglas, tira los dados y devuelve el estado. Repetir el mismo `accion_id` no repite la acción; una `version` antigua devuelve 409
 
+- `POST /batallas/{id}/reclamar-victoria` - En una batalla online, si el rival lleva 2 minutos sin conexión durante su turno, se gana por desconexión
+- `WS /batallas/{id}/ws?token=<access token>` - Sala en vivo: el servidor avisa con `{"tipo": "version", "version": 8}` cuando cambia la batalla (el cliente vuelve a leerla por HTTP) y con `{"tipo": "presencia", "presentes": [1, 2]}` cuando un jugador entra o sale. Sin token se entra como espectador. Las salas viven en la memoria del proceso: con varios procesos de la API haría falta un bus compartido
+
 Cada unidad de la lista sale a la mesa con las miniaturas de su tramo de puntos: una menos que el siguiente umbral (o el doble del anterior si es el último), porque los datos solo dan umbrales.
 
 ### Unidades (Warhammer 40K)

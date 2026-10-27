@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   Accion,
@@ -8,6 +8,7 @@ import {
   Casilla,
   UnidadBatalla,
 } from '../../models/batalla';
+import { AuthService } from '../../services/auth.service';
 import { BatallaService } from '../../services/batalla.service';
 import { mensajeError } from '../../services/mensaje-error';
 import { MOTIVOS, centro, puntosHex, textoEvento } from './batalla-texto';
@@ -22,6 +23,8 @@ const RADIO = 30;
 })
 export class Batalla implements OnInit {
   private readonly service = inject(BatallaService);
+  private readonly auth = inject(AuthService);
+  private readonly destroyRef = inject(DestroyRef);
 
   /** Route parameter. */
   readonly id = input.required<string>();
@@ -31,6 +34,8 @@ export class Batalla implements OnInit {
   protected readonly acciones = signal<AccionesDisponibles | null>(null);
   protected readonly enviando = signal(false);
   protected readonly error = signal<string | null>(null);
+  protected readonly presentes = signal<number[]>([]);
+  protected readonly conectado = signal(false);
   /** Units hit by the latest attacks, flashed for a moment. */
   protected readonly impactadas = signal<ReadonlySet<string>>(new Set());
   private temporizador?: ReturnType<typeof setTimeout>;
@@ -120,6 +125,7 @@ export class Batalla implements OnInit {
         bando,
         nombre: datos?.nick ?? datos?.lista_nombre ?? `Bando ${bando}`,
         ia: !!datos && datos.usuario_id === null,
+        presente: this.presentes().includes(bando),
         faccion: datos?.faccion ?? '',
         puntos: b?.estado.puntos[bando - 1] ?? 0,
         unidades: vivas.length,
@@ -153,8 +159,50 @@ export class Batalla implements OnInit {
 
   protected readonly verTablero = signal(false);
 
+  /** Two different people, one per side: presence and disconnection rules apply. */
+  protected readonly online = computed(() => {
+    const ids = this.batalla()?.bandos.map((b) => b.usuario_id) ?? [];
+    return ids.length === 2 && ids.every((i) => i !== null) && ids[0] !== ids[1];
+  });
+
+  protected readonly rivalAusente = computed(() => {
+    const b = this.batalla();
+    if (!b || !this.online() || b.mis_bandos.length !== 1 || b.estado.estado !== 'en_juego') {
+      return false;
+    }
+    const rival = 3 - b.mis_bandos[0];
+    return b.estado.bando_activo === rival && this.conectado() && !this.presentes().includes(rival);
+  });
+
   ngOnInit(): void {
     this.cargar();
+    const cerrar = this.service.sala(Number(this.id()), () => this.auth.token(), {
+      version: (v) => v > (this.batalla()?.version ?? -1) && this.cargar(),
+      presencia: (p) => this.presentes.set(p),
+      conexion: (abierta) => {
+        this.conectado.set(abierta);
+        // Anything missed while offline comes with a fresh read
+        if (abierta && this.batalla()) {
+          this.cargar();
+        }
+      },
+    });
+    this.destroyRef.onDestroy(() => {
+      cerrar();
+      clearTimeout(this.temporizador);
+    });
+  }
+
+  protected reclamarVictoria(): void {
+    const b = this.batalla();
+    if (!b) {
+      return;
+    }
+    this.error.set(null);
+    this.service.reclamarVictoria(b.id).subscribe({
+      next: (nueva) => this.mostrar(nueva),
+      error: (err) => this.error.set(mensajeError(err)),
+    });
   }
 
   protected cargar(): void {
