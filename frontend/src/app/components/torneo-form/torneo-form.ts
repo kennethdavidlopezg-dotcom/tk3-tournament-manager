@@ -16,7 +16,7 @@ export class TorneoForm {
   private readonly router = inject(Router);
 
   protected readonly tamanos = TAMANOS_BATALLA;
-  protected readonly plazas = [4, 8, 16, 32];
+  protected readonly plazas = [2, 4, 8, 16, 32];
   protected readonly guardando = signal(false);
   protected readonly error = signal<string | null>(null);
 
