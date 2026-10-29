@@ -38,6 +38,51 @@ const FONDO = 0x101215;
 const DURACION_MOVIMIENTO = 0.45;
 const DURACION_EFECTO = 0.6;
 
+// Sky dome: the table's dark overhead, a fire-lit haze along the horizon
+const CIELO_VERTICES = /* glsl */ `
+  varying vec3 vDireccion;
+  void main() {
+    vDireccion = normalize(position);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+const CIELO_FRAGMENTOS = /* glsl */ `
+  uniform vec3 fondo;
+  varying vec3 vDireccion;
+  void main() {
+    float h = vDireccion.y;
+    float horizonte = exp(-abs(h - 0.04) * 9.0);
+    vec3 fuego = vec3(0.42, 0.11, 0.04) * horizonte + vec3(0.25, 0.16, 0.05) * exp(-abs(h) * 22.0);
+    gl_FragColor = vec4(fondo + fuego, 1.0);
+  }
+`;
+
+// Embers rising and swaying, wrapping back to the ground; they flicker as they cool
+const BRASAS_VERTICES = /* glsl */ `
+  uniform float tiempo;
+  varying float vVida;
+  void main() {
+    vec3 p = position;
+    float fase = fract(position.y / 9.0 + tiempo * 0.035 + position.x * 0.013);
+    p.y = fase * 9.0;
+    p.x += sin(tiempo * 0.6 + position.z) * 0.5;
+    p.z += cos(tiempo * 0.5 + position.x) * 0.5;
+    vVida = 1.0 - fase;
+    vec4 mv = modelViewMatrix * vec4(p, 1.0);
+    gl_PointSize = (1.5 + 3.0 * vVida) * (14.0 / -mv.z);
+    gl_Position = projectionMatrix * mv;
+  }
+`;
+const BRASAS_FRAGMENTOS = /* glsl */ `
+  varying float vVida;
+  void main() {
+    float d = length(gl_PointCoord - 0.5);
+    if (d > 0.5) discard;
+    vec3 color = mix(vec3(0.9, 0.25, 0.05), vec3(1.0, 0.75, 0.35), vVida);
+    gl_FragColor = vec4(color, (1.0 - d * 2.0) * vVida * 0.85);
+  }
+`;
+
 const VERTICES = /* glsl */ `
   varying vec3 vNormal;
   varying vec3 vVista;
@@ -174,6 +219,7 @@ export class Tablero3d {
   private raf = 0;
   private encuadrada = false;
   private ultimo = 0;
+  private cielo?: THREE.Mesh;
 
   private readonly geo = {
     casilla: new THREE.CylinderGeometry(0.97, 0.97, 0.12, 6),
@@ -288,7 +334,7 @@ export class Tablero3d {
     sol.position.set(6, 14, 4);
     this.escena.add(sol);
     const suelo = new THREE.Mesh(
-      new THREE.PlaneGeometry(80, 80),
+      new THREE.PlaneGeometry(300, 300),
       new THREE.MeshStandardMaterial({ color: 0x0c0d10, metalness: 0.4, roughness: 0.9 }),
     );
     suelo.rotation.x = -Math.PI / 2;
@@ -297,6 +343,7 @@ export class Tablero3d {
     const rejilla = new THREE.GridHelper(80, 80, 0x2a2418, 0x17171b);
     rejilla.position.y = -0.12;
     this.escena.add(rejilla);
+    this.crearAtmosfera();
     this.escena.add(this.tablero);
 
     this.controles = new OrbitControls(this.camara, this.renderer.domElement);
@@ -322,6 +369,69 @@ export class Tablero3d {
 
     this.sincronizar(this.estado(), this.seleccion(), this.acciones(), this.resaltada());
     this.raf = requestAnimationFrame(this.bucle);
+  }
+
+  /**
+   * The battlefield around the table: a burning sky low on the horizon, the ruined spires of a
+   * hive city fading into the fog and embers drifting up through the air.
+   */
+  private crearAtmosfera(): void {
+    // The dome travels with the camera, so it is always the farthest thing in view
+    this.cielo = new THREE.Mesh(
+      new THREE.SphereGeometry(100, 32, 16),
+      new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        depthWrite: false,
+        fog: false,
+        uniforms: { fondo: { value: new THREE.Color(FONDO) } },
+        vertexShader: CIELO_VERTICES,
+        fragmentShader: CIELO_FRAGMENTOS,
+      }),
+    );
+    this.escena.add(this.cielo);
+
+    // Fixed seed: every player sees the same skyline
+    let semilla = 7;
+    const azar = () => ((semilla = (semilla * 16807) % 2147483647) - 1) / 2147483646;
+    const agujas = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(1, 1, 1),
+      new THREE.MeshStandardMaterial({ color: 0x15161b, metalness: 0.6, roughness: 0.8 }),
+      70,
+    );
+    const m = new THREE.Matrix4();
+    for (let i = 0; i < agujas.count; i++) {
+      const angulo = (i / agujas.count) * Math.PI * 2 + azar() * 0.2;
+      const radio = 50 + azar() * 14;
+      const alto = 4 + azar() ** 2 * 22;
+      const ancho = 1 + azar() * 2.5;
+      m.compose(
+        new THREE.Vector3(Math.cos(angulo) * radio, alto / 2 - 0.2, Math.sin(angulo) * radio),
+        new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), azar() * Math.PI),
+        new THREE.Vector3(ancho, alto, ancho * (0.6 + azar())),
+      );
+      agujas.setMatrixAt(i, m);
+    }
+    this.escena.add(agujas);
+
+    const cuantas = 260;
+    const posiciones = new Float32Array(cuantas * 3);
+    for (let i = 0; i < cuantas; i++) {
+      posiciones.set([(azar() - 0.5) * 34, azar() * 9, (azar() - 0.5) * 30], i * 3);
+    }
+    const geometria = new THREE.BufferGeometry();
+    geometria.setAttribute('position', new THREE.BufferAttribute(posiciones, 3));
+    const brasas = new THREE.Points(
+      geometria,
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        uniforms: { tiempo: this.tiempo },
+        vertexShader: BRASAS_VERTICES,
+        fragmentShader: BRASAS_FRAGMENTOS,
+      }),
+    );
+    this.escena.add(brasas);
   }
 
   private ajustarTamano(): void {
@@ -742,6 +852,7 @@ export class Tablero3d {
     }
     const t = this.tiempo.value;
     this.controles?.update();
+    this.cielo?.position.copy(this.camara.position);
     if (this.punteroDentro) {
       this.actualizarHover();
     }
@@ -921,7 +1032,7 @@ export class Tablero3d {
     lienzo.removeEventListener('pointerleave', this.alSalir);
     this.controles?.dispose();
     this.escena.traverse((o) => {
-      if (o instanceof THREE.Mesh || o instanceof THREE.LineSegments) {
+      if (o instanceof THREE.Mesh || o instanceof THREE.LineSegments || o instanceof THREE.Points) {
         o.geometry.dispose();
         (Array.isArray(o.material) ? o.material : [o.material]).forEach((m: THREE.Material) =>
           m.dispose(),

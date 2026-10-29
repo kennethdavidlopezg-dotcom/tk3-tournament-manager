@@ -1,5 +1,17 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, OnInit, computed, inject, input, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  OnInit,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   Accion,
@@ -13,6 +25,7 @@ import { AuthService } from '../../services/auth.service';
 import { BatallaService } from '../../services/batalla.service';
 import { mensajeError } from '../../services/mensaje-error';
 import { SonidoService } from '../../services/sonido.service';
+import { ComoSeJuega } from '../como-se-juega/como-se-juega';
 import { Ataque, Tablero3d } from '../tablero-3d/tablero-3d';
 import { numeroUnidad, vidaRestante } from '../tablero-3d/holograma';
 import { MOTIVOS, centro, puntosHex, textoEvento } from './batalla-texto';
@@ -23,7 +36,7 @@ const CLAVE_VISTA = 'tk3-vista-3d';
 
 @Component({
   selector: 'app-batalla',
-  imports: [RouterLink, Tablero3d],
+  imports: [RouterLink, Tablero3d, ComoSeJuega],
   templateUrl: './batalla.html',
   styleUrl: './batalla.scss',
 })
@@ -31,7 +44,30 @@ export class Batalla implements OnInit {
   private readonly service = inject(BatallaService);
   private readonly auth = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly anfitrion = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly sonido = inject(SonidoService);
+
+  /** Banner that sweeps across the table when a new turn starts. */
+  protected readonly anuncio = signal<{ titulo: string; detalle: string; bando: number } | null>(null);
+  private temporizadorAnuncio?: ReturnType<typeof setTimeout>;
+  protected readonly pantallaCompleta = signal(false);
+  private readonly guia = viewChild<ElementRef<HTMLDialogElement>>('guia');
+
+  constructor() {
+    let ultimo = '';
+    effect(() => {
+      const b = this.batalla();
+      if (!b || b.interrumpida || this.repeticion() || b.estado.estado !== 'en_juego') {
+        return;
+      }
+      const { ronda, bando_activo } = b.estado;
+      const turno = `${ronda}:${bando_activo}`;
+      if (turno !== ultimo) {
+        ultimo = turno;
+        untracked(() => this.anunciar(ronda, bando_activo));
+      }
+    });
+  }
 
   /** Route parameter. */
   readonly id = input.required<string>();
@@ -269,11 +305,44 @@ export class Batalla implements OnInit {
         }
       },
     });
+    const alCambiarPantalla = () => this.pantallaCompleta.set(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', alCambiarPantalla);
     this.destroyRef.onDestroy(() => {
       cerrar();
+      document.removeEventListener('fullscreenchange', alCambiarPantalla);
+      clearTimeout(this.temporizadorAnuncio);
       clearTimeout(this.temporizador);
       clearInterval(this.reloj);
     });
+  }
+
+  private anunciar(ronda: number, bando: number): void {
+    const b = this.batalla()!;
+    const nombre = this.fuerzas()[bando - 1].nombre;
+    const propio = b.mis_bandos.length === 1 && b.mis_bandos[0] === bando;
+    this.anuncio.set({
+      titulo: propio ? 'Tu turno' : `Turno de ${nombre}`,
+      detalle: ronda === 1 && bando === 1 ? 'Ronda 1 de 5. Empieza la batalla' : `Ronda ${ronda} de 5`,
+      bando,
+    });
+    clearTimeout(this.temporizadorAnuncio);
+    this.temporizadorAnuncio = setTimeout(() => this.anuncio.set(null), 2600);
+  }
+
+  protected alternarPantallaCompleta(): void {
+    if (document.fullscreenElement) {
+      document.exitFullscreen();
+    } else {
+      this.anfitrion.nativeElement.requestFullscreen?.();
+    }
+  }
+
+  protected abrirGuia(): void {
+    this.guia()?.nativeElement.showModal();
+  }
+
+  protected cerrarGuia(): void {
+    this.guia()?.nativeElement.close();
   }
 
   protected verRepeticion(): void {
