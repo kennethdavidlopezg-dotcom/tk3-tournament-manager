@@ -5,6 +5,10 @@ import { API_URL } from '../api.config';
 import { Sesion, Usuario } from '../models/auth';
 
 const CLAVE = 'tk3.sesion';
+/**
+ * Each tab keeps its own session (sessionStorage), so two accounts can play in two tabs of the
+ * same browser. localStorage holds the latest login, which new tabs start from.
+ */
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -37,9 +41,14 @@ export class AuthService {
   }
 
   logout(): void {
+    const id = this.sesion()?.usuario.id;
     this.sesion.set(null);
     try {
-      localStorage.removeItem(CLAVE);
+      sessionStorage.removeItem(CLAVE);
+      // Another tab may have logged in since with a different account: keep its session
+      if (leerDe(localStorage)?.usuario.id === id) {
+        localStorage.removeItem(CLAVE);
+      }
     } catch {
       // Storage unavailable (private mode): the in-memory session is already gone
     }
@@ -48,6 +57,7 @@ export class AuthService {
   private guardar(sesion: Sesion): void {
     this.sesion.set(sesion);
     try {
+      sessionStorage.setItem(CLAVE, JSON.stringify(sesion));
       localStorage.setItem(CLAVE, JSON.stringify(sesion));
     } catch {
       // Storage unavailable: the session lasts until the tab is closed
@@ -57,7 +67,24 @@ export class AuthService {
 
 function leer(): Sesion | null {
   try {
-    const guardada = JSON.parse(localStorage.getItem(CLAVE) ?? 'null');
+    const propia = leerDe(sessionStorage);
+    if (propia) {
+      return propia;
+    }
+    // A new tab adopts the latest login and from then on keeps it as its own
+    const ultima = leerDe(localStorage);
+    if (ultima) {
+      sessionStorage.setItem(CLAVE, JSON.stringify(ultima));
+    }
+    return ultima;
+  } catch {
+    return null;
+  }
+}
+
+function leerDe(almacen: Storage): Sesion | null {
+  try {
+    const guardada = JSON.parse(almacen.getItem(CLAVE) ?? 'null');
     return guardada?.access_token && guardada?.usuario ? guardada : null;
   } catch {
     return null;
