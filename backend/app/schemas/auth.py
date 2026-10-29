@@ -33,6 +33,7 @@ class Usuario(BaseModel):
     email: str
     participante_id: Optional[int]
     nick: Optional[str]
+    es_admin: bool = False
 
 
 class Sesion(BaseModel):

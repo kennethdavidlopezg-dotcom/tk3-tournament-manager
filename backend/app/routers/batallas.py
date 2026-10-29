@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, Response, WebSocket, WebSocketDisconnect
 from fastapi.concurrency import run_in_threadpool
 
 from app.auth import usuario_actual, usuario_opcional
@@ -33,6 +33,13 @@ def obtener_batalla(
 ):
     """Estado autoritativo y últimos eventos; sirve también para recuperar la partida tras recargar"""
     return BatallaService.vista(db, batalla_id, usuario)
+
+
+@router.delete("/{batalla_id}", status_code=204)
+def borrar_batalla(batalla_id: int, db: Db = Depends(get_db), usuario: Usuario = Depends(usuario_actual)):
+    """Borrar una batalla de entrenamiento: uno de sus jugadores o un administrador"""
+    BatallaService.borrar(db, batalla_id, usuario)
+    return Response(status_code=204)
 
 
 @router.get("/{batalla_id}/repeticion", response_model=Repeticion)

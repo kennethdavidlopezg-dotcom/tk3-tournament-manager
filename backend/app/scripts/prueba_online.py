@@ -52,6 +52,10 @@ def main() -> None:
     jugadores = [cuenta(db, email, nick) for email, nick in CUENTAS]
     listas = [lista(db, j) for j in jugadores]
     organizador = jugadores[0]
+    # One test tournament at a time: the previous run's goes, with its battle
+    db.ejecutar(
+        "DELETE FROM tk3tm_torneos WHERE creador_id = :u AND nombre LIKE 'zz Prueba online%'", {"u": organizador.id}
+    )
     nombre = f"zz Prueba online {datetime.now():%d/%m %H:%M:%S}"
     torneo = TorneoService.crear_torneo(db, TorneoCreate(nombre=nombre, max_jugadores=2), organizador.id)
     for jugador, lista_id in zip(jugadores, listas):

@@ -47,6 +47,11 @@ export class TorneoDetail implements OnInit {
     return !!id && id === this.torneo()?.creador_id;
   });
 
+  /** The creator or an admin may delete the tournament. */
+  protected readonly puedeEliminar = computed(
+    () => this.esCreador() || !!this.auth.usuario()?.es_admin,
+  );
+
   protected readonly inscrito = computed(() => {
     const participanteId = this.auth.usuario()?.participante_id;
     return this.torneo()?.participantes.find((p) => p.id === participanteId) ?? null;

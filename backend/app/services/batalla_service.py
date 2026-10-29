@@ -93,6 +93,16 @@ class BatallaService:
         )
 
     @staticmethod
+    def borrar(db: Db, batalla_id: int, usuario: Usuario) -> None:
+        """A training battle is deleted by one of its players or an admin; tournament ones belong to their fight."""
+        batalla = _obtener(db, batalla_id)
+        if batalla["combate_id"] is not None:
+            raise Conflicto("Es una batalla de torneo: se cierra con el combate o borrando el torneo")
+        if not usuario.es_admin and not _mis_bandos(_bandos(db, batalla_id), usuario):
+            raise Prohibido("Solo sus jugadores pueden borrar esta batalla")
+        db.ejecutar("DELETE FROM tk3tm_batallas WHERE id = :id", {"id": batalla_id})
+
+    @staticmethod
     def vista(db: Db, batalla_id: int, usuario: Usuario | None) -> dict:
         """Everything is public in this game (no hidden information): anyone may watch."""
         batalla = _obtener(db, batalla_id)

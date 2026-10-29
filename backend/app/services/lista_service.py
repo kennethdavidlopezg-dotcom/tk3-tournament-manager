@@ -131,6 +131,7 @@ def evaluar(lista: dict, entradas: list[dict]) -> dict:
                 "nombre": e["nombre"],
                 "tamano": e["tamano"],
                 "miniaturas": tramo["miniaturas"] if tramo else None,
+                "heridas": e.get("heridas", 1),
                 "cantidad": e["cantidad"],
                 "puntos": puntos,
             }
@@ -146,15 +147,24 @@ def _con_unidades(db: Db, listas: list[dict]) -> list[dict]:
     if not listas:
         return []
     filas = db.todos(
-        "SELECT lu.lista_id, lu.unidad_id, lu.tamano, lu.cantidad, u.nombre, u.faccion, u.edicion, u.vigente, u.tamanos "
+        "SELECT lu.lista_id, lu.unidad_id, lu.tamano, lu.cantidad, u.nombre, u.faccion, u.edicion, u.vigente, u.tamanos, "
+        "u.atributos "
         "FROM tk3tm_lista_unidades lu JOIN tk3tm_unidades u ON u.id = lu.unidad_id "
         "WHERE lu.lista_id IN :ids ORDER BY lu.id",
         {"ids": [l["id"] for l in listas]},
     )
     por_lista: dict[int, list[dict]] = {l["id"]: [] for l in listas}
     for f in filas:
-        por_lista[f["lista_id"]].append({**f, "tamanos": json.loads(f["tamanos"])})
+        por_lista[f["lista_id"]].append({**f, "tamanos": json.loads(f["tamanos"]), "heridas": _heridas(f["atributos"])})
     return [evaluar(l, por_lista[l["id"]]) for l in listas]
+
+
+def _heridas(atributos: str) -> int:
+    """Wounds per model, for the army's holograms (vehicles and monsters have many)."""
+    try:
+        return int(json.loads(atributos).get("W", 1))
+    except (TypeError, ValueError):
+        return 1
 
 
 def _propia(db: Db, lista_id: int, usuario_id: str) -> dict:

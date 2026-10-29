@@ -54,14 +54,24 @@ class DbTorneo:
         self.ejecutadas.append(sql)
 
 
+def _usuario(es_admin=False):
+    return Usuario(id="u1", email="a@a.com", participante_id=1, nick="a", es_admin=es_admin)
+
+
 def test_solo_el_creador_borra_el_torneo():
     db = DbTorneo("otro")
     with pytest.raises(Prohibido):
-        TorneoService.borrar_torneo(db, 1, "u1")
+        TorneoService.borrar_torneo(db, 1, _usuario())
     assert db.ejecutadas == []
 
 
 def test_el_creador_borra_su_torneo_en_curso():
     db = DbTorneo("u1")
-    TorneoService.borrar_torneo(db, 1, "u1")
+    TorneoService.borrar_torneo(db, 1, _usuario())
+    assert db.ejecutadas == ["DELETE FROM tk3tm_torneos WHERE id = :id"]
+
+
+def test_un_administrador_borra_cualquier_torneo():
+    db = DbTorneo("otro")
+    TorneoService.borrar_torneo(db, 1, _usuario(es_admin=True))
     assert db.ejecutadas == ["DELETE FROM tk3tm_torneos WHERE id = :id"]
