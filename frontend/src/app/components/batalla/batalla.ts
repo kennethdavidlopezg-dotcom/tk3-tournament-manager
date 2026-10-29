@@ -6,6 +6,7 @@ import {
   AccionesDisponibles,
   Batalla as BatallaModelo,
   Casilla,
+  Repeticion,
   UnidadBatalla,
 } from '../../models/batalla';
 import { AuthService } from '../../services/auth.service';
@@ -14,6 +15,7 @@ import { mensajeError } from '../../services/mensaje-error';
 import { MOTIVOS, centro, puntosHex, textoEvento } from './batalla-texto';
 
 const RADIO = 30;
+const PASO_REPETICION = 700;
 
 @Component({
   selector: 'app-batalla',
@@ -40,7 +42,28 @@ export class Batalla implements OnInit {
   protected readonly impactadas = signal<ReadonlySet<string>>(new Set());
   private temporizador?: ReturnType<typeof setTimeout>;
 
-  protected readonly estado = computed(() => this.batalla()?.estado ?? null);
+  protected readonly repeticion = signal<Repeticion | null>(null);
+  protected readonly paso = signal(0);
+  protected readonly reproduciendo = signal(false);
+  private reloj?: ReturnType<typeof setInterval>;
+
+  /** The live state or, while replaying, the board of the current frame. */
+  protected readonly estado = computed(() => {
+    const e = this.batalla()?.estado ?? null;
+    const r = this.repeticion();
+    if (!e || !r) {
+      return e;
+    }
+    const f = r.fotogramas[this.paso()];
+    const porId = new Map(f.unidades.map((u) => [u.id, u]));
+    return {
+      ...e,
+      ronda: f.ronda,
+      bando_activo: f.bando_activo,
+      puntos: f.puntos,
+      unidades: e.unidades.map((u) => ({ ...u, ...porId.get(u.id), ha_atacado: false })),
+    };
+  });
   protected readonly radio = RADIO;
 
   /** The viewer plays the side whose turn it is. */
@@ -115,13 +138,20 @@ export class Batalla implements OnInit {
 
   protected readonly registro = computed(() => {
     const b = this.batalla();
-    return b ? [...b.eventos].reverse().map((e) => ({ id: e.secuencia, texto: textoEvento(e, b.estado) })) : [];
+    const r = this.repeticion();
+    if (!b) {
+      return [];
+    }
+    const hasta = r?.fotogramas[this.paso()].secuencia ?? Infinity;
+    const eventos = (r?.eventos ?? b.eventos).filter((e) => e.secuencia <= hasta);
+    return eventos.reverse().map((e) => ({ id: e.secuencia, texto: textoEvento(e, b.estado) }));
   });
 
   protected readonly fuerzas = computed(() =>
     ([1, 2] as const).map((bando) => {
       const b = this.batalla();
-      const vivas = (b?.estado.unidades ?? []).filter((u) => u.bando === bando && u.miniaturas_vivas > 0);
+      const e = this.estado();
+      const vivas = (e?.unidades ?? []).filter((u) => u.bando === bando && u.miniaturas_vivas > 0);
       const datos = b?.bandos.find((x) => x.bando === bando);
       return {
         bando,
@@ -129,7 +159,7 @@ export class Batalla implements OnInit {
         ia: !!datos && datos.usuario_id === null,
         presente: this.presentes().includes(bando),
         faccion: datos?.faccion ?? '',
-        puntos: b?.estado.puntos[bando - 1] ?? 0,
+        puntos: e?.puntos[bando - 1] ?? 0,
         unidades: vivas.length,
       };
     }),
@@ -192,7 +222,70 @@ export class Batalla implements OnInit {
     this.destroyRef.onDestroy(() => {
       cerrar();
       clearTimeout(this.temporizador);
+      clearInterval(this.reloj);
     });
+  }
+
+  protected verRepeticion(): void {
+    const b = this.batalla();
+    if (!b) {
+      return;
+    }
+    this.error.set(null);
+    this.service.repeticion(b.id).subscribe({
+      next: (r) => {
+        this.seleccion.set(null);
+        this.acciones.set(null);
+        this.repeticion.set(r);
+        this.paso.set(0);
+        this.reproducir();
+      },
+      error: (err) => this.error.set(mensajeError(err)),
+    });
+  }
+
+  protected salirRepeticion(): void {
+    this.pausar();
+    this.repeticion.set(null);
+    this.verTablero.set(false);
+  }
+
+  protected reproducir(): void {
+    const r = this.repeticion();
+    if (!r) {
+      return;
+    }
+    if (this.paso() >= r.fotogramas.length - 1) {
+      this.irA(0);
+    }
+    clearInterval(this.reloj);
+    this.reproduciendo.set(true);
+    this.reloj = setInterval(() => {
+      if (this.paso() >= r.fotogramas.length - 1) {
+        this.pausar();
+      } else {
+        this.irA(this.paso() + 1);
+      }
+    }, PASO_REPETICION);
+  }
+
+  protected pausar(): void {
+    clearInterval(this.reloj);
+    this.reproduciendo.set(false);
+  }
+
+  protected irA(paso: number): void {
+    const r = this.repeticion();
+    if (!r) {
+      return;
+    }
+    const destino = Math.max(0, Math.min(paso, r.fotogramas.length - 1));
+    this.paso.set(destino);
+    const secuencia = r.fotogramas[destino].secuencia;
+    const evento = r.eventos.find((e) => e.secuencia === secuencia);
+    if (evento?.tipo === 'ataque') {
+      this.destellar([evento.objetivo]);
+    }
   }
 
   protected reclamarVictoria(): void {
@@ -215,6 +308,9 @@ export class Batalla implements OnInit {
   }
 
   protected tocarUnidad(u: UnidadBatalla): void {
+    if (this.repeticion()) {
+      return;
+    }
     const acciones = this.acciones();
     const elegida = this.seleccion();
     if (elegida && acciones?.combatir.includes(u.id)) {
@@ -257,6 +353,12 @@ export class Batalla implements OnInit {
     }
   }
 
+  private destellar(unidades: string[]): void {
+    clearTimeout(this.temporizador);
+    this.impactadas.set(new Set(unidades));
+    this.temporizador = setTimeout(() => this.impactadas.set(new Set()), 700);
+  }
+
   private elegir(u: UnidadBatalla): void {
     this.seleccion.set(u.id);
     this.acciones.set(null);
@@ -297,9 +399,7 @@ export class Batalla implements OnInit {
     const vista = this.batalla()?.estado.secuencia ?? b.estado.secuencia;
     const golpeadas = b.eventos.flatMap((e) => (e.tipo === 'ataque' && e.secuencia > vista ? [e.objetivo] : []));
     if (golpeadas.length) {
-      clearTimeout(this.temporizador);
-      this.impactadas.set(new Set(golpeadas));
-      this.temporizador = setTimeout(() => this.impactadas.set(new Set()), 700);
+      this.destellar(golpeadas);
     }
     const mismoTurno = this.batalla()?.estado.bando_activo === b.estado.bando_activo;
     this.batalla.set(b);

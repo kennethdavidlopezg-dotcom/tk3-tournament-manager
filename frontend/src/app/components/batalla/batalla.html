@@ -33,17 +33,40 @@
   }
 
   @if (final(); as f) {
-    @if (!verTablero()) {
+    @if (!verTablero() && !repeticion()) {
       <section class="final placa" [class]="f.tono" role="status">
         <h2>{{ f.titulo }}</h2>
         <p class="marcador-final">{{ f.puntos[0] }} – {{ f.puntos[1] }} <small>PV</small></p>
         <p>{{ f.detalle }}</p>
         <div class="ordenes">
           <a class="boton boton-principal" routerLink="/batallas">Nueva batalla</a>
+          <button type="button" class="boton boton-secundario" (click)="verRepeticion()">Ver la repetición</button>
           <button type="button" class="boton boton-secundario" (click)="verTablero.set(true)">Ver el tablero</button>
         </div>
       </section>
     }
+  }
+
+  @if (repeticion(); as r) {
+    <section class="repeticion" aria-label="Repetición de la batalla">
+      <button type="button" class="boton boton-secundario" (click)="irA(paso() - 1)" [disabled]="paso() === 0" aria-label="Paso anterior">◀</button>
+      @if (reproduciendo()) {
+        <button type="button" class="boton boton-principal" (click)="pausar()">Pausa</button>
+      } @else {
+        <button type="button" class="boton boton-principal" (click)="reproducir()">Reproducir</button>
+      }
+      <button type="button" class="boton boton-secundario" (click)="irA(paso() + 1)" [disabled]="paso() === r.fotogramas.length - 1" aria-label="Paso siguiente">▶</button>
+      <input
+        type="range"
+        min="0"
+        [max]="r.fotogramas.length - 1"
+        [value]="paso()"
+        (input)="pausar(); irA($any($event.target).valueAsNumber)"
+        aria-label="Momento de la batalla"
+      />
+      <span class="paso">{{ paso() }}/{{ r.fotogramas.length - 1 }}</span>
+      <button type="button" class="boton boton-secundario" (click)="salirRepeticion()">Salir</button>
+    </section>
   }
 
   <div class="mesa">

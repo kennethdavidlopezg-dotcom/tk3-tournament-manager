@@ -116,3 +116,17 @@ export type Accion =
   | { tipo: 'mover'; unidad: string; destino: Casilla }
   | { tipo: 'disparar' | 'combatir'; unidad: string; objetivo: string }
   | { tipo: 'terminar_turno' | 'rendirse' };
+
+/** Board after the deployment (secuencia 0) or after one event, replayed by the server. */
+export interface Fotograma {
+  secuencia: number;
+  ronda: number;
+  bando_activo: 1 | 2;
+  puntos: [number, number];
+  unidades: Pick<UnidadBatalla, 'id' | 'posicion' | 'miniaturas_vivas' | 'herida_actual'>[];
+}
+
+export interface Repeticion {
+  eventos: Evento[];
+  fotogramas: Fotograma[];
+}

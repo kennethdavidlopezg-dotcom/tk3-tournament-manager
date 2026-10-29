@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from app.motor import AccionInvalida, acciones_disponibles, aplicar, crear_batalla, desempate, finalizar_por_desconexion
+from app.motor import AccionInvalida, acciones_disponibles, aplicar, crear_batalla, desempate, finalizar_por_desconexion, repetir
 from app.motor import hexes, ia
 from app.motor.perfiles import hexes as a_hexes
 from app.motor.perfiles import perfil_desde_catalogo, tirar
@@ -324,6 +324,34 @@ def test_batalla_completa_simulada(semilla):
     if final["motivo_fin"] == "rondas":
         assert final["ganador"] == (None if p1 == p2 else (1 if p1 > p2 else 2))
     assert all(0 <= p <= 60 for p in final["puntos"])
+
+
+@pytest.mark.parametrize("semilla", [1, 2, 42])
+def test_repeticion_reproduce_la_batalla(semilla):
+    estado = batalla(semilla)
+    eventos = []
+    while estado["estado"] == "en_juego" and estado["ronda"] < 3:
+        estado, nuevos = ia.jugar_turno(estado)
+        eventos += nuevos
+    estado, nuevos = aplicar(estado, 2, {"tipo": "rendirse"})
+    eventos += nuevos
+
+    fotogramas = repetir(estado, eventos)
+    assert [f["secuencia"] for f in fotogramas] == [0] + [e["secuencia"] for e in eventos]
+    assert fotogramas[0]["unidades"] == [
+        {"id": u["id"], "posicion": u["posicion"], "miniaturas_vivas": u["miniaturas"], "herida_actual": u["heridas"]}
+        for u in batalla(semilla)["unidades"]
+    ]
+    final = fotogramas[-1]
+    assert final["puntos"] == estado["puntos"]
+    assert final["unidades"] == [
+        {k: u[k] for k in ("id", "posicion", "miniaturas_vivas", "herida_actual")} for u in estado["unidades"]
+    ]
+
+
+def test_repeticion_de_una_desconexion():
+    estado, eventos = finalizar_por_desconexion(batalla(), 1)
+    assert len(repetir(estado, eventos)) == 2
 
 
 def test_ia_avanza_hacia_los_objetivos_y_termina_su_turno():

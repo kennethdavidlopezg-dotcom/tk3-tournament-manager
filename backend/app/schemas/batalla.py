@@ -58,3 +58,8 @@ class AccionesDisponibles(BaseModel):
     mover: list[Casilla]
     disparar: list[str]
     combatir: list[str]
+
+
+class Repeticion(BaseModel):
+    eventos: list[dict] = Field(..., description="Todos los eventos, del primero al último")
+    fotogramas: list[dict] = Field(..., description="Ronda, turno, puntos y unidades tras el despliegue y tras cada evento")

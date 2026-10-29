@@ -7,7 +7,7 @@ import uuid
 
 from app.database import Db, es_duplicado
 from app.models import EstadoCombate, EstadoTorneo
-from app.motor import AccionInvalida, acciones_disponibles, aplicar, crear_batalla, desempate, finalizar_por_desconexion, ia
+from app.motor import AccionInvalida, acciones_disponibles, aplicar, crear_batalla, desempate, finalizar_por_desconexion, ia, repetir
 from app.schemas.auth import Usuario
 from app.schemas.batalla import AccionInput
 from app.services.errores import Conflicto, NoEncontrado, Prohibido
@@ -109,6 +109,18 @@ class BatallaService:
             "interrumpida": batalla["estado"] == "interrumpida",
             "eventos": [json.loads(e["datos"]) for e in reversed(eventos)],
         }
+
+    @staticmethod
+    def repeticion(db: Db, batalla_id: int) -> dict:
+        """The whole event log plus one replayed frame per event, deployment first."""
+        batalla = _obtener(db, batalla_id)
+        eventos = [
+            json.loads(e["datos"])
+            for e in db.todos(
+                "SELECT datos FROM tk3tm_batalla_eventos WHERE batalla_id = :id ORDER BY secuencia", {"id": batalla_id}
+            )
+        ]
+        return {"eventos": eventos, "fotogramas": repetir(json.loads(batalla["estado_json"]), eventos)}
 
     @staticmethod
     def bandos_de(db: Db, batalla_id: int, usuario: Usuario | None) -> tuple[int, ...]:
