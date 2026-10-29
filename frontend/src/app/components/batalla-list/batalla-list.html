@@ -58,7 +58,7 @@
 } @else {
   <ul class="pantalla">
     @for (b of batallas(); track b.id; let i = $index) {
-      <li [style.--i]="i">
+      <li class="registro" [style.--i]="i">
         <a class="fila batalla" [routerLink]="['/batallas', b.id]">
           <span class="titulo">
             <strong>Batalla {{ b.id }}</strong>
@@ -82,6 +82,17 @@
             {{ resultado(b) }}
           </span>
         </a>
+        @if (!b.combate_id) {
+          <button
+            type="button"
+            class="boton boton-peligro compacto"
+            [attr.aria-label]="'Borrar la batalla ' + b.id"
+            [disabled]="borrando() === b.id"
+            (click)="borrar(b)"
+          >
+            ✕
+          </button>
+        }
       </li>
     }
   </ul>

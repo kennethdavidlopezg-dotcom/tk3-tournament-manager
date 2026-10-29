@@ -1,12 +1,28 @@
-<header class="cabecera">
-  <div>
-    <h1>Torneos</h1>
+<section class="heroe">
+  <div class="mando">
+    <p class="transmision">+++ Llamada a las armas +++</p>
+    <h1>Torneos de la Cruzada</h1>
     <p class="subtitulo">
-      Elige una cruzada, inscríbete con tu ejército y que gane el mejor general.
+      Reúne tu ejército, inscríbete y disputa cada combate en la Mesa de Guerra holográfica.
     </p>
+    <dl class="cifras">
+      <div>
+        <dt>Reclutando</dt>
+        <dd>{{ totales().inscripcion }}</dd>
+      </div>
+      <div>
+        <dt>En guerra</dt>
+        <dd>{{ totales().en_curso }}</dd>
+      </div>
+      <div>
+        <dt>Generales en liza</dt>
+        <dd>{{ generales() }}</dd>
+      </div>
+    </dl>
+    <a class="boton boton-principal" routerLink="/torneos/nuevo">Convocar torneo</a>
   </div>
-  <a class="boton boton-principal" routerLink="/torneos/nuevo">Convocar torneo</a>
-</header>
+  <app-proyector class="proyector" [unidades]="vanguardia" />
+</section>
 
 @if (error(); as mensaje) {
   <div class="aviso aviso-error" role="alert">
@@ -46,42 +62,38 @@
   </div>
 
   @if (visibles().length) {
-    <ul class="pantalla">
+    <ul class="estandartes">
       @for (t of visibles(); track t.id; let i = $index) {
         <li [style.--i]="i">
-          <a class="fila torneo" [routerLink]="['/torneos', t.id]">
-            <span class="titulo">
-              <strong>{{ t.nombre }}</strong>
-              <small>{{ detalle(t) }}</small>
-            </span>
-            <span class="tamano">
-              {{ nombreBatalla(t.limite_puntos) }}
-              @if (!nombreBatalla(t.limite_puntos).includes('puntos')) {
-                <small>{{ t.limite_puntos }} pts</small>
+          <a
+            class="estandarte"
+            [class.reclutando]="t.estado === 'inscripcion'"
+            [class.terminado]="t.estado === 'finalizado'"
+            [routerLink]="['/torneos', t.id]"
+          >
+            <span class="asta" aria-hidden="true"></span>
+            <span class="tela">
+              @if (t.ganador_nick) {
+                <span class="sello">Campeón: {{ t.ganador_nick }}</span>
+              } @else {
+                <span
+                  class="sello"
+                  [class.oro]="t.estado === 'inscripcion'"
+                  [class.vacio]="t.estado === 'en_curso'"
+                >
+                  {{ estado(t) }}
+                </span>
               }
-            </span>
-            <span class="plazas">
-              <span
-                class="medidor"
-                [class.completo]="t.max_jugadores && t.num_participantes >= t.max_jugadores"
-                [style.--valor]="t.max_jugadores ? t.num_participantes / t.max_jugadores : 1"
-              ></span>
-              <small>
-                {{ t.num_participantes }}{{ t.max_jugadores ? ' de ' + t.max_jugadores : '' }}
-                jugadores
-              </small>
-            </span>
-            @if (t.ganador_nick) {
-              <span class="sello">Campeón: {{ t.ganador_nick }}</span>
-            } @else {
-              <span
-                class="sello"
-                [class.oro]="t.estado === 'inscripcion'"
-                [class.vacio]="t.estado === 'en_curso'"
-              >
-                {{ estado(t) }}
+              <strong class="nombre">{{ t.nombre }}</strong>
+              <span class="tamano">{{ nombreBatalla(t.limite_puntos) }}</span>
+              <span class="detalle">{{ detalle(t) }}</span>
+              <span class="plazas" [attr.aria-label]="plazasTexto(t)">
+                @for (p of plazas(t); track $index) {
+                  <span class="plaza" [class.ocupada]="p"></span>
+                }
               </span>
-            }
+              <small class="detalle">{{ plazasTexto(t) }}</small>
+            </span>
           </a>
         </li>
       }

@@ -17,6 +17,22 @@
   }
 }
 
+.registro {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+
+  .fila {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .boton {
+    width: 2.25rem;
+    padding-inline: 0;
+  }
+}
+
 .batalla {
   grid-template-columns: minmax(0, 1fr) minmax(12rem, 1.4fr) minmax(7rem, auto);
 }

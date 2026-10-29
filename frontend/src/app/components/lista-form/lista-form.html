@@ -1,11 +1,12 @@
 <a class="volver" routerLink="/listas">Mis ejércitos</a>
 
+<p class="transmision">+++ Revista de tropas +++</p>
 <h1>{{ id() ? 'Editar ejército' : 'Reunir un ejército' }}</h1>
 
 @if (cargando()) {
   <p class="estado" aria-live="polite">Consultando los archivos…</p>
 } @else {
-  <form class="formulario editor" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+  <form class="editor" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
     <div class="datos">
       <div class="campo">
         <label for="nombre">Nombre</label>
@@ -37,30 +38,16 @@
           <p class="error-campo">Elige la facción del ejército.</p>
         }
       </div>
-    </div>
-
-    <fieldset class="opciones">
-      <legend>Tamaño de batalla</legend>
-      @for (t of tamanos; track t.puntos) {
-        <label>
-          <input type="radio" formControlName="limite_puntos" [value]="t.puntos" />
-          <strong>{{ t.nombre }}</strong>
-          <small>{{ t.puntos }} puntos</small>
-        </label>
-      }
-    </fieldset>
-
-    <!-- Points tally: a gilt bar that turns to wax red past the limit -->
-    <div class="recuento" [class.excede]="excede()" aria-live="polite">
-      <p>
-        <strong>{{ total() }}</strong> de {{ limite() }} puntos
-        @if (excede()) {
-          <span>: te pasas {{ total() - limite() }}. Puedes guardarlo como borrador.</span>
+      <fieldset class="opciones">
+        <legend>Tamaño de batalla</legend>
+        @for (t of tamanos; track t.puntos) {
+          <label>
+            <input type="radio" formControlName="limite_puntos" [value]="t.puntos" />
+            <strong>{{ t.nombre }}</strong>
+            <small>{{ t.puntos }} puntos</small>
+          </label>
         }
-      </p>
-      <div class="barra-puntos" aria-hidden="true">
-        <span [style.width.%]="porcentaje()"></span>
-      </div>
+      </fieldset>
     </div>
 
     @if (erroresServidor().length) {
@@ -71,62 +58,9 @@
       </ul>
     }
 
-    <div class="columnas">
-      <section aria-labelledby="titulo-ejercito">
-        <h2 id="titulo-ejercito">Tu ejército</h2>
-        @if (!entradas().length) {
-          <p class="vacio">
-            {{
-              form.controls.faccion.value
-                ? 'Pulsa una unidad del catálogo para añadirla.'
-                : 'Elige primero una facción.'
-            }}
-          </p>
-        }
-        <ul class="entradas">
-          @for (e of entradas(); track $index; let i = $index) {
-            <li class="entrada placa">
-              <span class="unidad-nombre">{{ e.unidad.nombre }}</span>
-              <span class="puntos">{{ puntos(e) }} pts</span>
-              @if (e.unidad.tamanos.length > 1) {
-                <label class="control">
-                  Escuadra
-                  <select (change)="cambiar(i, 'tamano', $any($event.target).value)">
-                    @for (t of e.unidad.tamanos; track $index; let j = $index) {
-                      <option [value]="j" [selected]="j === e.tamano">
-                        {{ j === 0 ? 'Mínima' : 'Ampliada, ' + t.miniaturas + '+ miniaturas' }}
-                        ({{ t.puntos }} pts)
-                      </option>
-                    }
-                  </select>
-                </label>
-              }
-              <span class="control cantidad">
-                <button
-                  type="button"
-                  class="boton boton-secundario"
-                  [attr.aria-label]="'Una menos de ' + e.unidad.nombre"
-                  (click)="e.cantidad > 1 ? cambiar(i, 'cantidad', e.cantidad - 1 + '') : quitar(i)"
-                >
-                  {{ e.cantidad > 1 ? '−' : '✕' }}
-                </button>
-                <span>×{{ e.cantidad }}</span>
-                <button
-                  type="button"
-                  class="boton boton-secundario"
-                  [attr.aria-label]="'Una más de ' + e.unidad.nombre"
-                  [disabled]="e.cantidad >= 6"
-                  (click)="cambiar(i, 'cantidad', e.cantidad + 1 + '')"
-                >
-                  +
-                </button>
-              </span>
-            </li>
-          }
-        </ul>
-      </section>
-
-      <section aria-labelledby="titulo-catalogo">
+    <div class="taller">
+      <!-- Catalog: datasheets. Pointing at one projects a ghost of it; clicking enlists it. -->
+      <section class="catalogo-zona" aria-labelledby="titulo-catalogo">
         <h2 id="titulo-catalogo">Catálogo</h2>
         @if (form.controls.faccion.value) {
           <input
@@ -140,10 +74,19 @@
           <ul class="catalogo">
             @for (u of encontradas(); track u.id) {
               <li>
-                <button type="button" class="unidad" (click)="anadir(u)">
-                  <span class="unidad-nombre">{{ u.nombre }}</span>
-                  <span class="puntos">{{ u.puntos }} pts</span>
-                  <span class="atributos">
+                <button
+                  type="button"
+                  class="ficha"
+                  [attr.aria-label]="'Añadir ' + u.nombre + ', ' + u.puntos + ' puntos'"
+                  (click)="anadir(u)"
+                  (mouseenter)="ojeada.set(u)"
+                  (mouseleave)="ojeada.set(null)"
+                  (focus)="ojeada.set(u)"
+                  (blur)="ojeada.set(null)"
+                >
+                  <span class="ficha-nombre">{{ u.nombre }}</span>
+                  <span class="ficha-puntos">{{ u.puntos }}</span>
+                  <span class="perfil">
                     @for (a of u.atributos | keyvalue: sinOrden; track a.key) {
                       <span
                         ><small>{{ a.key }}</small
@@ -153,11 +96,108 @@
                   </span>
                 </button>
               </li>
+            } @empty {
+              <li class="vacio">Ninguna unidad coincide.</li>
             }
           </ul>
         } @else {
-          <p class="vacio">Las unidades aparecen al elegir facción.</p>
+          <p class="vacio">Elige una facción para abrir su catálogo.</p>
         }
+      </section>
+
+      <!-- The projector: the army as holograms, plus the points gauge -->
+      <section class="proyeccion" aria-label="Holograma del ejército">
+        <app-proyector
+          class="proyector"
+          [unidades]="formacion()"
+          [destacada]="destacada()"
+          [vistaPrevia]="fantasma()"
+        />
+        @if (!entradas().length) {
+          <p class="invitacion">
+            {{
+              form.controls.faccion.value
+                ? 'Señala una unidad del catálogo para proyectarla y púlsala para alistarla.'
+                : 'Elige una facción para empezar a reunir tropas.'
+            }}
+          </p>
+        }
+        <div class="recuento" [class.excede]="excede()" aria-live="polite">
+          <p class="total">
+            <strong>{{ total() }}</strong>
+            <span>de {{ limite() }} puntos</span>
+          </p>
+          <span
+            class="medidor"
+            [class.excedido]="excede()"
+            [class.completo]="total() === limite()"
+            [style.--valor]="total() / limite()"
+          ></span>
+          <p class="resumen">
+            {{ formacion().length }} unidades, {{ miniaturas() }} miniaturas
+            @if (excede()) {
+              <span>. Te pasas {{ total() - limite() }}: se guardará como borrador.</span>
+            }
+          </p>
+        </div>
+      </section>
+
+      <!-- The roster: pointing at an entry lights its hologram -->
+      <section class="tropas" aria-labelledby="titulo-ejercito">
+        <h2 id="titulo-ejercito">Tu ejército</h2>
+        @if (!entradas().length) {
+          <p class="vacio">Sin tropas alistadas.</p>
+        }
+        <ul class="entradas">
+          @for (e of entradas(); track $index; let i = $index) {
+            <li
+              class="entrada"
+              (mouseenter)="destacada.set(i)"
+              (mouseleave)="destacada.set(null)"
+              (focusin)="destacada.set(i)"
+              (focusout)="destacada.set(null)"
+            >
+              <span class="entrada-nombre">{{ e.unidad.nombre }}</span>
+              <span class="entrada-puntos">{{ puntos(e) }}</span>
+              @if (e.unidad.tamanos.length > 1) {
+                <select
+                  class="escuadra"
+                  [attr.aria-label]="'Tamaño de ' + e.unidad.nombre"
+                  (change)="cambiar(i, 'tamano', $any($event.target).value)"
+                >
+                  @for (t of e.unidad.tamanos; track $index; let j = $index) {
+                    <option [value]="j" [selected]="j === e.tamano">
+                      {{ j === 0 ? 'Mínima' : 'Ampliada, ' + t.miniaturas + '+' }} ({{
+                        t.puntos
+                      }}
+                      pts)
+                    </option>
+                  }
+                </select>
+              }
+              <span class="cantidad">
+                <button
+                  type="button"
+                  class="boton boton-secundario compacto"
+                  [attr.aria-label]="'Una menos de ' + e.unidad.nombre"
+                  (click)="e.cantidad > 1 ? cambiar(i, 'cantidad', e.cantidad - 1 + '') : quitar(i)"
+                >
+                  {{ e.cantidad > 1 ? '−' : '✕' }}
+                </button>
+                <span>×{{ e.cantidad }}</span>
+                <button
+                  type="button"
+                  class="boton boton-secundario compacto"
+                  [attr.aria-label]="'Una más de ' + e.unidad.nombre"
+                  [disabled]="e.cantidad >= 6"
+                  (click)="cambiar(i, 'cantidad', e.cantidad + 1 + '')"
+                >
+                  +
+                </button>
+              </span>
+            </li>
+          }
+        </ul>
       </section>
     </div>
 

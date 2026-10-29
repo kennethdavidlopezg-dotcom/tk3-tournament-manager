@@ -26,8 +26,8 @@ export class ParticipanteList implements OnInit {
 
   protected readonly filtros: { valor: FiltroEstado; texto: string }[] = [
     { valor: 'todos', texto: 'Todos' },
-    { valor: 'activos', texto: 'Activos' },
-    { valor: 'inactivos', texto: 'Inactivos' },
+    { valor: 'activos', texto: 'En servicio' },
+    { valor: 'inactivos', texto: 'Retirados' },
   ];
 
   protected readonly totales = computed(() => {
