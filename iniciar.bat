@@ -23,7 +23,8 @@ if not exist "frontend\node_modules" (
 )
 
 start "TK3 backend" /d "%~dp0backend" cmd /k ".venv\Scripts\python -m uvicorn app.main:app --port 8000"
-start "TK3 frontend" /d "%~dp0frontend" cmd /k "npm start"
+rem No live reload: an open tab would otherwise reload by itself whenever the server restarts
+start "TK3 frontend" /d "%~dp0frontend" cmd /k "npm start -- --live-reload=false --hmr=false"
 
 echo Esperando a que arranque el frontend...
 timeout /t 15 /nobreak >nul
