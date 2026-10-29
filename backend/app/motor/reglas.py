@@ -115,6 +115,37 @@ def finalizar_por_desconexion(estado: dict, bando_desconectado: int) -> tuple[di
     return nuevo, eventos
 
 
+def repetir(estado: dict, eventos: list[dict]) -> list[dict]:
+    """Replay a battle from its event log: one frame for the deployment and one per event.
+
+    The dice are seeded by the battle seed and sequence, so re-applying the actions behind each
+    event gives back exactly the same rolls and the same final state.
+    """
+    actual = _estado_inicial(estado)
+    fotogramas = [_fotograma(actual)]
+    for evento in eventos:
+        if evento["secuencia"] <= actual["secuencia"]:
+            continue
+        tipo = evento["tipo"]
+        if tipo == "movimiento":
+            actual, nuevos = aplicar(actual, evento["bando"], {"tipo": "mover", "unidad": evento["unidad"], "destino": evento["hasta"]})
+        elif tipo == "ataque":
+            accion = "combatir" if evento["cuerpo_a_cuerpo"] else "disparar"
+            actual, nuevos = aplicar(actual, evento["bando"], {"tipo": accion, "unidad": evento["unidad"], "objetivo": evento["objetivo"]})
+        elif tipo == "fin_turno":
+            actual, nuevos = aplicar(actual, evento["bando"], {"tipo": "terminar_turno"})
+        elif evento["motivo"] == "abandono":
+            actual, nuevos = aplicar(actual, 3 - evento["ganador"], {"tipo": "rendirse"})
+        elif evento["motivo"] == "desconexion":
+            actual, nuevos = finalizar_por_desconexion(actual, 3 - evento["ganador"])
+        else:
+            # Battle ended by rounds or annihilation: the previous event already produced it
+            continue
+        # One action can emit several events (an attack that ends the battle): one frame each
+        fotogramas += [_fotograma(actual, e["secuencia"]) for e in nuevos]
+    return fotogramas
+
+
 def objetivos_controlados(estado: dict, bando: int) -> list[list[int]]:
     """Objectives where the side has more control (OC x models) within 1 hex than the enemy."""
     controlados = []
@@ -288,6 +319,32 @@ def _finalizar(estado: dict, eventos: list[dict], ganador: int | None, motivo: s
 
 
 # --- helpers ---------------------------------------------------------------------------------
+
+
+def _estado_inicial(estado: dict) -> dict:
+    """The state right after deployment: same board and profiles, units back in their zones."""
+    inicial = copy.deepcopy(estado)
+    inicial.update(secuencia=0, estado=EN_JUEGO, ronda=1, bando_activo=1, puntos=[0, 0], ganador=None, motivo_fin=None)
+    for bando in (1, 2):
+        casillas = _casillas_despliegue(bando, inicial["tablero"]["terreno"])
+        for u in inicial["unidades"]:
+            if u["bando"] == bando:
+                i = int(u["id"].split("-")[1])
+                u.update(posicion=casillas[i - 1], miniaturas_vivas=u["miniaturas"], herida_actual=u["heridas"])
+                u.update(ha_movido=False, ha_atacado=False)
+    return inicial
+
+
+def _fotograma(estado: dict, secuencia: int = 0) -> dict:
+    return {
+        "secuencia": secuencia,
+        "ronda": estado["ronda"],
+        "bando_activo": estado["bando_activo"],
+        "puntos": list(estado["puntos"]),
+        "unidades": [
+            {k: u[k] for k in ("id", "posicion", "miniaturas_vivas", "herida_actual")} for u in estado["unidades"]
+        ],
+    }
 
 
 def _evento(estado: dict, eventos: list[dict], tipo: str, bando: int | None, **datos) -> None:

@@ -342,6 +342,25 @@
   color: var(--oro-vivo);
 }
 
+.repeticion {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 1rem;
+
+  input {
+    flex: 1 1 10rem;
+    accent-color: var(--holo-ambar);
+  }
+
+  .paso {
+    min-width: 4rem;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
 @media (max-width: 960px) {
   .mesa {
     grid-template-columns: 1fr;

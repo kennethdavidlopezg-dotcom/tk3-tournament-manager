@@ -4,7 +4,7 @@ from fastapi.concurrency import run_in_threadpool
 from app.auth import usuario_actual, usuario_opcional
 from app.database import Db, db as base, get_db
 from app.schemas.auth import Usuario
-from app.schemas.batalla import AccionesDisponibles, AccionInput, BatallaResumen, BatallaVista, EntrenamientoCreate
+from app.schemas.batalla import AccionesDisponibles, AccionInput, BatallaResumen, BatallaVista, EntrenamientoCreate, Repeticion
 from app.services.auth_service import AuthService
 from app.services.batalla_service import BatallaService
 from app.services.errores import NoAutenticado, NoEncontrado
@@ -33,6 +33,12 @@ def obtener_batalla(
 ):
     """Estado autoritativo y últimos eventos; sirve también para recuperar la partida tras recargar"""
     return BatallaService.vista(db, batalla_id, usuario)
+
+
+@router.get("/{batalla_id}/repeticion", response_model=Repeticion)
+def repeticion(batalla_id: int, db: Db = Depends(get_db)):
+    """Repetición de la batalla a partir de su historial de eventos; pública, como la batalla"""
+    return BatallaService.repeticion(db, batalla_id)
 
 
 @router.get("/{batalla_id}/unidades/{unidad}/acciones", response_model=AccionesDisponibles)
