@@ -65,3 +65,10 @@ def test_websocket_con_token_invalido_se_cierra(sin_base):
         with pytest.raises(WebSocketDisconnect):
             with client.websocket_connect("/batallas/9/ws?token=malo") as ws:
                 ws.receive_json()
+
+
+def test_websocket_del_torneo_avisa_de_cambios():
+    with TestClient(app) as client, client.websocket_connect("/torneos/5/ws") as ws:
+        assert ws.receive_json() == {"tipo": "presencia", "presentes": []}
+        modulo.avisar_torneo({"id": 5})
+        assert ws.receive_json() == {"tipo": "cambio"}

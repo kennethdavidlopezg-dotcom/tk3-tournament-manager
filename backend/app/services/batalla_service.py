@@ -12,7 +12,7 @@ from app.schemas.auth import Usuario
 from app.schemas.batalla import AccionInput
 from app.services.errores import Conflicto, NoEncontrado, Prohibido
 from app.services.lista_service import ListaService
-from app.services.salas import salas
+from app.services.salas import salas, salas_torneos
 from app.services.torneo_service import TorneoService
 from app.services.unidad_service import miniaturas_en_mesa, para_motor
 
@@ -78,6 +78,8 @@ class BatallaService:
             if not es_duplicado(e):
                 raise
             batalla_id = db.uno("SELECT id FROM tk3tm_batallas WHERE combate_id = :id", {"id": combate_id})["id"]
+        # The bracket now offers "back to the battle" to both players
+        salas_torneos.avisar_cambio(combate["torneo_id"])
         return BatallaService.vista(db, batalla_id, usuario)
 
     @staticmethod
@@ -326,7 +328,8 @@ def _cerrar_combate(db: Db, batalla: dict, estado: dict, autor: str | None) -> N
             TorneoService.resolver_combate(db, combate, ganador, detalles)
     except Conflicto:
         # The organizer already decided this fight by hand
-        pass
+        return
+    salas_torneos.avisar_cambio(combate["torneo_id"])
 
 
 _MOTIVOS = {

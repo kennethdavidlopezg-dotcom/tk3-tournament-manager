@@ -6,6 +6,7 @@ from app.schemas.auth import Usuario
 from app.schemas.batalla import BatallaVista
 from app.schemas.torneo import ResultadoCreate, TorneoDetalle
 from app.services.batalla_service import BatallaService
+from app.services.salas import avisar_torneo
 from app.services.torneo_service import TorneoService
 
 router = APIRouter(prefix="/combates", tags=["Combates"])
@@ -19,7 +20,7 @@ def registrar_resultado(
     usuario: Usuario = Depends(usuario_actual),
 ):
     """Registrar o corregir el resultado (solo el creador): queda confirmado y avanza el cuadro"""
-    return TorneoService.registrar_resultado(db, combate_id, resultado, usuario.id)
+    return avisar_torneo(TorneoService.registrar_resultado(db, combate_id, resultado, usuario.id))
 
 
 @router.post("/{combate_id}/reporte", response_model=TorneoDetalle)
@@ -30,7 +31,7 @@ def reportar_resultado(
     usuario: Usuario = Depends(usuario_actual),
 ):
     """Un jugador del combate reporta el resultado; falta que lo confirme el rival o el organizador"""
-    return TorneoService.reportar(db, combate_id, resultado, usuario.id)
+    return avisar_torneo(TorneoService.reportar(db, combate_id, resultado, usuario.id))
 
 
 @router.post("/{combate_id}/confirmar", response_model=TorneoDetalle)
@@ -38,7 +39,7 @@ def confirmar_resultado(
     combate_id: int, db: Db = Depends(get_db), usuario: Usuario = Depends(usuario_actual)
 ):
     """El rival o el organizador confirma el resultado reportado; avanza el cuadro"""
-    return TorneoService.confirmar(db, combate_id, usuario.id)
+    return avisar_torneo(TorneoService.confirmar(db, combate_id, usuario.id))
 
 
 @router.post("/{combate_id}/rechazar", response_model=TorneoDetalle)
@@ -46,7 +47,7 @@ def rechazar_resultado(
     combate_id: int, db: Db = Depends(get_db), usuario: Usuario = Depends(usuario_actual)
 ):
     """El rival o el organizador descarta el resultado reportado; el combate vuelve a pendiente"""
-    return TorneoService.rechazar(db, combate_id, usuario.id)
+    return avisar_torneo(TorneoService.rechazar(db, combate_id, usuario.id))
 
 
 

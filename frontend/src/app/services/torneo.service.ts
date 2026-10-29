@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_URL } from '../api.config';
 import { ResultadoInput, TorneoDetalle, TorneoInput, TorneoResumen } from '../models/torneo';
+import { abrirSala } from './sala';
 
 /** Every action returns the whole tournament, since it can create the next round or finish it. */
 @Injectable({ providedIn: 'root' })
@@ -17,6 +18,24 @@ export class TorneoService {
 
   obtener(id: number): Observable<TorneoDetalle> {
     return this.http.get<TorneoDetalle>(`${this.url}/${id}`);
+  }
+
+  /**
+   * Live room of a tournament: `cambio` runs whenever registrations, the draw or a result change,
+   * and after a reconnection, since something may have been missed meanwhile.
+   */
+  sala(id: number, cambio: () => void): () => void {
+    let conectada = false;
+    return abrirSala(
+      () => `${this.url.replace(/^http/, 'ws')}/${id}/ws`,
+      (datos) => datos.tipo === 'cambio' && cambio(),
+      (abierta) => {
+        if (abierta && conectada) {
+          cambio();
+        }
+        conectada ||= abierta;
+      },
+    );
   }
 
   crear(datos: TorneoInput): Observable<TorneoDetalle> {

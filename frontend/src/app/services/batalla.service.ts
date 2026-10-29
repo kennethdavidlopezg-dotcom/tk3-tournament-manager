@@ -2,7 +2,14 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_URL } from '../api.config';
-import { Accion, AccionesDisponibles, Batalla, BatallaResumen, Repeticion } from '../models/batalla';
+import {
+  Accion,
+  AccionesDisponibles,
+  Batalla,
+  BatallaResumen,
+  Repeticion,
+} from '../models/batalla';
+import { abrirSala } from './sala';
 
 export interface AvisosSala {
   version: (version: number) => void;
@@ -53,42 +60,20 @@ export class BatallaService {
    * growing pauses until the returned function closes it.
    */
   sala(id: number, token: () => string | null, avisos: AvisosSala): () => void {
-    let ws: WebSocket | null = null;
-    let espera = 1000;
-    let cerrada = false;
-    let latido: ReturnType<typeof setInterval> | undefined;
-    let reintento: ReturnType<typeof setTimeout> | undefined;
-    const abrir = () => {
-      const t = token();
-      ws = new WebSocket(`${this.url.replace(/^http/, 'ws')}/${id}/ws${t ? `?token=${encodeURIComponent(t)}` : ''}`);
-      ws.onopen = () => {
-        espera = 1000;
-        avisos.conexion(true);
-        latido = setInterval(() => ws?.send('ping'), 25000);
-      };
-      ws.onmessage = (m) => {
-        const datos = JSON.parse(m.data);
+    return abrirSala(
+      () => {
+        const t = token();
+        return `${this.url.replace(/^http/, 'ws')}/${id}/ws${t ? `?token=${encodeURIComponent(t)}` : ''}`;
+      },
+      (datos) => {
         if (datos.tipo === 'version') {
-          avisos.version(datos.version);
+          avisos.version(datos['version'] as number);
         } else if (datos.tipo === 'presencia') {
-          avisos.presencia(datos.presentes);
+          avisos.presencia(datos['presentes'] as number[]);
         }
-      };
-      ws.onclose = () => {
-        clearInterval(latido);
-        avisos.conexion(false);
-        if (!cerrada) {
-          reintento = setTimeout(abrir, espera);
-          espera = Math.min(espera * 2, 15000);
-        }
-      };
-    };
-    abrir();
-    return () => {
-      cerrada = true;
-      clearTimeout(reintento);
-      ws?.close();
-    };
+      },
+      avisos.conexion,
+    );
   }
 
   /** `version` is the state the player saw; a fresh `accion_id` makes retries safe. */
