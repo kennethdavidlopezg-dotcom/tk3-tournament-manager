@@ -78,10 +78,16 @@
     <legend>Jugadores convocados</legend>
     @if (activos().length) {
       <p class="subtitulo">
-        {{ elegidos().size }} de {{ activos().length }} jugadores en servicio quedarán inscritos al
-        convocar el torneo.
+        <strong class="ocupadas" [class.lleno]="lleno()"
+          >{{ elegidos().size }} de {{ maximo() }} plazas</strong
+        >
+        {{
+          lleno()
+            ? 'Torneo completo. Quita a alguien para convocar a otro o amplía las plazas.'
+            : 'Pulsa a los jugadores en servicio que quieres inscribir.'
+        }}
         <button type="button" class="boton boton-secundario compacto" (click)="alternarTodos()">
-          {{ elegidos().size === activos().length ? 'Ninguno' : 'Todos' }}
+          {{ completos() ? 'Ninguno' : 'Llenar plazas' }}
         </button>
       </p>
       <ul class="tropa">
@@ -91,6 +97,7 @@
               type="button"
               class="general"
               [attr.aria-pressed]="elegidos().has(p.id)"
+              [disabled]="lleno() && !elegidos().has(p.id)"
               (click)="alternar(p.id)"
             >
               <app-participante-logo class="retrato" [logo]="p.logo" [nick]="p.nick" />

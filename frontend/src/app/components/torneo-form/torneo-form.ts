@@ -1,4 +1,5 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { TAMANOS_BATALLA } from '../../models/lista';
@@ -37,9 +38,17 @@ export class TorneoForm {
     fecha_inicio: [''],
   });
 
-  /** Players in service, all called up by default. */
+  /** Players in service; the first ones are called up until the seats are full. */
   protected readonly activos = signal<Participante[]>([]);
   protected readonly elegidos = signal(new Set<number>());
+  protected readonly maximo = toSignal(this.form.controls.max_jugadores.valueChanges, {
+    initialValue: this.form.controls.max_jugadores.value,
+  });
+  protected readonly lleno = computed(() => this.elegidos().size >= this.maximo());
+  /** Nobody else can be called up: the seats are full or every player is in. */
+  protected readonly completos = computed(
+    () => this.lleno() || this.elegidos().size === this.activos().length,
+  );
 
   constructor() {
     inject(ParticipanteService)
@@ -52,28 +61,28 @@ export class TorneoForm {
         },
         error: (err) => this.error.set(mensajeError(err)),
       });
+    // Fewer seats: the players called up last drop out
+    this.form.controls.max_jugadores.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.elegir([...this.elegidos()]));
   }
 
   protected alternar(id: number): void {
     const ids = new Set(this.elegidos());
-    if (!ids.delete(id)) {
+    if (!ids.delete(id) && !this.lleno()) {
       ids.add(id);
     }
     this.elegir([...ids]);
   }
 
+  /** Fill the free seats in roster order, or empty them all when they are full. */
   protected alternarTodos(): void {
-    const todos = this.elegidos().size === this.activos().length;
-    this.elegir(todos ? [] : this.activos().map((p) => p.id));
+    this.elegir(this.completos() ? [] : [...this.elegidos(), ...this.activos().map((p) => p.id)]);
   }
 
-  /** Grows the seats when the called-up players would not fit. */
+  /** Never more players than seats. */
   private elegir(ids: number[]): void {
-    this.elegidos.set(new Set(ids));
-    const plazas = this.form.controls.max_jugadores;
-    if (ids.length > plazas.value) {
-      plazas.setValue(this.plazas.find((p) => p >= ids.length) ?? this.plazas.at(-1)!);
-    }
+    this.elegidos.set(new Set([...new Set(ids)].slice(0, this.form.controls.max_jugadores.value)));
   }
 
   protected guardar(): void {
