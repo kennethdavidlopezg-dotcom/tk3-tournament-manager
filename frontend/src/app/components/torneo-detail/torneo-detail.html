@@ -58,8 +58,8 @@
     }
     <app-historial [torneo]="t" />
   } @else {
-    <div class="preparacion">
-      <section class="inscripcion placa" aria-labelledby="titulo-inscripcion">
+    <div class="pantalla preparacion">
+      <section class="inscripcion" aria-labelledby="titulo-inscripcion">
         <h2 id="titulo-inscripcion">Tu ejército</h2>
         @if (!auth.usuario()) {
           <p><a routerLink="/login">Entra</a> para inscribirte con uno de tus ejércitos.</p>
@@ -104,7 +104,7 @@
       </section>
 
       @if (!esCreador() && inscrito() && completo()) {
-        <section class="organizar placa" aria-labelledby="titulo-empezar">
+        <section class="organizar" aria-labelledby="titulo-empezar">
           <h2 id="titulo-empezar">Plazas completas</h2>
           <p>
             Ya están todos los jugadores: cualquiera de los inscritos puede empezar el torneo. Los
@@ -122,7 +122,7 @@
       }
 
       @if (esCreador()) {
-        <section class="organizar placa" aria-labelledby="titulo-organizar">
+        <section class="organizar" aria-labelledby="titulo-organizar">
           <h2 id="titulo-organizar">Organizas este torneo</h2>
           <p>
             Cuando estén todos, cierra la inscripción: los emparejamientos se sortean al azar.
@@ -159,7 +159,7 @@
     }
     <ul class="inscritos">
       @for (p of t.participantes; track p.id) {
-        <li class="placa">
+        <li [style.--i]="$index">
           <app-participante-logo class="logo" [logo]="p.logo" [nick]="p.nick" />
           <span>
             <strong>{{ p.nick }}</strong>

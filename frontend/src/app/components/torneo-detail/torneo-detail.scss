@@ -2,10 +2,19 @@ h2 {
   margin-top: 2rem;
 }
 
+// Your army and the organizer's controls share one screen, split by a hairline
 .preparacion {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
-  gap: 1rem;
+  padding: 0;
+
+  > section {
+    padding: 1.5rem;
+  }
+
+  > section + section {
+    border-left: 1px solid var(--borde);
+  }
 
   h2 {
     margin-top: 0;
@@ -25,7 +34,8 @@ h2 {
 }
 
 .organizar {
-  background: linear-gradient(180deg, rgb(232 163 60 / 0.12), transparent 60%), var(--panel);
+  background: linear-gradient(180deg, rgb(232 163 60 / 0.1), transparent 70%);
+  border-radius: 0 var(--radio) var(--radio) 0;
 }
 
 .elegir-lista {
@@ -38,19 +48,21 @@ h2 {
   }
 }
 
+// Registered players as a roll call: portrait and name, no boxes
 .inscritos {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
-  gap: 0.6rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 2rem;
 
   li {
     display: flex;
     align-items: center;
     gap: 0.75rem;
-    padding: 0.7rem 1rem;
+    animation: aparecer 0.35s ease-out both;
+    animation-delay: calc(min(var(--i, 0), 12) * 50ms);
   }
 
   small {
@@ -60,9 +72,13 @@ h2 {
 }
 
 .logo {
-  width: 2.25rem;
+  width: 2.75rem;
   flex-shrink: 0;
-  font-size: 0.85rem;
+  font-size: 1rem;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 2px rgb(232 163 60 / 0.5),
+    0 0 14px -2px rgb(232 163 60 / 0.5);
 }
 
 .nota {
@@ -139,5 +155,16 @@ h2 {
 
   h2 {
     margin-top: 0;
+  }
+}
+
+@media (max-width: 44rem) {
+  .preparacion > section + section {
+    border-left: 0;
+    border-top: 1px solid var(--borde);
+  }
+
+  .organizar {
+    border-radius: 0 0 var(--radio) var(--radio);
   }
 }

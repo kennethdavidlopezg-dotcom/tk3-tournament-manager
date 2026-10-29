@@ -11,8 +11,8 @@
   <div class="aviso aviso-error" role="alert">{{ mensaje }}</div>
 }
 
-<section class="placa nueva">
-  <h2>Batalla de entrenamiento</h2>
+<section class="pantalla nueva" aria-labelledby="titulo-nueva">
+  <h2 id="titulo-nueva">Batalla de entrenamiento</h2>
   @if (listas().length) {
     <form (ngSubmit)="entrenar()">
       <label>
@@ -56,12 +56,32 @@
 } @else if (!batallas().length) {
   <p class="estado">Aún no has librado ninguna batalla.</p>
 } @else {
-  <ul class="batallas">
-    @for (b of batallas(); track b.id) {
-      <li class="placa">
-        <a [routerLink]="['/batallas', b.id]">Batalla {{ b.id }}</a>
-        <span class="marcador">{{ b.puntos1 }} – {{ b.puntos2 }}</span>
-        <span class="sello" [class.vacio]="b.estado !== 'finalizada'">{{ resultado(b) }}</span>
+  <ul class="pantalla">
+    @for (b of batallas(); track b.id; let i = $index) {
+      <li [style.--i]="i">
+        <a class="fila batalla" [routerLink]="['/batallas', b.id]">
+          <span class="titulo">
+            <strong>Batalla {{ b.id }}</strong>
+            <small>
+              {{ b.combate_id ? 'De torneo' : 'Entrenamiento' }},
+              {{ b.fecha_actualizacion | date: 'd MMM, HH:mm' }}
+            </small>
+          </span>
+          <span class="marcador" [attr.aria-label]="'Tú ' + mios(b) + ', rival ' + rival(b)">
+            <span class="mio">{{ mios(b) }}</span>
+            <span class="pulso" aria-hidden="true">
+              <span [style.--valor]="reparto(b)"></span>
+            </span>
+            <span class="suyo">{{ rival(b) }}</span>
+          </span>
+          <span
+            class="sello"
+            [class.vacio]="b.estado !== 'finalizada'"
+            [class.oro]="b.estado === 'finalizada' && b.ganador_bando !== b.mi_bando"
+          >
+            {{ resultado(b) }}
+          </span>
+        </a>
       </li>
     }
   </ul>

@@ -1,108 +1,62 @@
-.filtros {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-bottom: 1.5rem;
-}
-
-.filtro {
-  font: inherit;
-  font-weight: 600;
-  color: var(--muted);
-  background: transparent;
-  border: 1px solid var(--borde);
-  border-radius: 999px;
-  padding: 0.4rem 1rem;
-  cursor: pointer;
-
-  &.seleccionado {
-    color: var(--fondo);
-    background: var(--texto);
-    border-color: var(--texto);
-  }
-}
-
-.cuenta {
-  opacity: 0.7;
-  margin-left: 0.25rem;
-}
-
-.roster {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
-  gap: 1.25rem;
-}
-
-.ficha {
-  display: flex;
-  flex-direction: column;
-  background: var(--panel);
-  border: 2px solid transparent;
-  transition: border-color 0.15s;
-
-  &:focus-within,
-  &:hover {
-    border-color: var(--oro);
-  }
+.jugador {
+  grid-template-columns: 2.75rem minmax(0, 1fr) 7rem 17rem;
 }
 
 .retrato {
+  width: 2.75rem;
+  font-size: 1rem;
+  border-radius: var(--radio-control);
+  box-shadow: inset 0 0 0 1px var(--borde);
   transition:
     filter 0.2s,
     opacity 0.2s;
 }
 
-// Fighting-game nameplate: a skewed bar that overlaps the portrait
-.placa {
-  margin: -1.1rem 0.75rem 0 -0.4rem;
-  padding: 0.3rem 0.8rem;
-  background: var(--oro);
-  color: var(--fondo);
-  transform: skewX(-12deg);
-  position: relative;
-}
+.titulo {
+  display: grid;
+  min-width: 0;
 
-.nick {
-  display: block;
-  transform: skewX(12deg);
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 1.05rem;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
+  strong {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 1.25rem;
+    line-height: 1.15;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 
-.estado-ficha {
-  margin: 0.6rem 0.75rem 0;
-  font-size: 0.85rem;
-  color: var(--muted);
+  small {
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
 }
 
 .acciones {
   display: flex;
-  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 0.4rem;
-  padding: 0.75rem;
-  margin-top: auto;
-
-  .boton {
-    flex: 1 1 auto;
-    padding-inline: 0.5rem;
-  }
 }
 
-.inactiva {
+.inactivo {
   .retrato {
     filter: grayscale(1);
     opacity: 0.45;
   }
 
-  .placa {
-    background: var(--panel-alto);
+  .titulo strong {
     color: var(--muted);
+  }
+}
+
+@media (max-width: 44rem) {
+  .jugador {
+    grid-template-columns: 2.75rem minmax(0, 1fr) auto;
+  }
+
+  .acciones {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+    min-width: 0;
   }
 }

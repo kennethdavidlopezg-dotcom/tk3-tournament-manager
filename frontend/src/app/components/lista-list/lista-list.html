@@ -19,45 +19,79 @@
 @if (cargando()) {
   <p class="estado" aria-live="polite">Consultando los archivos…</p>
 } @else {
-  @if (predefinidas().length) {
-    <h2>Predefinidos</h2>
-    <ul class="listas">
-      @for (l of predefinidas(); track l.id) {
-        <li class="lista placa predefinida">
-          <span class="nombre">{{ l.nombre }}</span>
-          <span class="faccion">{{ l.faccion }} · {{ unidades(l) }} unidades</span>
-          <span class="puntos">
-            {{ l.puntos }} <small>de {{ l.limite_puntos }} pts</small>
-          </span>
-          <span class="sello" [class.vacio]="!l.es_valida" [title]="l.errores.join('. ')">
-            {{ l.es_valida ? 'Válido' : 'Borrador' }}
-          </span>
-        </li>
-      }
-    </ul>
-  }
-
-  <h2>Tus ejércitos</h2>
-  @if (!propias().length && !error()) {
-    <div class="estado">
-      <p>Todavía no has reunido ningún ejército propio.</p>
-      <a class="boton boton-principal" routerLink="/listas/nueva">Reunir el primero</a>
-    </div>
-  } @else {
-    <ul class="listas">
-      @for (l of propias(); track l.id) {
-        <li class="lista placa">
-          <a class="nombre" [routerLink]="['/listas', l.id, 'editar']">{{ l.nombre }}</a>
-          <span class="faccion">{{ l.faccion }}</span>
-          <span class="puntos" [class.excedida]="l.puntos > l.limite_puntos">
-            {{ l.puntos }} <small>de {{ l.limite_puntos }} pts</small>
-          </span>
-          <span class="sello" [class.vacio]="!l.es_valida" [title]="l.errores.join('. ')">
-            {{ l.es_valida ? 'Válido' : 'Borrador' }}
-          </span>
-          <button type="button" class="boton boton-secundario" (click)="borrar(l)">Disolver</button>
-        </li>
-      }
-    </ul>
-  }
+  <ul class="pantalla">
+    @if (predefinidas().length) {
+      <li class="grupo">Predefinidos</li>
+    }
+    @for (l of predefinidas(); track l.id; let i = $index) {
+      <li [style.--i]="i">
+        <ng-container *ngTemplateOutlet="fila; context: { $implicit: l }" />
+      </li>
+    }
+    <li class="grupo">Tus ejércitos</li>
+    @for (l of propias(); track l.id; let i = $index) {
+      <li [style.--i]="i + 3">
+        <ng-container *ngTemplateOutlet="fila; context: { $implicit: l }" />
+      </li>
+    } @empty {
+      <li class="vacio">
+        <span>Todavía no has reunido ningún ejército propio.</span>
+        <a class="boton boton-secundario compacto" routerLink="/listas/nueva">Reunir el primero</a>
+      </li>
+    }
+  </ul>
 }
+
+<ng-template #fila let-l>
+  <div class="fila lista">
+    <button
+      type="button"
+      class="desplegar"
+      [attr.aria-expanded]="abierta() === l.id"
+      [attr.aria-controls]="'unidades-' + l.id"
+      (click)="alternar(l.id)"
+    >
+      <span class="flecha" aria-hidden="true">›</span>
+      <span class="titulo">
+        <strong>{{ l.nombre }}</strong>
+        <small>{{ l.faccion }}, {{ unidades(l) }} unidades</small>
+      </span>
+    </button>
+    <span class="puntos">
+      <span
+        class="medidor"
+        [class.excedido]="l.puntos > l.limite_puntos"
+        [style.--valor]="l.puntos / l.limite_puntos"
+      ></span>
+      <small>{{ l.puntos }} de {{ l.limite_puntos }} pts</small>
+    </span>
+    <span class="sello" [class.vacio]="!l.es_valida" [title]="l.errores.join('. ')">
+      {{ l.es_valida ? 'Válido' : 'Borrador' }}
+    </span>
+    <span class="acciones">
+      @if (l.nivel === null) {
+        <a class="boton boton-secundario compacto" [routerLink]="['/listas', l.id, 'editar']">
+          Editar
+        </a>
+        <button type="button" class="boton boton-peligro compacto" (click)="borrar(l)">
+          Disolver
+        </button>
+      }
+    </span>
+    @if (abierta() === l.id) {
+      <ul class="unidades" [id]="'unidades-' + l.id">
+        @for (u of l.unidades; track $index) {
+          <li>
+            <strong>{{ u.cantidad > 1 ? u.cantidad + ' × ' : '' }}{{ u.nombre }}</strong>
+            <small>{{ u.miniaturas ?? '?' }} miniaturas, {{ u.puntos }} pts</small>
+          </li>
+        } @empty {
+          <li><small>Sin unidades todavía.</small></li>
+        }
+        @for (e of l.errores; track e) {
+          <li class="error-lista">{{ e }}</li>
+        }
+      </ul>
+    }
+  </div>
+</ng-template>
