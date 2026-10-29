@@ -29,6 +29,11 @@ export class ParticipanteService {
     return this.http.patch<Participante>(`${this.url}/${id}/activar`, {});
   }
 
+  /** Only local players without tournaments or battles. */
+  borrar(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.url}/${id}`);
+  }
+
   desactivar(id: number): Observable<Participante> {
     return this.http.patch<Participante>(`${this.url}/${id}/desactivar`, {});
   }
