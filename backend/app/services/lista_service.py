@@ -57,6 +57,17 @@ class ListaService:
         return _con_unidades(db, listas)
 
     @staticmethod
+    def predefinida(db: Db, usuario_id: str, limite_puntos: int) -> int | None:
+        """The player's largest starter army that fits the limit, so they can play straight away."""
+        _asegurar_predefinidas(db, usuario_id)
+        fila = db.uno(
+            "SELECT id FROM tk3tm_listas WHERE usuario_id = :usuario_id AND nivel IS NOT NULL "
+            "AND limite_puntos <= :limite ORDER BY nivel DESC LIMIT 1",
+            {"usuario_id": usuario_id, "limite": limite_puntos},
+        )
+        return fila["id"] if fila else None
+
+    @staticmethod
     def obtener(db: Db, lista_id: int, usuario_id: str) -> dict:
         return _con_unidades(db, [_propia(db, lista_id, usuario_id)])[0]
 

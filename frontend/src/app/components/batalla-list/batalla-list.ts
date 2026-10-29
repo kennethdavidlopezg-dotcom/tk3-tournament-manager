@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -8,10 +8,11 @@ import { AvisosService } from '../../services/avisos.service';
 import { BatallaService } from '../../services/batalla.service';
 import { ListaService } from '../../services/lista.service';
 import { mensajeError } from '../../services/mensaje-error';
+import { Proyector, deLista } from '../proyector/proyector';
 
 @Component({
   selector: 'app-batalla-list',
-  imports: [DatePipe, FormsModule, RouterLink],
+  imports: [DatePipe, FormsModule, RouterLink, Proyector],
   templateUrl: './batalla-list.html',
   styleUrl: './batalla-list.scss',
 })
@@ -28,16 +29,26 @@ export class BatallaList implements OnInit {
   protected readonly creando = signal(false);
   protected readonly error = signal<string | null>(null);
 
-  protected listaId: number | null = null;
-  protected rivalId: number | null = null;
-  protected contraIa = true;
+  protected readonly listaId = signal<number | null>(null);
+  protected readonly rivalId = signal<number | null>(null);
+  protected readonly contraIa = signal(true);
+
+  /** The two armies facing each other on the projectors; no rival list means a mirror match. */
+  protected readonly listaMia = computed(() => this.listas().find((l) => l.id === this.listaId()));
+  protected readonly listaRival = computed(
+    () => this.listas().find((l) => l.id === this.rivalId()) ?? this.listaMia(),
+  );
+  protected readonly mio = computed(() => deLista(this.listaMia()));
+  protected readonly suyo = computed(() => deLista(this.listaRival()));
+  /** The rival's hologram colour on the war table. */
+  protected readonly verde = 0x5fd08a;
 
   ngOnInit(): void {
     this.listaService.listar().subscribe({
       next: (listas) => {
         const conUnidades = listas.filter((l) => l.unidades.length);
         this.listas.set(conUnidades);
-        this.listaId = conUnidades[0]?.id ?? null;
+        this.listaId.set(conUnidades[0]?.id ?? null);
       },
       error: (err) => this.error.set(mensajeError(err)),
     });
@@ -54,12 +65,13 @@ export class BatallaList implements OnInit {
   }
 
   protected entrenar(): void {
-    if (this.listaId === null) {
+    const listaId = this.listaId();
+    if (listaId === null) {
       return;
     }
     this.creando.set(true);
     this.error.set(null);
-    this.service.entrenar(this.listaId, this.rivalId, this.contraIa).subscribe({
+    this.service.entrenar(listaId, this.rivalId(), this.contraIa()).subscribe({
       next: (b) => this.router.navigate(['/batallas', b.id]),
       error: (err) => {
         this.creando.set(false);

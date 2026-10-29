@@ -28,8 +28,11 @@ class TorneoService:
         if datos.max_jugadores is not None and len(ids) > datos.max_jugadores:
             raise ValueError(f"Has inscrito {len(ids)} jugadores y el máximo es {datos.max_jugadores}")
 
+        encontrados = []
         if ids:
-            encontrados = db.todos("SELECT id, nick, activo FROM tk3tm_participantes WHERE id IN :ids", {"ids": ids})
+            encontrados = db.todos(
+                "SELECT id, nick, activo, usuario_id FROM tk3tm_participantes WHERE id IN :ids", {"ids": ids}
+            )
             faltan = set(ids) - {p["id"] for p in encontrados}
             if faltan:
                 raise ValueError(f"No existen los participantes con id: {sorted(faltan)}")
@@ -48,8 +51,18 @@ class TorneoService:
         )
         try:
             db.ejecutar(
-                "INSERT INTO tk3tm_participante_torneo (torneo_id, participante_id) VALUES (:torneo_id, :participante_id)",
-                [{"torneo_id": torneo["id"], "participante_id": i} for i in ids],
+                "INSERT INTO tk3tm_participante_torneo (torneo_id, participante_id, lista_id) "
+                "VALUES (:torneo_id, :participante_id, :lista_id)",
+                [
+                    {
+                        "torneo_id": torneo["id"],
+                        "participante_id": p["id"],
+                        "lista_id": ListaService.predefinida(db, p["usuario_id"], datos.limite_puntos)
+                        if p["usuario_id"]
+                        else None,
+                    }
+                    for p in encontrados
+                ],
             )
         except Exception:
             # Each statement commits on its own: undo the tournament so no empty one is left behind

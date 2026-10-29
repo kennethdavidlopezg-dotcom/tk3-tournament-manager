@@ -9,6 +9,7 @@ import {
   viewChild,
 } from '@angular/core';
 import * as THREE from 'three';
+import { Lista } from '../../models/lista';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {
   MAX_FIGURAS,
@@ -24,6 +25,16 @@ export interface UnidadProyectada {
   miniaturas: number;
   heridas: number;
   cantidad: number;
+}
+
+/** A saved army, ready for the projector. */
+export function deLista(lista: Lista | undefined): UnidadProyectada[] {
+  return (lista?.unidades ?? []).map((u) => ({
+    nombre: u.nombre,
+    miniaturas: u.miniaturas ?? 1,
+    heridas: u.heridas ?? 1,
+    cantidad: u.cantidad,
+  }));
 }
 
 // Same hologram as the war table: fresnel rim, moving scan lines and flicker
