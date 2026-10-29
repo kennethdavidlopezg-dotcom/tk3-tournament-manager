@@ -2,16 +2,56 @@
 
 import json
 
-from app.database import Db
+from app.database import Db, es_duplicado
 from app.schemas.lista import EntradaInput, ListaInput
 from app.services.errores import Conflicto, NoEncontrado, Prohibido
+
+
+# Read-only starter armies every player owns, one per battle size (at most 25 units: the deployment zone holds 26)
+FACCION_PREDEFINIDA = "Space Marines"
+PREDEFINIDAS = (
+    {
+        "nivel": 1,
+        "nombre": "Nivel 1 · Fuerza de incursión",
+        "limite_puntos": 1000,
+        "unidades": {
+            "Captain": 1, "Lieutenant": 1, "Intercessor Squad": 2, "Assault Intercessor Squad": 2,
+            "Eradicator Squad": 1, "Redemptor Dreadnought": 1, "Bladeguard Veteran Squad": 1,
+            "Infernus Squad": 1, "Outrider Squad": 1,
+        },
+    },
+    {
+        "nivel": 2,
+        "nombre": "Nivel 2 · Fuerza de choque",
+        "limite_puntos": 2000,
+        "unidades": {
+            "Captain": 1, "Lieutenant": 1, "Librarian": 1, "Chaplain": 1, "Intercessor Squad": 3,
+            "Assault Intercessor Squad": 2, "Bladeguard Veteran Squad": 2, "Eradicator Squad": 2,
+            "Infernus Squad": 1, "Outrider Squad": 1, "Redemptor Dreadnought": 1, "Ballistus Dreadnought": 1,
+            "Gladiator Lancer": 1, "Terminator Squad": 1, "Aggressor Squad": 1,
+        },
+    },
+    {
+        "nivel": 3,
+        "nombre": "Nivel 3 · Asalto total",
+        "limite_puntos": 3000,
+        "unidades": {
+            "Captain": 1, "Lieutenant": 1, "Librarian": 1, "Chaplain": 1, "Intercessor Squad": 3,
+            "Assault Intercessor Squad": 2, "Terminator Squad": 2, "Bladeguard Veteran Squad": 2,
+            "Eradicator Squad": 2, "Infernus Squad": 1, "Aggressor Squad": 1, "Redemptor Dreadnought": 2,
+            "Ballistus Dreadnought": 1, "Gladiator Lancer": 2, "Repulsor": 2, "Land Raider": 1,
+        },
+    },
+)
 
 
 class ListaService:
     @staticmethod
     def listar(db: Db, usuario_id: str) -> list[dict]:
+        _asegurar_predefinidas(db, usuario_id)
         listas = db.todos(
-            "SELECT * FROM tk3tm_listas WHERE usuario_id = :usuario_id ORDER BY fecha_actualizacion DESC",
+            "SELECT * FROM tk3tm_listas WHERE usuario_id = :usuario_id "
+            "ORDER BY nivel IS NULL, nivel, fecha_actualizacion DESC",
             {"usuario_id": usuario_id},
         )
         return _con_unidades(db, listas)
@@ -41,7 +81,7 @@ class ListaService:
 
     @staticmethod
     def actualizar(db: Db, lista_id: int, datos: ListaInput, usuario_id: str) -> dict:
-        _propia(db, lista_id, usuario_id)
+        _modificable(_propia(db, lista_id, usuario_id))
         # The list a player registered with is what the tournament plays
         if db.uno(
             "SELECT pt.id FROM tk3tm_participante_torneo pt JOIN tk3tm_torneos t ON t.id = pt.torneo_id "
@@ -61,7 +101,7 @@ class ListaService:
 
     @staticmethod
     def borrar(db: Db, lista_id: int, usuario_id: str) -> None:
-        _propia(db, lista_id, usuario_id)
+        _modificable(_propia(db, lista_id, usuario_id))
         if db.uno("SELECT id FROM tk3tm_participante_torneo WHERE lista_id = :id LIMIT 1", {"id": lista_id}):
             raise Conflicto("La lista está inscrita en un torneo y no se puede borrar")
         db.ejecutar("DELETE FROM tk3tm_listas WHERE id = :id", {"id": lista_id})
@@ -124,6 +164,48 @@ def _propia(db: Db, lista_id: int, usuario_id: str) -> dict:
     if lista["usuario_id"] != usuario_id:
         raise Prohibido("Esta lista es de otro jugador")
     return lista
+
+
+def _modificable(lista: dict) -> None:
+    if lista["nivel"] is not None:
+        raise Conflicto("Los ejércitos predefinidos no se pueden cambiar ni disolver")
+
+
+def _asegurar_predefinidas(db: Db, usuario_id: str) -> None:
+    """Create the starter armies the player is missing (new accounts, or ones from before they existed)."""
+    tiene = {
+        f["nivel"]
+        for f in db.todos(
+            "SELECT nivel FROM tk3tm_listas WHERE usuario_id = :usuario_id AND nivel IS NOT NULL",
+            {"usuario_id": usuario_id},
+        )
+    }
+    faltan = [p for p in PREDEFINIDAS if p["nivel"] not in tiene]
+    if not faltan:
+        return
+    nombres = sorted({n for p in faltan for n in p["unidades"]})
+    ids = {
+        u["nombre"]: u["id"]
+        for u in db.todos(
+            "SELECT id, nombre FROM tk3tm_unidades WHERE edicion = '10e' AND faccion = :faccion "
+            "AND vigente AND nombre IN :nombres",
+            {"faccion": FACCION_PREDEFINIDA, "nombres": nombres},
+        )
+    }
+    for p in faltan:
+        try:
+            lista = db.uno(
+                "INSERT INTO tk3tm_listas (usuario_id, nombre, faccion, edicion, limite_puntos, nivel) "
+                "VALUES (:usuario_id, :nombre, :faccion, '10e', :limite_puntos, :nivel) RETURNING id",
+                {"usuario_id": usuario_id, "faccion": FACCION_PREDEFINIDA, **{k: p[k] for k in ("nombre", "limite_puntos", "nivel")}},
+            )
+        except Exception as e:
+            if es_duplicado(e):  # A parallel request created it first
+                continue
+            raise
+        entradas = [EntradaInput(unidad_id=ids[n], cantidad=c) for n, c in p["unidades"].items() if n in ids]
+        if entradas:
+            _guardar_unidades(db, lista["id"], entradas)
 
 
 def _exigir_catalogo(db: Db, datos: ListaInput) -> None:

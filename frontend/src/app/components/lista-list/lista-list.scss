@@ -57,3 +57,16 @@
   grid-column: 1 / -1;
   justify-self: start;
 }
+
+h2 {
+  margin-top: 2rem;
+}
+
+.nivel {
+  grid-column: 1 / -1;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--oro-vivo);
+}
