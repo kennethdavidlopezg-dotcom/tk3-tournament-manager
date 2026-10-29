@@ -8,6 +8,7 @@ import { AuthService } from '../../services/auth.service';
 import { BatallaService } from '../../services/batalla.service';
 import { ListaService } from '../../services/lista.service';
 import { TorneoService } from '../../services/torneo.service';
+import { AvisosService } from '../../services/avisos.service';
 import { mensajeError } from '../../services/mensaje-error';
 import { Clasificacion } from '../clasificacion/clasificacion';
 import { Cuadro } from '../cuadro/cuadro';
@@ -22,6 +23,7 @@ import { ResultadoEnviado, Resultados } from '../resultados/resultados';
   styleUrl: './torneo-detail.scss',
 })
 export class TorneoDetail implements OnInit {
+  private readonly avisos = inject(AvisosService);
   private readonly service = inject(TorneoService);
   private readonly listaService = inject(ListaService);
   private readonly batallaService = inject(BatallaService);
@@ -121,20 +123,25 @@ export class TorneoDetail implements OnInit {
     });
   }
 
-  protected borrar(): void {
+  protected async borrar(): Promise<void> {
     const t = this.torneo();
     if (
       !t ||
-      !confirm(
-        `¿Eliminar el torneo "${t.nombre}" con sus combates y batallas? No se puede deshacer.`,
-      )
+      !(await this.avisos.confirmar(
+        `¿Eliminar «${t.nombre}»?`,
+        'Se borran las inscripciones, los combates y sus batallas. No se puede deshacer.',
+        'Eliminar torneo',
+      ))
     ) {
       return;
     }
     this.procesando.set(true);
     this.error.set(null);
     this.service.borrar(t.id).subscribe({
-      next: () => this.router.navigate(['/torneos']),
+      next: () => {
+        this.avisos.hecho('Torneo eliminado');
+        this.router.navigate(['/torneos']);
+      },
       error: (err) => {
         this.error.set(mensajeError(err));
         this.procesando.set(false);
@@ -143,15 +150,18 @@ export class TorneoDetail implements OnInit {
   }
 
   protected inscribirse(listaId: string): void {
-    this.ejecutar(this.service.inscribirse(Number(this.id()), Number(listaId)));
+    this.ejecutar(
+      this.service.inscribirse(Number(this.id()), Number(listaId)),
+      'Inscrito en el torneo',
+    );
   }
 
   protected retirarse(): void {
-    this.ejecutar(this.service.retirarse(Number(this.id())));
+    this.ejecutar(this.service.retirarse(Number(this.id())), 'Te has retirado del torneo');
   }
 
   protected generarCuadro(): void {
-    this.ejecutar(this.service.generarCuadro(Number(this.id())));
+    this.ejecutar(this.service.generarCuadro(Number(this.id())), 'Emparejamientos sorteados');
   }
 
   protected reportar({ combate, datos }: ResultadoEnviado): void {
@@ -159,6 +169,7 @@ export class TorneoDetail implements OnInit {
       this.esCreador()
         ? this.service.registrarResultado(combate.id, datos)
         : this.service.reportar(combate.id, datos),
+      this.esCreador() ? 'Resultado registrado' : 'Resultado enviado al rival',
     );
   }
 
@@ -175,21 +186,22 @@ export class TorneoDetail implements OnInit {
   }
 
   protected confirmar(combate: Combate): void {
-    this.ejecutar(this.service.confirmar(combate.id));
+    this.ejecutar(this.service.confirmar(combate.id), 'Resultado confirmado');
   }
 
   protected rechazar(combate: Combate): void {
-    this.ejecutar(this.service.rechazar(combate.id));
+    this.ejecutar(this.service.rechazar(combate.id), 'Resultado rechazado');
   }
 
   /** Runs an action that returns the updated tournament. */
-  private ejecutar(accion: Observable<TorneoDetalle>): void {
+  private ejecutar(accion: Observable<TorneoDetalle>, hecho: string): void {
     this.procesando.set(true);
     this.error.set(null);
     accion.subscribe({
       next: (t) => {
         this.torneo.set(t);
         this.procesando.set(false);
+        this.avisos.hecho(hecho);
       },
       error: (err) => {
         this.error.set(mensajeError(err));

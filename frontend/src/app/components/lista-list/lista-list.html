@@ -24,7 +24,6 @@
     <ul class="listas">
       @for (l of predefinidas(); track l.id) {
         <li class="lista placa predefinida">
-          <span class="nivel">Nivel {{ l.nivel }}</span>
           <span class="nombre">{{ l.nombre }}</span>
           <span class="faccion">{{ l.faccion }} · {{ unidades(l) }} unidades</span>
           <span class="puntos">
