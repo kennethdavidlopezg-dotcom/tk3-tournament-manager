@@ -5,12 +5,13 @@ import { nombreBatalla } from '../../models/lista';
 import { EstadoTorneo, TorneoResumen } from '../../models/torneo';
 import { TorneoService } from '../../services/torneo.service';
 import { mensajeError } from '../../services/mensaje-error';
+import { Proyector, UnidadProyectada } from '../proyector/proyector';
 
 type Filtro = 'todos' | EstadoTorneo;
 
 @Component({
   selector: 'app-torneo-list',
-  imports: [RouterLink],
+  imports: [RouterLink, Proyector],
   templateUrl: './torneo-list.html',
   styleUrl: './torneo-list.scss',
 })
@@ -20,6 +21,15 @@ export class TorneoList implements OnInit {
   protected readonly torneos = signal<TorneoResumen[]>([]);
   protected readonly cargando = signal(true);
   protected readonly error = signal<string | null>(null);
+  /** The hero's hologram: a strike force in battle line. */
+  protected readonly vanguardia: UnidadProyectada[] = [
+    { nombre: 'Capitán', miniaturas: 1, heridas: 5, cantidad: 1 },
+    { nombre: 'Escuadra de intercesores', miniaturas: 5, heridas: 2, cantidad: 2 },
+    { nombre: 'Escuadra de exterminadores', miniaturas: 5, heridas: 3, cantidad: 1 },
+    { nombre: 'Dreadnought', miniaturas: 1, heridas: 12, cantidad: 1 },
+    { nombre: 'Tanque de asalto', miniaturas: 1, heridas: 16, cantidad: 2 },
+  ];
+
   protected readonly filtro = signal<Filtro>('todos');
   protected readonly busqueda = signal('');
 
@@ -38,6 +48,12 @@ export class TorneoList implements OnInit {
     }
     return total;
   });
+
+  protected readonly generales = computed(() =>
+    this.torneos()
+      .filter((t) => t.estado !== 'finalizado')
+      .reduce((total, t) => total + t.num_participantes, 0),
+  );
 
   protected readonly visibles = computed(() => {
     const texto = this.busqueda().trim().toLowerCase();
@@ -76,6 +92,17 @@ export class TorneoList implements OnInit {
     return t.fecha_inicio
       ? `${formato}, ${this.fecha.transform(t.fecha_inicio, 'd MMM y')}`
       : formato;
+  }
+
+  /** One stud per seat (open tournaments show those taken plus one free). */
+  protected plazas(t: TorneoResumen): boolean[] {
+    const total = Math.min(t.max_jugadores ?? t.num_participantes + 1, 16);
+    return Array.from({ length: total }, (_, i) => i < t.num_participantes);
+  }
+
+  protected plazasTexto(t: TorneoResumen): string {
+    const de = t.max_jugadores ? ` de ${t.max_jugadores}` : '';
+    return `${t.num_participantes}${de} generales`;
   }
 
   protected estado(t: TorneoResumen): string {

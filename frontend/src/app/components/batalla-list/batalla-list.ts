@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { BatallaResumen } from '../../models/batalla';
 import { Lista } from '../../models/lista';
+import { AvisosService } from '../../services/avisos.service';
 import { BatallaService } from '../../services/batalla.service';
 import { ListaService } from '../../services/lista.service';
 import { mensajeError } from '../../services/mensaje-error';
@@ -18,8 +19,10 @@ export class BatallaList implements OnInit {
   private readonly service = inject(BatallaService);
   private readonly listaService = inject(ListaService);
   private readonly router = inject(Router);
+  private readonly avisos = inject(AvisosService);
 
   protected readonly batallas = signal<BatallaResumen[]>([]);
+  protected readonly borrando = signal<number | null>(null);
   protected readonly listas = signal<Lista[]>([]);
   protected readonly cargando = signal(true);
   protected readonly creando = signal(false);
@@ -60,6 +63,31 @@ export class BatallaList implements OnInit {
       next: (b) => this.router.navigate(['/batallas', b.id]),
       error: (err) => {
         this.creando.set(false);
+        this.error.set(mensajeError(err));
+      },
+    });
+  }
+
+  protected async borrar(b: BatallaResumen): Promise<void> {
+    if (
+      !(await this.avisos.confirmar(
+        `¿Borrar la batalla ${b.id}?`,
+        'La batalla de entrenamiento desaparecerá de la Mesa de Guerra. No se puede deshacer.',
+        'Borrar batalla',
+      ))
+    ) {
+      return;
+    }
+    this.borrando.set(b.id);
+    this.error.set(null);
+    this.service.borrar(b.id).subscribe({
+      next: () => {
+        this.batallas.update((lista) => lista.filter((x) => x.id !== b.id));
+        this.borrando.set(null);
+        this.avisos.hecho('Batalla borrada');
+      },
+      error: (err) => {
+        this.borrando.set(null);
         this.error.set(mensajeError(err));
       },
     });

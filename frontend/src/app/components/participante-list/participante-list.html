@@ -1,7 +1,10 @@
 <header class="cabecera">
   <div>
     <h1>Jugadores</h1>
-    <p class="subtitulo">Solo los jugadores activos se pueden inscribir en un torneo.</p>
+    <p class="subtitulo">
+      Solo los jugadores en servicio se pueden inscribir en un torneo. No indica quién está
+      conectado.
+    </p>
   </div>
   <a class="boton boton-principal" routerLink="/participantes/nuevo">Añadir jugador</a>
 </header>
@@ -47,7 +50,7 @@
             <small>{{ p.usuario_id === null ? 'Jugador local' : 'Cuenta de jugador' }}</small>
           </span>
           <span class="sello" [class.vacio]="!p.activo">{{
-            p.activo ? 'Activo' : 'Inactivo'
+            p.activo ? 'En servicio' : 'Retirado'
           }}</span>
           <span class="acciones">
             @if (puedeEditar(p)) {
@@ -63,7 +66,7 @@
                 [disabled]="enCurso() === p.id"
                 (click)="alternarActivo(p)"
               >
-                {{ p.activo ? 'Desactivar' : 'Activar' }}
+                {{ p.activo ? 'Retirar' : 'Reincorporar' }}
               </button>
               @if (p.usuario_id === null) {
                 <button

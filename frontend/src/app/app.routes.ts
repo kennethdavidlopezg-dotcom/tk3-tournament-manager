@@ -2,15 +2,11 @@ import { Routes } from '@angular/router';
 import { authGuard } from './auth/auth.guard';
 import { ParticipanteList } from './components/participante-list/participante-list';
 import { ParticipanteForm } from './components/participante-form/participante-form';
-import { TorneoList } from './components/torneo-list/torneo-list';
 import { TorneoForm } from './components/torneo-form/torneo-form';
 import { TorneoDetail } from './components/torneo-detail/torneo-detail';
 import { Ranking } from './components/ranking/ranking';
 import { Login } from './components/login/login';
 import { Registro } from './components/registro/registro';
-import { ListaList } from './components/lista-list/lista-list';
-import { ListaForm } from './components/lista-form/lista-form';
-import { BatallaList } from './components/batalla-list/batalla-list';
 
 export const routes: Routes = [
   { path: '', redirectTo: 'torneos', pathMatch: 'full' },
@@ -29,7 +25,11 @@ export const routes: Routes = [
     canActivate: [authGuard],
     title: 'Editar jugador · TK3 Cruzada',
   },
-  { path: 'torneos', component: TorneoList, title: 'Torneos · TK3 Cruzada' },
+  {
+    path: 'torneos', // Lazy: pages with the hologram projector carry Three.js
+    loadComponent: () => import('./components/torneo-list/torneo-list').then((m) => m.TorneoList),
+    title: 'Torneos · TK3 Cruzada',
+  },
   {
     path: 'torneos/nuevo',
     component: TorneoForm,
@@ -39,25 +39,26 @@ export const routes: Routes = [
   { path: 'torneos/:id', component: TorneoDetail, title: 'Torneo · TK3 Cruzada' },
   {
     path: 'listas',
-    component: ListaList,
+    loadComponent: () => import('./components/lista-list/lista-list').then((m) => m.ListaList),
     canActivate: [authGuard],
     title: 'Mis ejércitos · TK3 Cruzada',
   },
   {
     path: 'listas/nueva',
-    component: ListaForm,
+    loadComponent: () => import('./components/lista-form/lista-form').then((m) => m.ListaForm),
     canActivate: [authGuard],
     title: 'Nuevo ejército · TK3 Cruzada',
   },
   {
     path: 'listas/:id/editar',
-    component: ListaForm,
+    loadComponent: () => import('./components/lista-form/lista-form').then((m) => m.ListaForm),
     canActivate: [authGuard],
     title: 'Editar ejército · TK3 Cruzada',
   },
   {
     path: 'batallas',
-    component: BatallaList,
+    loadComponent: () =>
+      import('./components/batalla-list/batalla-list').then((m) => m.BatallaList),
     canActivate: [authGuard],
     title: 'Mesa de Guerra · TK3 Cruzada',
   },
