@@ -1,4 +1,5 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { BatallaResumen } from '../../models/batalla';
@@ -9,7 +10,7 @@ import { mensajeError } from '../../services/mensaje-error';
 
 @Component({
   selector: 'app-batalla-list',
-  imports: [FormsModule, RouterLink],
+  imports: [DatePipe, FormsModule, RouterLink],
   templateUrl: './batalla-list.html',
   styleUrl: './batalla-list.scss',
 })
@@ -62,6 +63,20 @@ export class BatallaList implements OnInit {
         this.error.set(mensajeError(err));
       },
     });
+  }
+
+  protected mios(b: BatallaResumen): number {
+    return b.mi_bando === 1 ? b.puntos1 : b.puntos2;
+  }
+
+  protected rival(b: BatallaResumen): number {
+    return b.mi_bando === 1 ? b.puntos2 : b.puntos1;
+  }
+
+  /** Share of the victory points that are mine, 0.5 while nobody has scored. */
+  protected reparto(b: BatallaResumen): number {
+    const total = b.puntos1 + b.puntos2;
+    return total ? this.mios(b) / total : 0.5;
   }
 
   protected resultado(b: BatallaResumen): string {

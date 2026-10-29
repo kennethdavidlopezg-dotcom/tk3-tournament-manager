@@ -1,4 +1,5 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { Lista } from '../../models/lista';
 import { ListaService } from '../../services/lista.service';
@@ -7,7 +8,7 @@ import { mensajeError } from '../../services/mensaje-error';
 
 @Component({
   selector: 'app-lista-list',
-  imports: [RouterLink],
+  imports: [RouterLink, NgTemplateOutlet],
   templateUrl: './lista-list.html',
   styleUrl: './lista-list.scss',
 })
@@ -20,6 +21,13 @@ export class ListaList implements OnInit {
   protected readonly error = signal<string | null>(null);
   protected readonly predefinidas = computed(() => this.listas().filter((l) => l.nivel !== null));
   protected readonly propias = computed(() => this.listas().filter((l) => l.nivel === null));
+
+  /** Army whose composition is unfolded. */
+  protected readonly abierta = signal<number | null>(null);
+
+  protected alternar(id: number): void {
+    this.abierta.update((actual) => (actual === id ? null : id));
+  }
 
   protected unidades(lista: Lista): number {
     return lista.unidades.reduce((total, u) => total + u.cantidad, 0);

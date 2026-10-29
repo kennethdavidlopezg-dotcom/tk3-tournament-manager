@@ -23,31 +23,70 @@
     <a class="boton boton-principal" routerLink="/torneos/nuevo">Convocar el primero</a>
   </div>
 } @else {
-  <ul class="torneos">
-    @for (t of torneos(); track t.id) {
-      <li>
-        <a class="torneo placa" [routerLink]="['/torneos', t.id]">
-          <span class="nombre">{{ t.nombre }}</span>
-          <span class="dato">
-            {{ nombreBatalla(t.limite_puntos) }}, {{ t.num_participantes
-            }}{{ t.max_jugadores ? ' de ' + t.max_jugadores : '' }} jugadores
-            @if (t.fecha_inicio) {
-              <br />{{ t.fecha_inicio | date: 'd MMMM y' }}
-            }
-          </span>
-          @if (t.ganador_nick) {
-            <span class="sello">Campeón: {{ t.ganador_nick }}</span>
-          } @else {
-            <span
-              class="sello"
-              [class.oro]="t.estado === 'inscripcion'"
-              [class.vacio]="t.estado === 'en_curso'"
-            >
-              {{ estado(t) }}
+  <div class="herramientas">
+    <div class="pestanas" role="group" aria-label="Filtrar por estado">
+      @for (f of filtros; track f.valor) {
+        <button
+          type="button"
+          [attr.aria-pressed]="filtro() === f.valor"
+          (click)="filtro.set(f.valor)"
+        >
+          {{ f.texto }}<small>{{ totales()[f.valor] }}</small>
+        </button>
+      }
+    </div>
+    <input
+      type="search"
+      placeholder="Buscar torneo"
+      aria-label="Buscar torneo por nombre"
+      autocomplete="off"
+      [value]="busqueda()"
+      (input)="busqueda.set($any($event.target).value)"
+    />
+  </div>
+
+  @if (visibles().length) {
+    <ul class="pantalla">
+      @for (t of visibles(); track t.id; let i = $index) {
+        <li [style.--i]="i">
+          <a class="fila torneo" [routerLink]="['/torneos', t.id]">
+            <span class="titulo">
+              <strong>{{ t.nombre }}</strong>
+              <small>{{ detalle(t) }}</small>
             </span>
-          }
-        </a>
-      </li>
-    }
-  </ul>
+            <span class="tamano">
+              {{ nombreBatalla(t.limite_puntos) }}
+              @if (!nombreBatalla(t.limite_puntos).includes('puntos')) {
+                <small>{{ t.limite_puntos }} pts</small>
+              }
+            </span>
+            <span class="plazas">
+              <span
+                class="medidor"
+                [class.completo]="t.max_jugadores && t.num_participantes >= t.max_jugadores"
+                [style.--valor]="t.max_jugadores ? t.num_participantes / t.max_jugadores : 1"
+              ></span>
+              <small>
+                {{ t.num_participantes }}{{ t.max_jugadores ? ' de ' + t.max_jugadores : '' }}
+                jugadores
+              </small>
+            </span>
+            @if (t.ganador_nick) {
+              <span class="sello">Campeón: {{ t.ganador_nick }}</span>
+            } @else {
+              <span
+                class="sello"
+                [class.oro]="t.estado === 'inscripcion'"
+                [class.vacio]="t.estado === 'en_curso'"
+              >
+                {{ estado(t) }}
+              </span>
+            }
+          </a>
+        </li>
+      }
+    </ul>
+  } @else {
+    <p class="estado">Ningún torneo coincide con el filtro.</p>
+  }
 }

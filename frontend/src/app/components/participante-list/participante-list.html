@@ -1,23 +1,23 @@
 <header class="cabecera">
   <div>
-    <h1>Participantes</h1>
-    <p class="subtitulo">Solo los participantes activos se podrán inscribir en un torneo.</p>
+    <h1>Jugadores</h1>
+    <p class="subtitulo">Solo los jugadores activos se pueden inscribir en un torneo.</p>
   </div>
-  <a class="boton boton-principal" routerLink="/participantes/nuevo">Añadir participante</a>
+  <a class="boton boton-principal" routerLink="/participantes/nuevo">Añadir jugador</a>
 </header>
 
-<div class="filtros" role="group" aria-label="Filtrar por estado">
-  @for (f of filtros; track f.valor) {
-    <button
-      type="button"
-      class="filtro"
-      [class.seleccionado]="filtro() === f.valor"
-      [attr.aria-pressed]="filtro() === f.valor"
-      (click)="filtro.set(f.valor)"
-    >
-      {{ f.texto }} <span class="cuenta">{{ totales()[f.valor] }}</span>
-    </button>
-  }
+<div class="herramientas">
+  <div class="pestanas" role="group" aria-label="Filtrar por estado">
+    @for (f of filtros; track f.valor) {
+      <button
+        type="button"
+        [attr.aria-pressed]="filtro() === f.valor"
+        (click)="filtro.set(f.valor)"
+      >
+        {{ f.texto }}<small>{{ totales()[f.valor] }}</small>
+      </button>
+    }
+  </div>
 </div>
 
 @if (error(); as mensaje) {
@@ -28,52 +28,56 @@
 }
 
 @if (cargando()) {
-  <p class="estado" aria-live="polite">Cargando participantes…</p>
+  <p class="estado" aria-live="polite">Cargando jugadores…</p>
 } @else if (!participantes().length && !error()) {
   <div class="estado">
-    <p>Todavía no hay participantes.</p>
+    <p>Todavía no hay jugadores.</p>
     <a class="boton boton-principal" routerLink="/participantes/nuevo">Añadir el primero</a>
   </div>
 } @else if (!visibles().length && !error()) {
-  <p class="estado">No hay participantes {{ filtro() }}.</p>
+  <p class="estado">No hay jugadores {{ filtro() }}.</p>
 } @else {
-  <ul class="roster">
-    @for (p of visibles(); track p.id) {
-      <li class="ficha" [class.inactiva]="!p.activo">
-        <app-participante-logo class="retrato" [logo]="p.logo" [nick]="p.nick" />
-        <div class="placa">
-          <span class="nick">{{ p.nick }}</span>
-        </div>
-        <p class="estado-ficha">{{ p.activo ? 'Activo' : 'Inactivo' }}</p>
-        @if (puedeEditar(p)) {
-          <div class="acciones">
-            <a class="boton boton-secundario" [routerLink]="['/participantes', p.id, 'editar']"
-              >Editar</a
-            >
-            <button
-              type="button"
-              class="boton"
-              [class.boton-peligro]="p.activo"
-              [class.boton-secundario]="!p.activo"
-              [disabled]="enCurso() === p.id"
-              (click)="alternarActivo(p)"
-            >
-              {{ p.activo ? 'Desactivar' : 'Activar' }}
-            </button>
-            @if (p.usuario_id === null) {
+  <ul class="pantalla">
+    @for (p of visibles(); track p.id; let i = $index) {
+      <li [style.--i]="i">
+        <div class="fila jugador" [class.inactivo]="!p.activo">
+          <app-participante-logo class="retrato" [logo]="p.logo" [nick]="p.nick" />
+          <span class="titulo">
+            <strong>{{ p.nick }}</strong>
+            <small>{{ p.usuario_id === null ? 'Jugador local' : 'Cuenta de jugador' }}</small>
+          </span>
+          <span class="sello" [class.vacio]="!p.activo">{{
+            p.activo ? 'Activo' : 'Inactivo'
+          }}</span>
+          <span class="acciones">
+            @if (puedeEditar(p)) {
+              <a
+                class="boton boton-secundario compacto"
+                [routerLink]="['/participantes', p.id, 'editar']"
+              >
+                Editar
+              </a>
               <button
                 type="button"
-                class="boton boton-peligro"
+                class="boton boton-secundario compacto"
                 [disabled]="enCurso() === p.id"
-                (click)="borrar(p)"
+                (click)="alternarActivo(p)"
               >
-                Eliminar
+                {{ p.activo ? 'Desactivar' : 'Activar' }}
               </button>
+              @if (p.usuario_id === null) {
+                <button
+                  type="button"
+                  class="boton boton-peligro compacto"
+                  [disabled]="enCurso() === p.id"
+                  (click)="borrar(p)"
+                >
+                  Eliminar
+                </button>
+              }
             }
-          </div>
-        } @else {
-          <p class="estado-ficha">Cuenta de otro jugador</p>
-        }
+          </span>
+        </div>
       </li>
     }
   </ul>
