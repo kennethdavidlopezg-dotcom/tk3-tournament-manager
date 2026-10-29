@@ -1,4 +1,4 @@
-"""Live battle rooms: who is connected to each battle, and a push when its state changes.
+"""Live rooms: who is connected to each battle, and a push when a battle or tournament changes.
 
 The database stays the source of truth: sockets only carry "version N is out" and presence, and
 clients then read the state over HTTP. Rooms live in this process's memory (one API process).
@@ -51,6 +51,11 @@ class Salas:
         if self._bucle is not None and batalla_id in self._conexiones:
             asyncio.run_coroutine_threadsafe(self._enviar(batalla_id, {"tipo": "version", "version": version}), self._bucle)
 
+    def avisar_cambio(self, sala_id: int) -> None:
+        """Tournaments have no version: clients just read them again."""
+        if self._bucle is not None and sala_id in self._conexiones:
+            asyncio.run_coroutine_threadsafe(self._enviar(sala_id, {"tipo": "cambio"}), self._bucle)
+
     async def _presencia(self, batalla_id: int) -> None:
         await self._enviar(batalla_id, {"tipo": "presencia", "presentes": sorted(self.presentes(batalla_id))})
 
@@ -64,3 +69,11 @@ class Salas:
 
 
 salas = Salas()
+# Tournament pages: registrations, the draw and results reach every open page at once
+salas_torneos = Salas()
+
+
+def avisar_torneo(detalle: dict) -> dict:
+    """Push a tournament change to its room and hand the detail back to the endpoint."""
+    salas_torneos.avisar_cambio(detalle["id"])
+    return detalle

@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, input, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
@@ -26,6 +26,7 @@ export class TorneoDetail implements OnInit {
   private readonly listaService = inject(ListaService);
   private readonly batallaService = inject(BatallaService);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
   protected readonly auth = inject(AuthService);
   protected readonly nombreBatalla = nombreBatalla;
 
@@ -86,6 +87,8 @@ export class TorneoDetail implements OnInit {
 
   ngOnInit(): void {
     this.cargar();
+    // Another player registering, the draw or a result: every open page follows at once
+    this.destroyRef.onDestroy(this.service.sala(Number(this.id()), () => this.refrescar()));
     if (this.auth.usuario()) {
       this.listaService.listar().subscribe({
         next: (listas) => this.misListas.set(listas),
@@ -107,6 +110,11 @@ export class TorneoDetail implements OnInit {
         this.cargando.set(false);
       },
     });
+  }
+
+  /** Quiet reload for live changes: no loading state, and a failed read keeps what is shown. */
+  private refrescar(): void {
+    this.service.obtener(Number(this.id())).subscribe({ next: (t) => this.torneo.set(t) });
   }
 
   protected inscribirse(listaId: string): void {

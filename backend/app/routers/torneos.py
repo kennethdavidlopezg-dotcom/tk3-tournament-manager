@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
 
 from app.auth import usuario_actual
 from app.database import Db, get_db
@@ -6,6 +6,7 @@ from app.schemas.auth import Usuario
 from app.schemas.informe import HistorialTorneo
 from app.schemas.torneo import InscripcionCreate, TorneoCreate, TorneoDetalle, TorneoResumen
 from app.services.informe_service import InformeService
+from app.services.salas import avisar_torneo, salas_torneos
 from app.services.torneo_service import TorneoService
 
 router = APIRouter(prefix="/torneos", tags=["Torneos"])
@@ -39,13 +40,13 @@ def inscribirse(
     usuario: Usuario = Depends(usuario_actual),
 ):
     """Inscribir al propio jugador con una lista válida de la edición y dentro del límite de puntos"""
-    return TorneoService.inscribirse(db, torneo_id, usuario, inscripcion.lista_id)
+    return avisar_torneo(TorneoService.inscribirse(db, torneo_id, usuario, inscripcion.lista_id))
 
 
 @router.delete("/{torneo_id}/inscripcion", response_model=TorneoDetalle)
 def retirarse(torneo_id: int, db: Db = Depends(get_db), usuario: Usuario = Depends(usuario_actual)):
     """Retirar al propio jugador mientras las inscripciones siguen abiertas"""
-    return TorneoService.retirarse(db, torneo_id, usuario)
+    return avisar_torneo(TorneoService.retirarse(db, torneo_id, usuario))
 
 
 @router.post("/{torneo_id}/generar-cuadro", response_model=TorneoDetalle)
@@ -53,10 +54,25 @@ def generar_cuadro(
     torneo_id: int, db: Db = Depends(get_db), usuario: Usuario = Depends(usuario_actual)
 ):
     """Cerrar inscripciones y generar la primera ronda aleatoria (con BYEs si hace falta). El creador en cualquier momento; con todas las plazas ocupadas, también cualquier inscrito"""
-    return TorneoService.generar_cuadro(db, torneo_id, usuario)
+    return avisar_torneo(TorneoService.generar_cuadro(db, torneo_id, usuario))
 
 
 @router.get("/{torneo_id}/historial", response_model=HistorialTorneo)
 def historial_torneo(torneo_id: int, db: Db = Depends(get_db)):
     """Combates disputados en un torneo (sin BYEs), por ronda"""
     return InformeService.historial_torneo(db, torneo_id)
+
+
+@router.websocket("/{torneo_id}/ws")
+async def sala(websocket: WebSocket, torneo_id: int):
+    """Avisos en vivo {"tipo": "cambio"}: inscripciones, sorteo y resultados; el cliente vuelve a leer el torneo"""
+    await websocket.accept()
+    await salas_torneos.entrar(torneo_id, websocket, ())
+    try:
+        while True:
+            # Clients only send keep-alive pings
+            await websocket.receive_text()
+    except WebSocketDisconnect:
+        pass
+    finally:
+        await salas_torneos.salir(torneo_id, websocket)

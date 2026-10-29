@@ -12,7 +12,7 @@ class DbFalsa:
         self.formato = formato
 
     def uno(self, sql, params=None):
-        return {"id": params["id"], "estado": "pendiente", "formato": self.formato}
+        return {"id": params["id"], "torneo_id": 9, "estado": "pendiente", "formato": self.formato}
 
 
 @pytest.fixture
