@@ -20,7 +20,10 @@ function crear(): { auth: AuthService; http: HttpTestingController } {
 }
 
 describe('AuthService', () => {
-  beforeEach(() => localStorage.clear());
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+  });
 
   it('login guarda la sesión', () => {
     const { auth, http } = crear();
@@ -40,6 +43,28 @@ describe('AuthService', () => {
     auth.logout();
     expect(auth.usuario()).toBeNull();
     expect(localStorage.getItem('tk3.sesion')).toBeNull();
+  });
+
+  it('cada pestaña conserva su cuenta aunque otra inicie sesión con otra', () => {
+    sessionStorage.setItem('tk3.sesion', JSON.stringify(sesion));
+    const otra = {
+      ...sesion,
+      access_token: 'otro',
+      usuario: { ...sesion.usuario, id: 'u2', nick: 'Vegeta' },
+    };
+    localStorage.setItem('tk3.sesion', JSON.stringify(otra));
+    const { auth } = crear();
+    expect(auth.usuario()?.nick).toBe('Goku');
+
+    auth.logout();
+    expect(localStorage.getItem('tk3.sesion')).not.toBeNull();
+  });
+
+  it('una pestaña nueva arranca con el último inicio de sesión', () => {
+    localStorage.setItem('tk3.sesion', JSON.stringify(sesion));
+    const { auth } = crear();
+    expect(auth.usuario()?.id).toBe('u1');
+    expect(sessionStorage.getItem('tk3.sesion')).not.toBeNull();
   });
 
   it('una sesión corrupta no rompe el arranque', () => {
