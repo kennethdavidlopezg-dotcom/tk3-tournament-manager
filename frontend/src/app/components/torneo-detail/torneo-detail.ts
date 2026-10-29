@@ -114,7 +114,32 @@ export class TorneoDetail implements OnInit {
 
   /** Quiet reload for live changes: no loading state, and a failed read keeps what is shown. */
   private refrescar(): void {
-    this.service.obtener(Number(this.id())).subscribe({ next: (t) => this.torneo.set(t) });
+    this.service.obtener(Number(this.id())).subscribe({
+      next: (t) => this.torneo.set(t),
+      // Deleted by its creator while open here
+      error: (err) => err?.status === 404 && this.router.navigate(['/torneos']),
+    });
+  }
+
+  protected borrar(): void {
+    const t = this.torneo();
+    if (
+      !t ||
+      !confirm(
+        `¿Eliminar el torneo "${t.nombre}" con sus combates y batallas? No se puede deshacer.`,
+      )
+    ) {
+      return;
+    }
+    this.procesando.set(true);
+    this.error.set(null);
+    this.service.borrar(t.id).subscribe({
+      next: () => this.router.navigate(['/torneos']),
+      error: (err) => {
+        this.error.set(mensajeError(err));
+        this.procesando.set(false);
+      },
+    });
   }
 
   protected inscribirse(listaId: string): void {

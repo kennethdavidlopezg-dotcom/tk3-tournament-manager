@@ -127,8 +127,9 @@
           <p>
             Cuando estén todos, cierra la inscripción: los emparejamientos se sortean al azar.
             @if (t.formato === 'suizo') {
-              Sistema suizo a {{ t.num_rondas ? t.num_rondas + ' rondas' : 'tantas rondas como haga falta' }};
-              cada ronda empareja a jugadores con puntos parecidos.
+              Sistema suizo a
+              {{ t.num_rondas ? t.num_rondas + ' rondas' : 'tantas rondas como haga falta' }}; cada
+              ronda empareja a jugadores con puntos parecidos.
               @if (t.num_participantes % 2) {
                 Con un número impar, cada ronda descansa uno (cuenta como victoria).
               }
@@ -169,6 +170,23 @@
         </li>
       }
     </ul>
+  }
+
+  @if (esCreador()) {
+    <section class="zona-peligro" aria-labelledby="titulo-eliminar">
+      <h2 id="titulo-eliminar">Eliminar torneo</h2>
+      <p class="nota">
+        Se borran las inscripciones, los combates y sus batallas. Los ejércitos no se tocan.
+      </p>
+      <button
+        type="button"
+        class="boton boton-peligro"
+        [disabled]="procesando()"
+        (click)="borrar()"
+      >
+        Eliminar torneo
+      </button>
+    </section>
   }
 } @else if (error(); as mensaje) {
   <div class="aviso aviso-error" role="alert">
