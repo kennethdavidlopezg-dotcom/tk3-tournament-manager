@@ -391,3 +391,13 @@
     opacity: 0;
   }
 }
+
+// The battle runs edge to edge: no sideways scroll and no footer under the table
+body:has(app-batalla) {
+  overflow-x: clip;
+
+  // Beats the shell's encapsulated footer style
+  .pensamiento {
+    display: none !important;
+  }
+}

@@ -1,92 +1,9 @@
 @if (estado(); as e) {
-  <header class="marcador">
-    @for (f of fuerzas(); track f.bando) {
-      <div class="fuerza" [class.bando-2]="f.bando === 2" [class.activa]="e.bando_activo === f.bando && e.estado === 'en_juego'">
-        <span class="nombre">{{ f.nombre }}@if (f.ia) { <small class="ia">IA</small> }</span>
-        @if (online()) {
-          <span class="presencia" [class.ausente]="!f.presente">{{ f.presente ? 'Conectado' : 'Sin conexión' }}</span>
-        }
-        <span class="detalle">{{ f.faccion }} · {{ f.unidades }} {{ f.unidades === 1 ? 'unidad' : 'unidades' }}</span>
-        <span class="pv">{{ f.puntos }} <small>PV</small></span>
-      </div>
-      @if (f.bando === 1) {
-        <div class="ronda">
-          <span>Ronda</span>
-          <strong>{{ e.ronda }}/5</strong>
-        </div>
-      }
-    }
-  </header>
-
-  @if (error(); as mensaje) {
-    <div class="aviso aviso-error" role="alert">{{ mensaje }}</div>
-  }
-
-  @if (batalla()?.interrumpida) {
-    <div class="aviso" role="status">
-      El organizador ha decidido este combate a mano: la batalla ya no se juega.
-    </div>
-  }
-
-  @if (batalla()?.combate_id; as combateId) {
-    <p class="pista torneo">Combate de torneo: el resultado pasa al cuadro al acabar la batalla.</p>
-  }
-
-  @if (final(); as f) {
-    @if (!verTablero() && !repeticion()) {
-      <section class="final placa" [class]="f.tono" role="status">
-        <h2>{{ f.titulo }}</h2>
-        <p class="marcador-final">{{ f.puntos[0] }} – {{ f.puntos[1] }} <small>PV</small></p>
-        <p>{{ f.detalle }}</p>
-        <div class="ordenes">
-          <a class="boton boton-principal" routerLink="/batallas">Nueva batalla</a>
-          <button type="button" class="boton boton-secundario" (click)="verRepeticion()">Ver la repetición</button>
-          <button type="button" class="boton boton-secundario" (click)="verTablero.set(true)">Ver el tablero</button>
-        </div>
-      </section>
-    }
-  }
-
-  @if (repeticion(); as r) {
-    <section class="repeticion" aria-label="Repetición de la batalla">
-      <button type="button" class="boton boton-secundario" (click)="irA(paso() - 1)" [disabled]="paso() === 0" aria-label="Paso anterior">◀</button>
-      @if (reproduciendo()) {
-        <button type="button" class="boton boton-principal" (click)="pausar()">Pausa</button>
-      } @else {
-        <button type="button" class="boton boton-principal" (click)="reproducir()">Reproducir</button>
-      }
-      <button type="button" class="boton boton-secundario" (click)="irA(paso() + 1)" [disabled]="paso() === r.fotogramas.length - 1" aria-label="Paso siguiente">▶</button>
-      <input
-        type="range"
-        min="0"
-        [max]="r.fotogramas.length - 1"
-        [value]="paso()"
-        (input)="pausar(); irA($any($event.target).valueAsNumber)"
-        aria-label="Momento de la batalla"
-      />
-      <span class="paso">{{ paso() }}/{{ r.fotogramas.length - 1 }}</span>
-      <button type="button" class="boton boton-secundario" (click)="salirRepeticion()">Salir</button>
-    </section>
-  }
-
-  <dialog #guia class="guia" aria-labelledby="titulo-guia" (click)="$event.target === guia && cerrarGuia()">
-    <header>
-      <h2 id="titulo-guia">Cómo se juega</h2>
-      <button type="button" class="boton boton-secundario" (click)="cerrarGuia()">Volver a la mesa</button>
-    </header>
-    <app-como-se-juega />
-  </dialog>
-
-  <div class="mesa">
-    @if (anuncio(); as a) {
-      <div class="anuncio" [class.bando-2]="a.bando === 2" role="status">
-        <span class="anuncio-detalle">+++ {{ a.detalle }} +++</span>
-        <strong>{{ a.titulo }}</strong>
-      </div>
-    }
-
+  <!-- The table fills the screen; everything else floats over it as a heads-up display -->
+  <div class="campo" [class.plana]="!vista3d()">
     @if (vista3d()) {
       <app-tablero-3d
+        class="escenario"
         [class.esperando]="enviando()"
         [estado]="e"
         [seleccion]="seleccion()"
@@ -99,7 +16,7 @@
         (sinWebgl)="vista3d.set(false)"
       />
     } @else {
-    <div class="tablero" [class.esperando]="enviando()">
+    <div class="escenario tablero" [class.esperando]="enviando()">
       <svg
         [attr.viewBox]="'0 0 ' + dimensiones().ancho + ' ' + dimensiones().alto"
         role="group"
@@ -152,135 +69,224 @@
     </div>
     }
 
-    <aside class="panel">
-      @if (seleccionada(); as u) {
-        <section class="placa unidad">
-          <h2>{{ u.nombre }}</h2>
-          <dl class="perfil">
-            <div><dt>M</dt><dd>{{ u.movimiento }}</dd></div>
-            <div><dt>R</dt><dd>{{ u.resistencia }}</dd></div>
-            <div><dt>Sv</dt><dd>{{ u.salvacion }}+</dd></div>
-            @if (u.invulnerable) {
-              <div><dt>Inv</dt><dd>{{ u.invulnerable }}+</dd></div>
+    <header class="hud-marcador">
+      @for (f of fuerzas(); track f.bando) {
+        <div class="fuerza" [class.bando-2]="f.bando === 2" [class.activa]="e.bando_activo === f.bando && e.estado === 'en_juego'">
+          <span class="nombre">{{ f.nombre }}@if (f.ia) { <small class="ia">IA</small> }</span>
+          <span class="detalle">
+            {{ f.faccion }}, {{ f.unidades }} {{ f.unidades === 1 ? 'unidad' : 'unidades' }}
+            @if (online()) {
+              <span class="presencia" [class.ausente]="!f.presente">{{ f.presente ? 'Conectado' : 'Sin conexión' }}</span>
             }
-            <div><dt>H</dt><dd>{{ u.herida_actual }}/{{ u.heridas }}</dd></div>
-            <div><dt>Min</dt><dd>{{ u.miniaturas_vivas }}/{{ u.miniaturas }}</dd></div>
-            <div><dt>CO</dt><dd>{{ u.control }}</dd></div>
-          </dl>
-          <ul class="armas">
-            @for (a of u.armas; track $index) {
-              <li>
-                <span>{{ a.nombre }}</span>
-                <small>
-                  {{ a.tipo === 'cuerpo' ? 'CaC' : a.alcance + ' hex' }} · A{{ a.ataques }} ·
-                  {{ a.habilidad ? a.habilidad + '+' : 'auto' }} · F{{ a.fuerza }} · FP-{{ a.fp }} · D{{ a.dano }}
-                </small>
-              </li>
-            }
-          </ul>
-          @if (acciones(); as a) {
-            <p class="pista">
-              @if (a.mover.length) {
-                Toca una casilla iluminada para mover.
+          </span>
+          <span class="pv">{{ f.puntos }} <small>PV</small></span>
+        </div>
+        @if (f.bando === 1) {
+          <div class="ronda" [attr.aria-label]="'Ronda ' + e.ronda + ' de 5'">
+            <strong>{{ e.ronda }}</strong>
+            <span class="pasos" aria-hidden="true">
+              @for (r of rondas; track r) {
+                <i [class.hecha]="r < e.ronda" [class.actual]="r === e.ronda"></i>
               }
-              @if (a.disparar.length) {
-                Toca un enemigo marcado para disparar.
-              }
-              @if (a.combatir.length) {
-                Toca un enemigo adyacente para combatir.
-              }
-              @if (!a.mover.length && !a.disparar.length && !a.combatir.length) {
-                Esta unidad ya ha actuado en este turno.
-              }
-            </p>
-          }
-        </section>
-      } @else if (miTurno()) {
-        <p class="pista">Elige una de tus unidades para ver qué puede hacer.</p>
-      } @else if (e.estado === 'en_juego' && !batalla()?.interrumpida) {
-        <p class="pista">Turno del rival.@if (!conectado()) { Reconectando con la mesa… }</p>
-        @if (rivalAusente()) {
-          <p class="pista">Tu rival se ha desconectado. Si no vuelve en dos minutos, puedes reclamar la victoria.</p>
-          <div class="ordenes">
-            <button type="button" class="boton boton-secundario" (click)="reclamarVictoria()">Reclamar victoria</button>
+            </span>
           </div>
         }
       }
+    </header>
 
-      @if (miTurno()) {
-        <div class="ordenes">
-          <button type="button" class="boton boton-principal" [disabled]="enviando()" (click)="terminarTurno()">
-            Terminar turno
-          </button>
-          <button type="button" class="boton boton-secundario" [disabled]="enviando()" (click)="rendirse()">
-            Rendirse
-          </button>
-        </div>
+    <nav class="hud-mandos" aria-label="Mandos de la mesa">
+      <button type="button" (click)="cambiarVista()" [attr.aria-pressed]="vista3d()">
+        {{ vista3d() ? 'Vista plana' : 'Vista 3D' }}
+      </button>
+      <button type="button" (click)="alternarPantallaCompleta()" [attr.aria-pressed]="pantallaCompleta()">
+        {{ pantallaCompleta() ? 'Salir de pantalla completa' : 'Pantalla completa' }}
+      </button>
+      <button type="button" (click)="abrirGuia()">Cómo se juega</button>
+      <label>
+        <span>{{ sonido.volumen() ? 'Sonido' : 'Silencio' }}</span>
+        <input type="range" min="0" max="1" step="0.1" [value]="sonido.volumen()" (input)="cambiarVolumen($event)" />
+      </label>
+      <a routerLink="/batallas">Dejar la mesa</a>
+    </nav>
+
+    <div class="hud-avisos">
+      @if (error(); as mensaje) {
+        <p class="error" role="alert">{{ mensaje }}</p>
       }
+      @if (batalla()?.interrumpida) {
+        <p role="status">El organizador ha decidido este combate a mano: la batalla ya no se juega.</p>
+      }
+      @if (batalla()?.combate_id) {
+        <p>Combate de torneo: el resultado pasa al cuadro al acabar la batalla.</p>
+      }
+    </div>
 
-      <section class="ajustes">
-        <button type="button" class="boton boton-secundario" (click)="cambiarVista()" [attr.aria-pressed]="vista3d()">
-          {{ vista3d() ? 'Vista plana' : 'Vista 3D' }}
-        </button>
-        <button type="button" class="boton boton-secundario" (click)="alternarPantallaCompleta()" [attr.aria-pressed]="pantallaCompleta()">
-          {{ pantallaCompleta() ? 'Salir de pantalla completa' : 'Pantalla completa' }}
-        </button>
-        <button type="button" class="boton boton-secundario" (click)="abrirGuia()">Cómo se juega</button>
-        <label>
-          <span>{{ sonido.volumen() ? 'Sonido' : 'Silencio' }}</span>
-          <input type="range" min="0" max="1" step="0.1" [value]="sonido.volumen()" (input)="cambiarVolumen($event)" />
-        </label>
-      </section>
+    @if (anuncio(); as a) {
+      <div class="anuncio" [class.bando-2]="a.bando === 2" role="status">
+        <span class="anuncio-detalle">+++ {{ a.detalle }} +++</span>
+        <strong>{{ a.titulo }}</strong>
+      </div>
+    }
 
-      <section class="tropas">
-        <h2>Fuerzas en mesa</h2>
-        @for (grupo of tropas(); track grupo.bando) {
-          <ul [class.bando-2]="grupo.bando === 2" [attr.aria-label]="grupo.nombre">
-            @for (t of grupo.unidades; track t.unidad.id) {
-              <li>
-                <button
-                  type="button"
-                  [class.elegida]="t.unidad.id === seleccion()"
-                  [class.objetivo]="t.accion"
-                  [class.gastada]="t.gastada"
-                  (click)="tocarUnidad(t.unidad)"
-                  (mouseenter)="resaltada.set(t.unidad.id)"
-                  (mouseleave)="resaltada.set(null)"
-                  (focus)="resaltada.set(t.unidad.id)"
-                  (blur)="resaltada.set(null)"
-                >
-                  <span class="numero">{{ t.numero }}</span>
-                  <span class="nombre">{{ t.unidad.nombre }}</span>
-                  @if (t.accion) {
-                    <span class="accion">{{ t.accion }}</span>
-                  }
-                  <span class="vida"><span [style.width.%]="t.vida * 100"></span></span>
-                </button>
-              </li>
-            }
-          </ul>
-        }
-      </section>
+    @if (final(); as f) {
+      @if (!verTablero() && !repeticion()) {
+        <section class="final" [class]="f.tono" role="status">
+          <span class="anuncio-detalle">+++ Fin de la batalla +++</span>
+          <h2>{{ f.titulo }}</h2>
+          <p class="marcador-final">{{ f.puntos[0] }} – {{ f.puntos[1] }} <small>PV</small></p>
+          <p>{{ f.detalle }}</p>
+          <div class="ordenes">
+            <a class="boton boton-principal" routerLink="/batallas">Nueva batalla</a>
+            <button type="button" class="boton boton-secundario" (click)="verRepeticion()">Ver la repetición</button>
+            <button type="button" class="boton boton-secundario" (click)="verTablero.set(true)">Ver el tablero</button>
+          </div>
+        </section>
+      }
+    }
 
-      <section class="registro">
-        <h2>Registro</h2>
-        <ol aria-live="polite">
-          @for (l of registro(); track l.id) {
-            <li>{{ l.texto }}</li>
-          } @empty {
-            <li class="vacio">La batalla acaba de empezar.</li>
+    <section class="hud-tropas" aria-label="Fuerzas en mesa">
+      @for (grupo of tropas(); track grupo.bando) {
+        <ul [class.bando-2]="grupo.bando === 2" [attr.aria-label]="grupo.nombre">
+          @for (t of grupo.unidades; track t.unidad.id) {
+            <li>
+              <button
+                type="button"
+                [class.elegida]="t.unidad.id === seleccion()"
+                [class.objetivo]="t.accion"
+                [class.gastada]="t.gastada"
+                (click)="tocarUnidad(t.unidad)"
+                (mouseenter)="resaltada.set(t.unidad.id)"
+                (mouseleave)="resaltada.set(null)"
+                (focus)="resaltada.set(t.unidad.id)"
+                (blur)="resaltada.set(null)"
+              >
+                <span class="numero">{{ t.numero }}</span>
+                <span class="nombre">{{ t.unidad.nombre }}</span>
+                @if (t.accion) {
+                  <span class="accion">{{ t.accion }}</span>
+                }
+                <span class="vida"><span [style.width.%]="t.vida * 100"></span></span>
+              </button>
+            </li>
           }
-        </ol>
+        </ul>
+      }
+    </section>
+
+    @if (seleccionada(); as u) {
+      <section class="hud-unidad" [class.bando-2]="u.bando === 2" aria-live="polite">
+        <h2>{{ u.nombre }}</h2>
+        <dl class="perfil">
+          <div><dt>M</dt><dd>{{ u.movimiento }}</dd></div>
+          <div><dt>R</dt><dd>{{ u.resistencia }}</dd></div>
+          <div><dt>Sv</dt><dd>{{ u.salvacion }}+</dd></div>
+          @if (u.invulnerable) {
+            <div><dt>Inv</dt><dd>{{ u.invulnerable }}+</dd></div>
+          }
+          <div><dt>H</dt><dd>{{ u.herida_actual }}/{{ u.heridas }}</dd></div>
+          <div><dt>Min</dt><dd>{{ u.miniaturas_vivas }}/{{ u.miniaturas }}</dd></div>
+          <div><dt>CO</dt><dd>{{ u.control }}</dd></div>
+        </dl>
+        <ul class="armas">
+          @for (a of u.armas; track $index) {
+            <li>
+              <span>{{ a.nombre }}</span>
+              <small>
+                {{ a.tipo === 'cuerpo' ? 'CaC' : a.alcance + ' hex' }} · A{{ a.ataques }} ·
+                {{ a.habilidad ? a.habilidad + '+' : 'auto' }} · F{{ a.fuerza }} · FP-{{ a.fp }} · D{{ a.dano }}
+              </small>
+            </li>
+          }
+        </ul>
       </section>
-    </aside>
+    }
+
+    <div class="hud-ordenes">
+      @if (repeticion(); as r) {
+        <div class="repeticion" role="group" aria-label="Repetición de la batalla">
+          <button type="button" class="boton boton-secundario" (click)="irA(paso() - 1)" [disabled]="paso() === 0" aria-label="Paso anterior">◀</button>
+          @if (reproduciendo()) {
+            <button type="button" class="boton boton-principal" (click)="pausar()">Pausa</button>
+          } @else {
+            <button type="button" class="boton boton-principal" (click)="reproducir()">Reproducir</button>
+          }
+          <button type="button" class="boton boton-secundario" (click)="irA(paso() + 1)" [disabled]="paso() === r.fotogramas.length - 1" aria-label="Paso siguiente">▶</button>
+          <input
+            type="range"
+            min="0"
+            [max]="r.fotogramas.length - 1"
+            [value]="paso()"
+            (input)="pausar(); irA($any($event.target).valueAsNumber)"
+            aria-label="Momento de la batalla"
+          />
+          <span class="paso">{{ paso() }}/{{ r.fotogramas.length - 1 }}</span>
+          <button type="button" class="boton boton-secundario" (click)="salirRepeticion()">Salir</button>
+        </div>
+      } @else {
+        <p class="pista" aria-live="polite">
+          @if (seleccionada() && acciones(); as a) {
+            @if (a.mover.length) {
+              Toca una casilla iluminada para mover.
+            }
+            @if (a.disparar.length) {
+              Toca un enemigo marcado para disparar.
+            }
+            @if (a.combatir.length) {
+              Toca un enemigo adyacente para combatir.
+            }
+            @if (!a.mover.length && !a.disparar.length && !a.combatir.length) {
+              Esta unidad ya ha actuado en este turno.
+            }
+          } @else if (miTurno()) {
+            Elige una de tus unidades para ver qué puede hacer.
+          } @else if (e.estado === 'en_juego' && !batalla()?.interrumpida) {
+            Turno del rival.@if (!conectado()) { Reconectando con la mesa… }
+            @if (rivalAusente()) {
+              Tu rival se ha desconectado. Si no vuelve en dos minutos, puedes reclamar la victoria.
+            }
+          }
+        </p>
+        @if (miTurno() || rivalAusente()) {
+          <div class="ordenes">
+            @if (miTurno()) {
+              <button type="button" class="boton boton-principal" [disabled]="enviando()" (click)="terminarTurno()">
+                Terminar turno
+              </button>
+              <button type="button" class="boton boton-secundario" [disabled]="enviando()" (click)="rendirse()">
+                Rendirse
+              </button>
+            } @else {
+              <button type="button" class="boton boton-secundario" (click)="reclamarVictoria()">Reclamar victoria</button>
+            }
+          </div>
+        }
+      }
+    </div>
+
+    <section class="hud-registro" aria-label="Registro de la batalla">
+      <ol aria-live="polite">
+        @for (l of registro(); track l.id) {
+          <li>{{ l.texto }}</li>
+        } @empty {
+          <li>La batalla acaba de empezar.</li>
+        }
+      </ol>
+    </section>
   </div>
+
+  <dialog #guia class="guia" aria-labelledby="titulo-guia" (click)="$event.target === guia && cerrarGuia()">
+    <header>
+      <h2 id="titulo-guia">Cómo se juega</h2>
+      <button type="button" class="boton boton-secundario" (click)="cerrarGuia()">Volver a la mesa</button>
+    </header>
+    <app-como-se-juega />
+  </dialog>
 } @else if (error(); as mensaje) {
   <div class="aviso aviso-error" role="alert">
     <span>{{ mensaje }}</span>
     <button type="button" class="boton boton-secundario" (click)="cargar()">Reintentar</button>
   </div>
+  <a class="volver" routerLink="/batallas">Mis batallas</a>
 } @else {
   <p class="estado" aria-live="polite">Desplegando las fuerzas…</p>
 }
-
-<a class="volver" routerLink="/batallas">Mis batallas</a>

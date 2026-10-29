@@ -51,6 +51,7 @@ export class Batalla implements OnInit {
   protected readonly anuncio = signal<{ titulo: string; detalle: string; bando: number } | null>(null);
   private temporizadorAnuncio?: ReturnType<typeof setTimeout>;
   protected readonly pantallaCompleta = signal(false);
+  protected readonly rondas = [1, 2, 3, 4, 5];
   private readonly guia = viewChild<ElementRef<HTMLDialogElement>>('guia');
 
   constructor() {
