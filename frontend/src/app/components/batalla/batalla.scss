@@ -88,6 +88,90 @@
     width: 100%;
     height: auto;
     touch-action: manipulation;
+    transition: transform 0.5s ease-out;
+  }
+
+  // Holographic projection: the table tilts away and the light scans across it
+  &.vista-3d {
+    position: relative;
+    perspective: 1400px;
+    overflow: hidden;
+
+    svg {
+      transform: rotateX(22deg) scale(0.94);
+      transform-origin: 50% 60%;
+      filter: drop-shadow(0 0 6px rgb(232 163 60 / 0.25));
+    }
+
+    .ficha .cuerpo {
+      filter: drop-shadow(0 6px 3px rgb(0 0 0 / 0.7));
+    }
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(transparent 0 3px, rgb(232 163 60 / 0.04) 3px 4px);
+    }
+  }
+}
+
+.traza {
+  stroke: var(--holo-ambar);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-dasharray: 10 6;
+  pointer-events: none;
+  animation: traza 0.6s linear forwards;
+
+  &.cuerpo {
+    stroke: var(--rojo-vivo);
+    stroke-width: 5;
+    stroke-dasharray: none;
+  }
+}
+
+@keyframes traza {
+  from {
+    stroke-dashoffset: 60;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+
+// Units materialise when the table loads
+.ficha .cuerpo {
+  animation: despliegue 0.5s ease-out;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes despliegue {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+}
+
+.ajustes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  margin-bottom: 1rem;
+
+  label {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    color: var(--muted);
+  }
+
+  input {
+    accent-color: var(--holo-ambar);
   }
 }
 
@@ -301,6 +385,13 @@
   animation: impacto 0.7s ease-out;
 }
 
+@keyframes proclama {
+  from {
+    opacity: 0;
+    letter-spacing: 0.4em;
+  }
+}
+
 @keyframes impacto {
   0%,
   40% {
@@ -317,6 +408,11 @@
   h2 {
     font-size: clamp(2.2rem, 6vw, 3.2rem);
     margin: 0;
+    animation: proclama 0.9s ease-out;
+  }
+
+  &.victoria h2 {
+    text-shadow: 0 0 1.5rem rgb(232 163 60 / 0.6);
   }
 
   &.derrota {
@@ -384,9 +480,26 @@
   }
 }
 
+@media (max-width: 600px) {
+  .tablero.vista-3d svg {
+    transform: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .ficha {
+  .ficha,
+  .tablero svg {
     transition: none;
+  }
+
+  .ficha .cuerpo,
+  .final h2 {
+    animation: none;
+  }
+
+  .traza {
+    animation: none;
+    opacity: 0.6;
   }
 
   .ficha.impacto .cuerpo {

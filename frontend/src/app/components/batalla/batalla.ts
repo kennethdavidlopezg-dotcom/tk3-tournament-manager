@@ -12,10 +12,14 @@ import {
 import { AuthService } from '../../services/auth.service';
 import { BatallaService } from '../../services/batalla.service';
 import { mensajeError } from '../../services/mensaje-error';
+import { SonidoService } from '../../services/sonido.service';
 import { MOTIVOS, centro, puntosHex, textoEvento } from './batalla-texto';
 
 const RADIO = 30;
 const PASO_REPETICION = 700;
+const CLAVE_VISTA = 'tk3-vista-3d';
+
+type Ataque = { unidad: string; objetivo: string; cuerpo_a_cuerpo: boolean };
 
 @Component({
   selector: 'app-batalla',
@@ -27,6 +31,7 @@ export class Batalla implements OnInit {
   private readonly service = inject(BatallaService);
   private readonly auth = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
+  protected readonly sonido = inject(SonidoService);
 
   /** Route parameter. */
   readonly id = input.required<string>();
@@ -38,8 +43,11 @@ export class Batalla implements OnInit {
   protected readonly error = signal<string | null>(null);
   protected readonly presentes = signal<number[]>([]);
   protected readonly conectado = signal(false);
-  /** Units hit by the latest attacks, flashed for a moment. */
-  protected readonly impactadas = signal<ReadonlySet<string>>(new Set());
+  /** Latest attacks: a tracer from the attacker and a flash on the target, for a moment. */
+  private readonly ataques = signal<Ataque[]>([]);
+  protected readonly impactadas = computed(() => new Set(this.ataques().map((a) => a.objetivo)));
+  /** Tilted holographic table; flat view for small screens or by choice. */
+  protected readonly vista3d = signal(leerVista());
   private temporizador?: ReturnType<typeof setTimeout>;
 
   protected readonly repeticion = signal<Repeticion | null>(null);
@@ -130,6 +138,21 @@ export class Batalla implements OnInit {
           gastada: e!.bando_activo === u.bando && u.ha_atacado,
         };
       });
+  });
+
+  protected readonly trazas = computed(() => {
+    const unidades = this.estado()?.unidades ?? [];
+    const posicion = (id: string) => unidades.find((u) => u.id === id)?.posicion;
+    return this.ataques().flatMap((a, i) => {
+      const desde = posicion(a.unidad);
+      const hasta = posicion(a.objetivo);
+      if (!desde || !hasta) {
+        return [];
+      }
+      const [x1, y1] = centro(desde[0], desde[1], RADIO);
+      const [x2, y2] = centro(hasta[0], hasta[1], RADIO);
+      return [{ id: i, x1, y1, x2, y2, cuerpo: a.cuerpo_a_cuerpo }];
+    });
   });
 
   protected readonly seleccionada = computed<UnidadBatalla | null>(
@@ -284,8 +307,21 @@ export class Batalla implements OnInit {
     const secuencia = r.fotogramas[destino].secuencia;
     const evento = r.eventos.find((e) => e.secuencia === secuencia);
     if (evento?.tipo === 'ataque') {
-      this.destellar([evento.objetivo]);
+      this.destellar([evento]);
     }
+  }
+
+  protected cambiarVista(): void {
+    this.vista3d.update((v) => !v);
+    try {
+      localStorage.setItem(CLAVE_VISTA, String(this.vista3d()));
+    } catch {
+      // Storage blocked: the choice lasts for this visit
+    }
+  }
+
+  protected cambiarVolumen(evento: Event): void {
+    this.sonido.volumen.set((evento.target as HTMLInputElement).valueAsNumber);
   }
 
   protected reclamarVictoria(): void {
@@ -353,10 +389,11 @@ export class Batalla implements OnInit {
     }
   }
 
-  private destellar(unidades: string[]): void {
+  private destellar(ataques: Ataque[]): void {
     clearTimeout(this.temporizador);
-    this.impactadas.set(new Set(unidades));
-    this.temporizador = setTimeout(() => this.impactadas.set(new Set()), 700);
+    this.ataques.set(ataques);
+    this.sonido.reproducir(ataques.some((a) => a.cuerpo_a_cuerpo) ? 'golpe' : 'disparo');
+    this.temporizador = setTimeout(() => this.ataques.set([]), 700);
   }
 
   private elegir(u: UnidadBatalla): void {
@@ -397,12 +434,16 @@ export class Batalla implements OnInit {
 
   private mostrar(b: BatallaModelo): void {
     const vista = this.batalla()?.estado.secuencia ?? b.estado.secuencia;
-    const golpeadas = b.eventos.flatMap((e) => (e.tipo === 'ataque' && e.secuencia > vista ? [e.objetivo] : []));
-    if (golpeadas.length) {
-      this.destellar(golpeadas);
+    const nuevos = b.eventos.flatMap((e) => (e.tipo === 'ataque' && e.secuencia > vista ? [e] : []));
+    if (nuevos.length) {
+      this.destellar(nuevos);
     }
+    const acaba = this.batalla()?.estado.estado === 'en_juego' && b.estado.estado === 'finalizada';
     const mismoTurno = this.batalla()?.estado.bando_activo === b.estado.bando_activo;
     this.batalla.set(b);
+    if (acaba) {
+      this.sonido.reproducir(this.final()?.tono === 'derrota' ? 'derrota' : 'victoria');
+    }
     const elegida =
       mismoTurno && b.estado.unidades.find((u) => u.id === this.seleccion() && u.miniaturas_vivas > 0);
     if (elegida) {
@@ -411,6 +452,14 @@ export class Batalla implements OnInit {
       this.seleccion.set(null);
       this.acciones.set(null);
     }
+  }
+}
+
+function leerVista(): boolean {
+  try {
+    return localStorage.getItem(CLAVE_VISTA) !== 'false';
+  } catch {
+    return true;
   }
 }
 
