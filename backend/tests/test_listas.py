@@ -1,7 +1,10 @@
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.services.lista_service import evaluar
+import pytest
+
+from app.services.errores import Conflicto
+from app.services.lista_service import PREDEFINIDAS, _modificable, evaluar
 
 client = TestClient(app)
 
@@ -44,3 +47,14 @@ def test_lista_vacia_no_es_valida():
 def test_listas_sin_sesion_401():
     assert client.get("/listas").status_code == 401
     assert client.post("/listas", json={"nombre": "x", "faccion": "Necrons"}).status_code == 401
+
+
+def test_los_ejercitos_predefinidos_caben_en_la_zona_de_despliegue():
+    assert [p["nivel"] for p in PREDEFINIDAS] == [1, 2, 3]
+    assert all(sum(p["unidades"].values()) <= 25 for p in PREDEFINIDAS)
+
+
+def test_un_ejercito_predefinido_no_se_cambia():
+    with pytest.raises(Conflicto):
+        _modificable({"nivel": 2})
+    _modificable({"nivel": None})

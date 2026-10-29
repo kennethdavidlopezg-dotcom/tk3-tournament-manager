@@ -62,6 +62,8 @@ export interface Lista {
   faccion: string;
   edicion: Edicion;
   limite_puntos: number;
+  /** Read-only starter army (1-3 = 1000/2000/3000 points); null = the player's own list. */
+  nivel: number | null;
   puntos: number;
   es_valida: boolean;
   errores: string[];

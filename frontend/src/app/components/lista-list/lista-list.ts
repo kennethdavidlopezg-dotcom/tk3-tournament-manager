@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Lista } from '../../models/lista';
 import { ListaService } from '../../services/lista.service';
@@ -16,6 +16,12 @@ export class ListaList implements OnInit {
   protected readonly listas = signal<Lista[]>([]);
   protected readonly cargando = signal(true);
   protected readonly error = signal<string | null>(null);
+  protected readonly predefinidas = computed(() => this.listas().filter((l) => l.nivel !== null));
+  protected readonly propias = computed(() => this.listas().filter((l) => l.nivel === null));
+
+  protected unidades(lista: Lista): number {
+    return lista.unidades.reduce((total, u) => total + u.cantidad, 0);
+  }
 
   ngOnInit(): void {
     this.cargar();

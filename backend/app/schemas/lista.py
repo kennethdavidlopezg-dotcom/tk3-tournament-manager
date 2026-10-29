@@ -38,6 +38,7 @@ class ListaResponse(BaseModel):
     faccion: str
     edicion: Edicion
     limite_puntos: int
+    nivel: Optional[int] = Field(None, description="Ejército predefinido de solo lectura (1-3); null = lista propia")
     puntos: int
     es_valida: bool
     errores: list[str]

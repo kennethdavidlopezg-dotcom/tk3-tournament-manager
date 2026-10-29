@@ -2,8 +2,8 @@
   <div>
     <h1>Mis ejércitos</h1>
     <p class="subtitulo">
-      Reúne tus fuerzas de la 10ª edición. Solo un ejército sellado como válido puede inscribirse en
-      un torneo.
+      Tres ejércitos predefinidos listos para luchar, uno por nivel, y los que reúnas tú. Solo un
+      ejército válido puede inscribirse en un torneo.
     </p>
   </div>
   <a class="boton boton-principal" routerLink="/listas/nueva">Reunir ejército</a>
@@ -18,25 +18,47 @@
 
 @if (cargando()) {
   <p class="estado" aria-live="polite">Consultando los archivos…</p>
-} @else if (!listas().length && !error()) {
-  <div class="estado">
-    <p>Todavía no has reunido ningún ejército.</p>
-    <a class="boton boton-principal" routerLink="/listas/nueva">Reunir el primero</a>
-  </div>
 } @else {
-  <ul class="listas">
-    @for (l of listas(); track l.id) {
-      <li class="lista placa">
-        <a class="nombre" [routerLink]="['/listas', l.id, 'editar']">{{ l.nombre }}</a>
-        <span class="faccion">{{ l.faccion }}</span>
-        <span class="puntos" [class.excedida]="l.puntos > l.limite_puntos">
-          {{ l.puntos }} <small>de {{ l.limite_puntos }} pts</small>
-        </span>
-        <span class="sello" [class.vacio]="!l.es_valida" [title]="l.errores.join('. ')">
-          {{ l.es_valida ? 'Válido' : 'Borrador' }}
-        </span>
-        <button type="button" class="boton boton-secundario" (click)="borrar(l)">Disolver</button>
-      </li>
-    }
-  </ul>
+  @if (predefinidas().length) {
+    <h2>Predefinidos</h2>
+    <ul class="listas">
+      @for (l of predefinidas(); track l.id) {
+        <li class="lista placa predefinida">
+          <span class="nivel">Nivel {{ l.nivel }}</span>
+          <span class="nombre">{{ l.nombre }}</span>
+          <span class="faccion">{{ l.faccion }} · {{ unidades(l) }} unidades</span>
+          <span class="puntos">
+            {{ l.puntos }} <small>de {{ l.limite_puntos }} pts</small>
+          </span>
+          <span class="sello" [class.vacio]="!l.es_valida" [title]="l.errores.join('. ')">
+            {{ l.es_valida ? 'Válido' : 'Borrador' }}
+          </span>
+        </li>
+      }
+    </ul>
+  }
+
+  <h2>Tus ejércitos</h2>
+  @if (!propias().length && !error()) {
+    <div class="estado">
+      <p>Todavía no has reunido ningún ejército propio.</p>
+      <a class="boton boton-principal" routerLink="/listas/nueva">Reunir el primero</a>
+    </div>
+  } @else {
+    <ul class="listas">
+      @for (l of propias(); track l.id) {
+        <li class="lista placa">
+          <a class="nombre" [routerLink]="['/listas', l.id, 'editar']">{{ l.nombre }}</a>
+          <span class="faccion">{{ l.faccion }}</span>
+          <span class="puntos" [class.excedida]="l.puntos > l.limite_puntos">
+            {{ l.puntos }} <small>de {{ l.limite_puntos }} pts</small>
+          </span>
+          <span class="sello" [class.vacio]="!l.es_valida" [title]="l.errores.join('. ')">
+            {{ l.es_valida ? 'Válido' : 'Borrador' }}
+          </span>
+          <button type="button" class="boton boton-secundario" (click)="borrar(l)">Disolver</button>
+        </li>
+      }
+    </ul>
+  }
 }

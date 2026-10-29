@@ -219,8 +219,10 @@ create table tk3tm_listas (
     faccion varchar(100) not null,
     edicion varchar(8) not null,
     limite_puntos int not null check (limite_puntos > 0),
+    nivel tinyint check (nivel between 1 and 3), -- ejército predefinido de solo lectura; null = lista propia
     fecha_creacion timestamp(6) not null default current_timestamp(6),
     fecha_actualizacion timestamp(6) not null default current_timestamp(6) on update current_timestamp(6),
+    constraint unique_lista_nivel unique (usuario_id, nivel),
     constraint fk_listas_usuario foreign key (usuario_id) references tk3tm_usuarios (id) on delete cascade
 ) engine = InnoDB default charset = utf8mb4 collate = utf8mb4_unicode_ci;
 create index idx_listas_usuario on tk3tm_listas (usuario_id);
