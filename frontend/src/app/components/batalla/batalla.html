@@ -70,7 +70,7 @@
   }
 
   <div class="mesa">
-    <div class="tablero" [class.esperando]="enviando()">
+    <div class="tablero" [class.esperando]="enviando()" [class.vista-3d]="vista3d()">
       <svg
         [attr.viewBox]="'0 0 ' + dimensiones().ancho + ' ' + dimensiones().alto"
         role="group"
@@ -92,6 +92,9 @@
           @if (c.objetivo) {
             <circle class="objetivo" [attr.cx]="c.x" [attr.cy]="c.y" [attr.r]="radio * 0.55" />
           }
+        }
+        @for (t of trazas(); track t.id) {
+          <line class="traza" [class.cuerpo]="t.cuerpo" [attr.x1]="t.x1" [attr.y1]="t.y1" [attr.x2]="t.x2" [attr.y2]="t.y2" />
         }
         @for (u of unidades(); track u.unidad.id) {
           <g
@@ -184,6 +187,16 @@
           </button>
         </div>
       }
+
+      <section class="ajustes">
+        <button type="button" class="boton boton-secundario" (click)="cambiarVista()" [attr.aria-pressed]="vista3d()">
+          {{ vista3d() ? 'Vista cenital' : 'Vista 3D' }}
+        </button>
+        <label>
+          <span>{{ sonido.volumen() ? 'Sonido' : 'Silencio' }}</span>
+          <input type="range" min="0" max="1" step="0.1" [value]="sonido.volumen()" (input)="cambiarVolumen($event)" />
+        </label>
+      </section>
 
       <section class="registro">
         <h2>Registro</h2>
