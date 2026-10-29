@@ -1,0 +1,160 @@
+// Not encapsulated: the unit labels are created by Three.js. Everything hangs from the host tag.
+app-tablero-3d {
+  position: relative;
+  display: block;
+  border: 1px solid var(--borde);
+  background: #101215;
+
+  .lienzo {
+    position: relative;
+    height: clamp(420px, 68vh, 820px);
+    overflow: hidden;
+    touch-action: none;
+    // Label z-indexes stay inside the table, under the camera button
+    isolation: isolate;
+
+    canvas {
+      display: block;
+      outline: none;
+    }
+  }
+
+  .capa-etiquetas {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .mandos {
+    position: absolute;
+    top: 0.6rem;
+    right: 0.6rem;
+    z-index: 1;
+  }
+
+  .ayuda {
+    position: absolute;
+    left: 0.75rem;
+    bottom: 0.4rem;
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.8rem;
+    pointer-events: none;
+  }
+}
+
+// Floating holographic tag over each unit. Compact by default (number + name) so the table
+// stays visible; the hovered or selected unit opens up with its models, wounds and action.
+.etiqueta-3d {
+  --color: #e8a33c;
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.3rem;
+  max-width: 7.5rem;
+  margin-bottom: 0.25rem;
+  padding: 0.05rem 0.4rem 0.2rem 0.3rem;
+  border-left: 3px solid var(--color);
+  background: rgb(10 11 13 / 0.72);
+  color: var(--texto);
+  font-family: var(--font-body);
+  font-size: 0.7rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: auto;
+  cursor: pointer;
+  user-select: none;
+  // Never transition `transform`: Three.js positions the label with it every frame
+  transition: opacity 0.2s;
+
+  &.bando-2 {
+    --color: #5fd08a;
+  }
+
+  .et-num {
+    color: var(--color);
+    font-weight: 700;
+  }
+
+  .et-nombre {
+    display: none;
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .et-accion:not(:empty) {
+    flex-basis: 100%;
+    color: #ff6a5a;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .et-datos {
+    display: none;
+    flex-basis: 100%;
+    color: var(--muted);
+  }
+
+  .et-vida {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    background: rgb(255 255 255 / 0.12);
+
+    span {
+      display: block;
+      height: 100%;
+      background: var(--color);
+    }
+  }
+
+  &.gastada {
+    opacity: 0.5;
+  }
+
+  &.objetivo {
+    border-left-color: #ff4a3a;
+    outline: 1px solid #ff4a3a;
+  }
+
+  .con-nombres & .et-nombre,
+  &.objetivo .et-nombre,
+  &.resaltada .et-nombre,
+  &.elegida .et-nombre {
+    display: block;
+  }
+
+  &.resaltada,
+  &.elegida {
+    z-index: 100000 !important;
+    max-width: 15rem;
+    font-size: 0.8rem;
+    white-space: normal;
+
+    .et-nombre {
+      overflow: visible;
+    }
+
+    .et-datos {
+      display: block;
+    }
+  }
+
+  &.elegida {
+    outline: 1px solid #fff;
+    background: rgb(20 18 14 / 0.92);
+    box-shadow: 0 0 0.9rem var(--color);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .etiqueta-3d {
+    transition: none;
+  }
+}

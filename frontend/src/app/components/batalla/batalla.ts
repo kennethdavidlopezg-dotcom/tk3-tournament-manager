@@ -13,17 +13,17 @@ import { AuthService } from '../../services/auth.service';
 import { BatallaService } from '../../services/batalla.service';
 import { mensajeError } from '../../services/mensaje-error';
 import { SonidoService } from '../../services/sonido.service';
+import { Ataque, Tablero3d } from '../tablero-3d/tablero-3d';
+import { numeroUnidad, vidaRestante } from '../tablero-3d/holograma';
 import { MOTIVOS, centro, puntosHex, textoEvento } from './batalla-texto';
 
 const RADIO = 30;
 const PASO_REPETICION = 700;
 const CLAVE_VISTA = 'tk3-vista-3d';
 
-type Ataque = { unidad: string; objetivo: string; cuerpo_a_cuerpo: boolean };
-
 @Component({
   selector: 'app-batalla',
-  imports: [RouterLink],
+  imports: [RouterLink, Tablero3d],
   templateUrl: './batalla.html',
   styleUrl: './batalla.scss',
 })
@@ -44,10 +44,12 @@ export class Batalla implements OnInit {
   protected readonly presentes = signal<number[]>([]);
   protected readonly conectado = signal(false);
   /** Latest attacks: a tracer from the attacker and a flash on the target, for a moment. */
-  private readonly ataques = signal<Ataque[]>([]);
+  protected readonly ataques = signal<Ataque[]>([]);
   protected readonly impactadas = computed(() => new Set(this.ataques().map((a) => a.objetivo)));
-  /** Tilted holographic table; flat view for small screens or by choice. */
+  /** Holographic 3D table; the flat board stays as a lighter, keyboard-friendly view. */
   protected readonly vista3d = signal(leerVista());
+  /** Unit hovered in the forces list, highlighted on the table. */
+  protected readonly resaltada = signal<string | null>(null);
   private temporizador?: ReturnType<typeof setTimeout>;
 
   protected readonly repeticion = signal<Repeticion | null>(null);
@@ -153,6 +155,31 @@ export class Batalla implements OnInit {
       const [x2, y2] = centro(hasta[0], hasta[1], RADIO);
       return [{ id: i, x1, y1, x2, y2, cuerpo: a.cuerpo_a_cuerpo }];
     });
+  });
+
+  /** Camera side: the viewer's own side; spectators and hot seat look from side 1. */
+  protected readonly miBando = computed(() => {
+    const mis = this.batalla()?.mis_bandos ?? [];
+    return mis.length === 1 ? mis[0] : null;
+  });
+
+  /** Every unit on the table, by side, to find and pick them by name. */
+  protected readonly tropas = computed(() => {
+    const e = this.estado();
+    const acciones = this.acciones();
+    return this.fuerzas().map((f) => ({
+      bando: f.bando,
+      nombre: f.nombre,
+      unidades: (e?.unidades ?? [])
+        .filter((u) => u.bando === f.bando && u.miniaturas_vivas > 0)
+        .map((u) => ({
+          unidad: u,
+          numero: numeroUnidad(u.id),
+          vida: vidaRestante(u),
+          gastada: e!.bando_activo === u.bando && u.ha_atacado,
+          accion: acciones?.combatir.includes(u.id) ? 'Combatir' : acciones?.disparar.includes(u.id) ? 'Disparar' : '',
+        })),
+    }));
   });
 
   protected readonly seleccionada = computed<UnidadBatalla | null>(
