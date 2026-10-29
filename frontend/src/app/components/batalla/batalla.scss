@@ -67,7 +67,11 @@
   }
 }
 
+// The table breaks out of the page column on wide screens: units need room to be told apart
 .mesa {
+  --ancho-mesa: min(calc(100vw - 3rem), 110rem);
+  width: var(--ancho-mesa);
+  margin-inline: calc((100% - var(--ancho-mesa)) / 2);
   display: grid;
   grid-template-columns: minmax(0, 1fr) 20rem;
   gap: 1.25rem;
@@ -88,33 +92,11 @@
     width: 100%;
     height: auto;
     touch-action: manipulation;
-    transition: transform 0.5s ease-out;
   }
+}
 
-  // Holographic projection: the table tilts away and the light scans across it
-  &.vista-3d {
-    position: relative;
-    perspective: 1400px;
-    overflow: hidden;
-
-    svg {
-      transform: rotateX(22deg) scale(0.94);
-      transform-origin: 50% 60%;
-      filter: drop-shadow(0 0 6px rgb(232 163 60 / 0.25));
-    }
-
-    .ficha .cuerpo {
-      filter: drop-shadow(0 6px 3px rgb(0 0 0 / 0.7));
-    }
-
-    &::after {
-      content: '';
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      background: repeating-linear-gradient(transparent 0 3px, rgb(232 163 60 / 0.04) 3px 4px);
-    }
-  }
+app-tablero-3d.esperando {
+  cursor: progress;
 }
 
 .traza {
@@ -180,6 +162,10 @@
   stroke: rgb(232 163 60 / 0.18);
   stroke-width: 1;
 
+  &:focus {
+    outline: none;
+  }
+
   &.ruinas {
     fill: rgb(154 145 126 / 0.22);
     stroke-dasharray: 3 2;
@@ -214,6 +200,16 @@
 .ficha {
   cursor: pointer;
   transition: transform 0.35s ease-out;
+
+  // No browser box around a clicked unit: keyboard focus gets a ring around the token instead
+  &:focus {
+    outline: none;
+  }
+
+  &:focus-visible .cuerpo {
+    stroke: #fff;
+    stroke-width: 4;
+  }
 
   .cuerpo {
     fill: #2b2116;
@@ -457,6 +453,95 @@
   }
 }
 
+.tropas {
+  margin-bottom: 1rem;
+
+  h2 {
+    font-size: 1.2rem;
+    margin: 0 0 0.4rem;
+  }
+
+  ul {
+    display: grid;
+    gap: 0.25rem;
+    margin: 0 0 0.6rem;
+    padding: 0;
+    list-style: none;
+    --color: var(--holo-ambar);
+
+    &.bando-2 {
+      --color: var(--holo-verde);
+    }
+  }
+
+  button {
+    display: grid;
+    grid-template-columns: 1.4rem 1fr auto;
+    align-items: center;
+    gap: 0 0.4rem;
+    width: 100%;
+    padding: 0.3rem 0.5rem;
+    border: 1px solid transparent;
+    border-left: 3px solid var(--color);
+    background: var(--panel);
+    color: var(--texto);
+    font: inherit;
+    font-size: 0.9rem;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+      border-color: var(--color);
+      outline: none;
+    }
+
+    &.elegida {
+      border-color: #fff;
+      background: var(--panel-alto);
+    }
+
+    &.objetivo {
+      border-color: var(--rojo-vivo);
+    }
+
+    &.gastada {
+      opacity: 0.55;
+    }
+  }
+
+  .numero {
+    font-family: var(--font-display);
+    color: var(--color);
+  }
+
+  .nombre {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .accion {
+    color: var(--rojo-vivo);
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+
+  .vida {
+    grid-column: 2 / -1;
+    height: 3px;
+    margin-top: 0.2rem;
+    background: rgb(255 255 255 / 0.1);
+
+    span {
+      display: block;
+      height: 100%;
+      background: var(--color);
+    }
+  }
+}
+
 @media (max-width: 960px) {
   .mesa {
     grid-template-columns: 1fr;
@@ -480,15 +565,8 @@
   }
 }
 
-@media (max-width: 600px) {
-  .tablero.vista-3d svg {
-    transform: none;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .ficha,
-  .tablero svg {
+  .ficha {
     transition: none;
   }
 

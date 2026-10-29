@@ -70,7 +70,21 @@
   }
 
   <div class="mesa">
-    <div class="tablero" [class.esperando]="enviando()" [class.vista-3d]="vista3d()">
+    @if (vista3d()) {
+      <app-tablero-3d
+        [class.esperando]="enviando()"
+        [estado]="e"
+        [seleccion]="seleccion()"
+        [acciones]="acciones()"
+        [ataques]="ataques()"
+        [resaltada]="resaltada()"
+        [miBando]="miBando()"
+        (unidad)="tocarUnidad($event)"
+        (casilla)="tocarCasilla($event, true)"
+        (sinWebgl)="vista3d.set(false)"
+      />
+    } @else {
+    <div class="tablero" [class.esperando]="enviando()">
       <svg
         [attr.viewBox]="'0 0 ' + dimensiones().ancho + ' ' + dimensiones().alto"
         role="group"
@@ -121,6 +135,7 @@
         }
       </svg>
     </div>
+    }
 
     <aside class="panel">
       @if (seleccionada(); as u) {
@@ -190,12 +205,42 @@
 
       <section class="ajustes">
         <button type="button" class="boton boton-secundario" (click)="cambiarVista()" [attr.aria-pressed]="vista3d()">
-          {{ vista3d() ? 'Vista cenital' : 'Vista 3D' }}
+          {{ vista3d() ? 'Vista plana' : 'Vista 3D' }}
         </button>
         <label>
           <span>{{ sonido.volumen() ? 'Sonido' : 'Silencio' }}</span>
           <input type="range" min="0" max="1" step="0.1" [value]="sonido.volumen()" (input)="cambiarVolumen($event)" />
         </label>
+      </section>
+
+      <section class="tropas">
+        <h2>Fuerzas en mesa</h2>
+        @for (grupo of tropas(); track grupo.bando) {
+          <ul [class.bando-2]="grupo.bando === 2" [attr.aria-label]="grupo.nombre">
+            @for (t of grupo.unidades; track t.unidad.id) {
+              <li>
+                <button
+                  type="button"
+                  [class.elegida]="t.unidad.id === seleccion()"
+                  [class.objetivo]="t.accion"
+                  [class.gastada]="t.gastada"
+                  (click)="tocarUnidad(t.unidad)"
+                  (mouseenter)="resaltada.set(t.unidad.id)"
+                  (mouseleave)="resaltada.set(null)"
+                  (focus)="resaltada.set(t.unidad.id)"
+                  (blur)="resaltada.set(null)"
+                >
+                  <span class="numero">{{ t.numero }}</span>
+                  <span class="nombre">{{ t.unidad.nombre }}</span>
+                  @if (t.accion) {
+                    <span class="accion">{{ t.accion }}</span>
+                  }
+                  <span class="vida"><span [style.width.%]="t.vida * 100"></span></span>
+                </button>
+              </li>
+            }
+          </ul>
+        }
       </section>
 
       <section class="registro">

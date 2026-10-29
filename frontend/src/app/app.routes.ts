@@ -11,7 +11,6 @@ import { Registro } from './components/registro/registro';
 import { ListaList } from './components/lista-list/lista-list';
 import { ListaForm } from './components/lista-form/lista-form';
 import { BatallaList } from './components/batalla-list/batalla-list';
-import { Batalla } from './components/batalla/batalla';
 
 export const routes: Routes = [
   { path: '', redirectTo: 'torneos', pathMatch: 'full' },
@@ -62,7 +61,12 @@ export const routes: Routes = [
     canActivate: [authGuard],
     title: 'Mesa de Guerra · TK3 Cruzada',
   },
-  { path: 'batallas/:id', component: Batalla, title: 'Batalla · TK3 Cruzada' },
+  {
+    path: 'batallas/:id',
+    // Lazy: the battle page carries Three.js
+    loadComponent: () => import('./components/batalla/batalla').then((m) => m.Batalla),
+    title: 'Batalla · TK3 Cruzada',
+  },
   { path: 'ranking', component: Ranking, title: 'Ranking · TK3 Cruzada' },
   { path: 'informes', redirectTo: 'ranking' },
   { path: '**', redirectTo: 'torneos' },
