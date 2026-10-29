@@ -149,7 +149,17 @@ app-tablero-3d {
   }
 }
 
-// Fullscreen battle: the table takes the height the page frame no longer needs
-app-batalla:fullscreen app-tablero-3d .lienzo {
-  height: calc(100vh - 9rem);
+// In the battle the table is the whole scene: no frame, full height, camera button bottom right
+app-batalla app-tablero-3d.escenario {
+  border: 0;
+
+  .lienzo {
+    height: 100%;
+  }
+
+  .mandos {
+    top: auto;
+    bottom: 1rem;
+    right: 1.25rem;
+  }
 }
