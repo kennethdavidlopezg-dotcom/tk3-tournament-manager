@@ -2,8 +2,8 @@
 
 <h1>Convocar un torneo</h1>
 <p class="subtitulo">
-  Warhammer 40K, 10ª edición. Los jugadores se inscriben con su ejército y tú cierras la
-  inscripción cuando quieras empezar.
+  Warhammer 40K, 10ª edición. Los jugadores se inscriben con su ejército y tú cierras la inscripción
+  cuando quieras empezar.
 </p>
 
 <form class="formulario" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
@@ -32,7 +32,10 @@
     <label>
       <input type="radio" formControlName="formato" value="suizo" />
       <strong>Sistema suizo</strong>
-      <small>Todos juegan todas las rondas contra rivales de su nivel. Gana quien más puntos suma.</small>
+      <small
+        >Todos juegan todas las rondas contra rivales de su nivel. Gana quien más puntos
+        suma.</small
+      >
     </label>
   </fieldset>
 
@@ -41,7 +44,9 @@
       <label for="rondas">Rondas</label>
       <select id="rondas" formControlName="num_rondas">
         @for (r of rondas; track r) {
-          <option [ngValue]="r">{{ r ? r + ' rondas' : 'Automático (según los inscritos)' }}</option>
+          <option [ngValue]="r">
+            {{ r ? r + ' rondas' : 'Automático (según los inscritos)' }}
+          </option>
         }
       </select>
     </div>
@@ -66,6 +71,38 @@
         <strong>{{ p }}</strong>
         <small>jugadores</small>
       </label>
+    }
+  </fieldset>
+
+  <fieldset class="convocados">
+    <legend>Jugadores convocados</legend>
+    @if (activos().length) {
+      <p class="subtitulo">
+        {{ elegidos().size }} de {{ activos().length }} jugadores en servicio quedarán inscritos al
+        convocar el torneo.
+        <button type="button" class="boton boton-secundario compacto" (click)="alternarTodos()">
+          {{ elegidos().size === activos().length ? 'Ninguno' : 'Todos' }}
+        </button>
+      </p>
+      <ul class="tropa">
+        @for (p of activos(); track p.id) {
+          <li>
+            <button
+              type="button"
+              class="general"
+              [attr.aria-pressed]="elegidos().has(p.id)"
+              (click)="alternar(p.id)"
+            >
+              <app-participante-logo class="retrato" [logo]="p.logo" [nick]="p.nick" />
+              <span>{{ p.nick }}</span>
+            </button>
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="subtitulo">
+        No hay jugadores en servicio. Se podrán inscribir después con su ejército.
+      </p>
     }
   </fieldset>
 

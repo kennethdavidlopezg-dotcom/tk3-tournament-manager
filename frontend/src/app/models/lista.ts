@@ -52,6 +52,7 @@ export interface ListaInput {
 export interface EntradaVista extends EntradaInput {
   nombre: string;
   miniaturas: number | null;
+  heridas: number;
   puntos: number;
 }
 

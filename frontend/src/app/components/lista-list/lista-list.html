@@ -19,31 +19,54 @@
 @if (cargando()) {
   <p class="estado" aria-live="polite">Consultando los archivos…</p>
 } @else {
-  <ul class="pantalla">
-    @if (predefinidas().length) {
-      <li class="grupo">Predefinidos</li>
-    }
-    @for (l of predefinidas(); track l.id; let i = $index) {
-      <li [style.--i]="i">
-        <ng-container *ngTemplateOutlet="fila; context: { $implicit: l }" />
-      </li>
-    }
-    <li class="grupo">Tus ejércitos</li>
-    @for (l of propias(); track l.id; let i = $index) {
-      <li [style.--i]="i + 3">
-        <ng-container *ngTemplateOutlet="fila; context: { $implicit: l }" />
-      </li>
-    } @empty {
-      <li class="vacio">
-        <span>Todavía no has reunido ningún ejército propio.</span>
-        <a class="boton boton-secundario compacto" routerLink="/listas/nueva">Reunir el primero</a>
-      </li>
-    }
-  </ul>
+  <div class="arsenal">
+    <section class="visor" aria-live="polite">
+      <app-proyector class="proyector" [unidades]="formacion()" />
+      @if (vista(); as v) {
+        <p class="transmision">
+          +++ {{ v.nivel === null ? 'Ejército propio' : 'Predefinido, nivel ' + v.nivel }} +++
+        </p>
+        <h2>{{ v.nombre }}</h2>
+        <p class="ficha">
+          {{ v.faccion }}, {{ unidades(v) }} unidades, {{ miniaturas(v) }} miniaturas.
+          <strong>{{ v.puntos }}</strong> de {{ v.limite_puntos }} puntos.
+        </p>
+        <a class="boton boton-principal" routerLink="/batallas">Llevar a la Mesa de Guerra</a>
+      }
+    </section>
+    <ul class="pantalla">
+      @if (predefinidas().length) {
+        <li class="grupo">Predefinidos</li>
+      }
+      @for (l of predefinidas(); track l.id; let i = $index) {
+        <li [style.--i]="i">
+          <ng-container *ngTemplateOutlet="fila; context: { $implicit: l }" />
+        </li>
+      }
+      <li class="grupo">Tus ejércitos</li>
+      @for (l of propias(); track l.id; let i = $index) {
+        <li [style.--i]="i + 3">
+          <ng-container *ngTemplateOutlet="fila; context: { $implicit: l }" />
+        </li>
+      } @empty {
+        <li class="vacio">
+          <span>Todavía no has reunido ningún ejército propio.</span>
+          <a class="boton boton-secundario compacto" routerLink="/listas/nueva"
+            >Reunir el primero</a
+          >
+        </li>
+      }
+    </ul>
+  </div>
 }
 
 <ng-template #fila let-l>
-  <div class="fila lista">
+  <div
+    class="fila lista"
+    [class.elegida]="vista()?.id === l.id"
+    (mouseenter)="ojeada.set(l.id)"
+    (mouseleave)="ojeada.set(null)"
+  >
     <button
       type="button"
       class="desplegar"

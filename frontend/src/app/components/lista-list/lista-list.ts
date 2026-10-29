@@ -5,10 +5,11 @@ import { Lista } from '../../models/lista';
 import { ListaService } from '../../services/lista.service';
 import { AvisosService } from '../../services/avisos.service';
 import { mensajeError } from '../../services/mensaje-error';
+import { Proyector, deLista } from '../proyector/proyector';
 
 @Component({
   selector: 'app-lista-list',
-  imports: [RouterLink, NgTemplateOutlet],
+  imports: [RouterLink, NgTemplateOutlet, Proyector],
   templateUrl: './lista-list.html',
   styleUrl: './lista-list.scss',
 })
@@ -25,12 +26,26 @@ export class ListaList implements OnInit {
   /** Army whose composition is unfolded. */
   protected readonly abierta = signal<number | null>(null);
 
+  /** Army on the projector: the one under the pointer, else the last one opened, else the first. */
+  protected readonly ojeada = signal<number | null>(null);
+  private readonly elegida = signal<number | null>(null);
+  protected readonly vista = computed<Lista | undefined>(() => {
+    const id = this.ojeada() ?? this.elegida();
+    return this.listas().find((l) => l.id === id) ?? this.listas()[0];
+  });
+  protected readonly formacion = computed(() => deLista(this.vista()));
+
   protected alternar(id: number): void {
     this.abierta.update((actual) => (actual === id ? null : id));
+    this.elegida.set(id);
   }
 
   protected unidades(lista: Lista): number {
     return lista.unidades.reduce((total, u) => total + u.cantidad, 0);
+  }
+
+  protected miniaturas(lista: Lista): number {
+    return lista.unidades.reduce((total, u) => total + (u.miniaturas ?? 1) * u.cantidad, 0);
   }
 
   ngOnInit(): void {

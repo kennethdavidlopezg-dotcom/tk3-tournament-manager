@@ -1,25 +1,44 @@
-<header class="cabecera">
-  <div>
-    <h1>Mesa de Guerra</h1>
+<section class="mesa" aria-labelledby="titulo-mesa">
+  <div class="mando">
+    <p class="transmision">+++ Cogitador táctico en línea +++</p>
+    <h1 id="titulo-mesa">Mesa de Guerra</h1>
     <p class="subtitulo">
-      Despliega tus ejércitos sobre la mesa holográfica y disputa batallas tácticas de cinco rondas.
+      Elige los ejércitos, míralos enfrentados en holograma y despliégalos sobre la mesa para una
+      batalla de cinco rondas.
     </p>
   </div>
-</header>
 
-@if (error(); as mensaje) {
-  <div class="aviso aviso-error" role="alert">{{ mensaje }}</div>
-}
+  @if (error(); as mensaje) {
+    <div class="aviso aviso-error" role="alert">{{ mensaje }}</div>
+  }
 
-<section class="pantalla nueva" aria-labelledby="titulo-nueva">
-  <h2 id="titulo-nueva">Batalla de entrenamiento</h2>
   @if (listas().length) {
-    <form (ngSubmit)="entrenar()">
+    <div class="enfrentamiento">
+      <figure class="bando">
+        <app-proyector class="proyector" [unidades]="mio()" />
+        <figcaption>
+          <small>Tu ejército</small>
+          <strong>{{ listaMia()?.nombre }}</strong>
+          <span>{{ listaMia()?.puntos }} puntos</span>
+        </figcaption>
+      </figure>
+      <span class="contra" aria-hidden="true">contra</span>
+      <figure class="bando rival">
+        <app-proyector class="proyector" [unidades]="suyo()" [color]="verde" />
+        <figcaption>
+          <small>{{ contraIa() ? 'La IA del Mechanicus' : 'Segundo jugador' }}</small>
+          <strong>{{ listaRival()?.nombre }}</strong>
+          <span>{{ listaRival()?.puntos }} puntos</span>
+        </figcaption>
+      </figure>
+    </div>
+
+    <form class="consola" (ngSubmit)="entrenar()">
       <label>
         Tu ejército
         <select name="lista" [(ngModel)]="listaId" required>
           @for (l of listas(); track l.id) {
-            <option [ngValue]="l.id">{{ l.nombre }} · {{ l.faccion }} · {{ l.puntos }} pts</option>
+            <option [ngValue]="l.id">{{ l.nombre }}, {{ l.puntos }} pts</option>
           }
         </select>
       </label>
@@ -28,7 +47,7 @@
         <select name="rival" [(ngModel)]="rivalId">
           <option [ngValue]="null">El mismo (espejo)</option>
           @for (l of listas(); track l.id) {
-            <option [ngValue]="l.id">{{ l.nombre }} · {{ l.faccion }}</option>
+            <option [ngValue]="l.id">{{ l.nombre }}, {{ l.puntos }} pts</option>
           }
         </select>
       </label>
@@ -40,17 +59,17 @@
         </select>
       </label>
       <button type="submit" class="boton boton-principal" [disabled]="creando()">
-        {{ creando() ? 'Desplegando…' : 'Desplegar' }}
+        {{ creando() ? 'Desplegando…' : 'Desplegar en la mesa' }}
       </button>
     </form>
-  } @else {
+  } @else if (!cargando()) {
     <p class="subtitulo">
       Necesitas un ejército con unidades. <a routerLink="/listas/nueva">Reúne uno</a>.
     </p>
   }
 </section>
 
-<h2>Mis batallas</h2>
+<h2>Registro de campaña</h2>
 @if (cargando()) {
   <p class="estado" aria-live="polite">Consultando los archivos…</p>
 } @else if (!batallas().length) {

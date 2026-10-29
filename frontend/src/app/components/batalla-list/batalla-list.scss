@@ -1,18 +1,104 @@
-.nueva {
-  margin-bottom: 2rem;
-  padding: 1.25rem 1.5rem;
+// The war table's antechamber: two projectors face each other across a burning seal
+.mesa {
+  margin-bottom: 2.5rem;
+}
 
-  form {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: 1rem;
+.mando {
+  text-align: center;
+
+  h1 {
+    font-size: clamp(3rem, 7vw, 5rem);
   }
+
+  .subtitulo {
+    max-width: 38rem;
+    margin-inline: auto;
+  }
+}
+
+.enfrentamiento {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 1rem;
+  margin: 1.5rem 0;
+}
+
+.bando {
+  margin: 0;
+  text-align: center;
+
+  .proyector {
+    height: 22rem;
+    background: radial-gradient(ellipse at 50% 85%, rgb(232 163 60 / 0.18), transparent 65%);
+  }
+
+  figcaption {
+    display: grid;
+    gap: 0.15rem;
+  }
+
+  small,
+  span {
+    color: var(--muted);
+  }
+
+  strong {
+    font-family: var(--font-display);
+    font-size: 1.6rem;
+    color: var(--oro-vivo);
+    text-shadow: 0 0 18px rgb(232 163 60 / 0.5);
+  }
+
+  &.rival {
+    .proyector {
+      background: radial-gradient(ellipse at 50% 85%, rgb(95 208 138 / 0.18), transparent 65%);
+    }
+
+    strong {
+      color: var(--verde);
+      text-shadow: 0 0 18px rgb(95 208 138 / 0.5);
+    }
+  }
+}
+
+// The seal between the armies pulses like a charging lance
+.contra {
+  display: grid;
+  place-items: center;
+  width: 5rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  color: var(--texto);
+  background: radial-gradient(circle at 35% 30%, #c0392b, var(--rojo) 60%, #3d0b0b);
+  box-shadow:
+    0 0 0 3px rgb(201 161 74 / 0.6),
+    0 0 30px rgb(217 71 58 / 0.6);
+  animation: latido 2.4s ease-in-out infinite;
+}
+
+@keyframes latido {
+  50% {
+    box-shadow:
+      0 0 0 3px rgb(246 196 106 / 0.9),
+      0 0 50px rgb(217 71 58 / 0.9);
+  }
+}
+
+.consola {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 1rem;
 
   label {
     display: grid;
     gap: 0.3rem;
-    flex: 1 1 16rem;
+    flex: 1 1 14rem;
+    max-width: 20rem;
     color: var(--muted);
   }
 }
@@ -93,6 +179,22 @@
 
 .sello {
   justify-self: end;
+}
+
+@media (max-width: 52rem) {
+  .enfrentamiento {
+    grid-template-columns: 1fr;
+  }
+
+  .contra {
+    justify-self: center;
+    width: 3.5rem;
+    font-size: 1rem;
+  }
+
+  .bando .proyector {
+    height: 16rem;
+  }
 }
 
 @media (max-width: 44rem) {
