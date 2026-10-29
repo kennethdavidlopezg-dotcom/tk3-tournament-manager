@@ -17,6 +17,9 @@ if not JWT_SECRET:
 
 DURACION_ACCESO = 3600  # seconds
 DURACION_REFRESCO_DIAS = 30
+# Accounts that administer the app (delete any tournament or battle), from ADMIN_EMAILS
+ADMINS = {e.strip().lower() for e in os.getenv("ADMIN_EMAILS", "").split(",") if e.strip()}
+
 # A refreshed token still works this long, so parallel requests that all got a 401 can refresh at once
 GRACIA_REFRESCO = 10  # seconds
 
@@ -121,4 +124,4 @@ def _usuario(db: Db, usuario_id: str) -> Usuario | None:
         "LEFT JOIN tk3tm_participantes p ON p.usuario_id = u.id WHERE u.id = :id",
         {"id": usuario_id},
     )
-    return Usuario(**fila) if fila else None
+    return Usuario(**fila, es_admin=fila["email"] in ADMINS) if fila else None

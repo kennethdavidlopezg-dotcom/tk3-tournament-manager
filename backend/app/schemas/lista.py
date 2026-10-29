@@ -27,6 +27,7 @@ class EntradaVista(BaseModel):
     nombre: str
     tamano: int
     miniaturas: Optional[int]
+    heridas: int = 1
     cantidad: int
     puntos: int
 

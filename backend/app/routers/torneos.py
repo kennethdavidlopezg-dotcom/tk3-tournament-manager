@@ -34,8 +34,8 @@ def obtener_torneo(torneo_id: int, db: Db = Depends(get_db)):
 
 @router.delete("/{torneo_id}", status_code=204)
 def borrar_torneo(torneo_id: int, db: Db = Depends(get_db), usuario: Usuario = Depends(usuario_actual)):
-    """Eliminar un torneo en cualquier estado, con sus inscripciones, combates y batallas. Solo su creador"""
-    TorneoService.borrar_torneo(db, torneo_id, usuario.id)
+    """Eliminar un torneo en cualquier estado, con sus inscripciones, combates y batallas. Su creador o un administrador"""
+    TorneoService.borrar_torneo(db, torneo_id, usuario)
     # Open pages re-read the tournament, get 404 and leave
     salas_torneos.avisar_cambio(torneo_id)
     return Response(status_code=204)

@@ -3,6 +3,8 @@ export interface Usuario {
   email: string;
   participante_id: number | null;
   nick: string | null;
+  /** May delete any tournament or battle. */
+  es_admin?: boolean;
 }
 
 export interface Sesion {

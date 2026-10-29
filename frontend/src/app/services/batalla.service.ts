@@ -26,6 +26,11 @@ export class BatallaService {
     return this.http.get<BatallaResumen[]>(this.url);
   }
 
+  /** Training battles only. */
+  borrar(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.url}/${id}`);
+  }
+
   entrenar(listaId: number, listaRivalId: number | null, contraIa: boolean): Observable<Batalla> {
     return this.http.post<Batalla>(`${this.url}/entrenamiento`, {
       lista_id: listaId,

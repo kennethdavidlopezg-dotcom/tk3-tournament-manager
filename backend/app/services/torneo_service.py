@@ -58,9 +58,11 @@ class TorneoService:
         return TorneoService.obtener_detalle(db, torneo["id"])
 
     @staticmethod
-    def borrar_torneo(db: Db, torneo_id: int, usuario_id: str) -> None:
-        """The creator deletes a tournament in any state; registrations, fights and their battles cascade."""
-        _exigir_creador(_obtener_torneo(db, torneo_id), usuario_id)
+    def borrar_torneo(db: Db, torneo_id: int, usuario: Usuario) -> None:
+        """Its creator or an admin deletes a tournament in any state; registrations, fights and battles cascade."""
+        torneo = _obtener_torneo(db, torneo_id)
+        if not usuario.es_admin:
+            _exigir_creador(torneo, usuario.id)
         db.ejecutar("DELETE FROM tk3tm_torneos WHERE id = :id", {"id": torneo_id})
 
     @staticmethod
