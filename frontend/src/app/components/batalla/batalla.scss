@@ -585,3 +585,105 @@ app-tablero-3d.esperando {
     stroke: var(--rojo-vivo);
   }
 }
+
+// Fullscreen: the battle fills the screen over the shrine's dark
+:host(:fullscreen) {
+  overflow-y: auto;
+  padding: 1rem 1.5rem;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgb(143 29 29 / 0.25), transparent 60%),
+    var(--fondo);
+}
+
+// Turn banner: a blood-red band sweeps across the table and fades
+.mesa {
+  position: relative;
+}
+
+.anuncio {
+  position: absolute;
+  inset-inline: 0;
+  top: 12rem;
+  z-index: 50;
+  display: grid;
+  justify-items: center;
+  gap: 0.2rem;
+  padding: 1.1rem 1rem 1.3rem;
+  pointer-events: none;
+  text-align: center;
+  background: linear-gradient(90deg, transparent, rgb(60 8 8 / 0.92) 20%, rgb(60 8 8 / 0.92) 80%, transparent);
+  border-block: 1px solid rgb(232 163 60 / 0.7);
+  box-shadow: 0 0 60px rgb(0 0 0 / 0.8);
+  animation: barrido 2.6s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+
+  strong {
+    font-family: var(--font-display, serif);
+    font-size: clamp(2.4rem, 6vw, 4.5rem);
+    line-height: 1;
+    color: #f6c46a;
+    text-shadow: 0 0 24px rgb(232 163 60 / 0.8);
+  }
+
+  &.bando-2 strong {
+    color: #5fd08a;
+    text-shadow: 0 0 24px rgb(95 208 138 / 0.8);
+  }
+}
+
+.anuncio-detalle {
+  letter-spacing: 0.2em;
+  color: #e8dfc8;
+  font-size: 0.9rem;
+}
+
+@keyframes barrido {
+  0% {
+    opacity: 0;
+    transform: scaleY(0.1);
+  }
+  12%,
+  78% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-1rem);
+  }
+}
+
+// The rules manual opens over the table
+.guia {
+  width: min(64rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 3rem);
+  padding: 1.5rem 2rem 2rem;
+  color: var(--texto);
+  background: rgb(12 13 17 / 0.96);
+  border: 1px solid rgb(201 161 74 / 0.45);
+  box-shadow: 0 30px 80px rgb(0 0 0 / 0.9);
+
+  &::backdrop {
+    background: rgb(0 0 0 / 0.65);
+    backdrop-filter: blur(4px);
+  }
+
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1rem;
+  }
+
+  h2 {
+    margin: 0;
+    font-size: 2rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anuncio {
+    animation-duration: 0.01s;
+  }
+}

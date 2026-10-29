@@ -1,0 +1,73 @@
+<p class="lema">
+  Cinco rondas sobre una mesa de hexágonos. Gana quien más puntos de victoria (PV) sume controlando
+  objetivos, o quien barra al enemigo de la mesa.
+</p>
+
+<ol class="pasos">
+  <li>
+    <h3>Despliegue</h3>
+    <p>
+      Los dos ejércitos aparecen solos en sus zonas, en extremos opuestos de la mesa. En el centro
+      brillan cinco objetivos dorados. Las <strong>ruinas</strong> dan cobertura y los
+      <strong>muros</strong> no se pueden cruzar y tapan la línea de visión.
+    </p>
+  </li>
+  <li>
+    <h3>Tu turno</h3>
+    <p>
+      Cada ronda juega primero un bando y luego el otro. En tu turno, pulsa una de tus unidades:
+      cada una puede <strong>mover</strong> una vez y después <strong>atacar</strong> una vez.
+      Cuando hayas dado tus órdenes, pulsa <em>Terminar turno</em>.
+    </p>
+  </li>
+  <li>
+    <h3>Mover</h3>
+    <p>
+      Las casillas iluminadas son las que alcanza la unidad. Al entrar junto a un enemigo se
+      detiene: así se carga. Una unidad trabada puede retirarse, pero pierde su ataque.
+    </p>
+  </li>
+  <li>
+    <h3>Atacar</h3>
+    <p>
+      <strong>Disparar</strong> a un enemigo marcado en alcance y a la vista, si no estás trabado.
+      <strong>Combatir</strong> a un enemigo pegado a ti. Atacan todas las armas de ese tipo que
+      lleguen al objetivo.
+    </p>
+  </li>
+  <li>
+    <h3>Los dados</h3>
+    <p>Cada ataque recorre esta cadena de tiradas de un dado de seis caras:</p>
+    <div class="cadena">
+      <span><b>Impactar</b><small>D6 igual o mayor que la habilidad del arma</small></span>
+      <span><b>Herir</b><small>según Fuerza contra Resistencia</small></span>
+      <span><b>Salvar</b><small>el defensor tira su salvación, empeorada por el FP</small></span>
+      <span><b>Daño</b><small>resta heridas a la miniatura en curso</small></span>
+    </div>
+    <table class="herir">
+      <caption>
+        Tirada para herir
+      </caption>
+      <tbody>
+        @for (h of herir; track h.tirada) {
+          <tr>
+            <th scope="row">{{ h.caso }}</th>
+            <td>{{ h.tirada }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    <p class="nota">
+      Un 1 falla siempre y un 6 acierta siempre. Un objetivo en ruinas mejora en 1 su salvación.
+    </p>
+  </li>
+  <li>
+    <h3>Objetivos y victoria</h3>
+    <p>
+      Controlas un objetivo si tus unidades a un hexágono o menos suman más Control que las del
+      rival. Desde la ronda 2, al terminar tu turno ganas <strong>5 PV</strong> por objetivo
+      controlado, hasta 15 por turno. Tras la ronda 5 gana quien tenga más PV; si un ejército es
+      aniquilado o se rinde, su rival gana al instante.
+    </p>
+  </li>
+</ol>

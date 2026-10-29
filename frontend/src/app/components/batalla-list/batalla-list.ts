@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+﻿import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -8,11 +8,12 @@ import { AvisosService } from '../../services/avisos.service';
 import { BatallaService } from '../../services/batalla.service';
 import { ListaService } from '../../services/lista.service';
 import { mensajeError } from '../../services/mensaje-error';
+import { ComoSeJuega } from '../como-se-juega/como-se-juega';
 import { Proyector, deLista } from '../proyector/proyector';
 
 @Component({
   selector: 'app-batalla-list',
-  imports: [DatePipe, FormsModule, RouterLink, Proyector],
+  imports: [DatePipe, FormsModule, RouterLink, Proyector, ComoSeJuega],
   templateUrl: './batalla-list.html',
   styleUrl: './batalla-list.scss',
 })

@@ -69,7 +69,22 @@
     </section>
   }
 
+  <dialog #guia class="guia" aria-labelledby="titulo-guia" (click)="$event.target === guia && cerrarGuia()">
+    <header>
+      <h2 id="titulo-guia">Cómo se juega</h2>
+      <button type="button" class="boton boton-secundario" (click)="cerrarGuia()">Volver a la mesa</button>
+    </header>
+    <app-como-se-juega />
+  </dialog>
+
   <div class="mesa">
+    @if (anuncio(); as a) {
+      <div class="anuncio" [class.bando-2]="a.bando === 2" role="status">
+        <span class="anuncio-detalle">+++ {{ a.detalle }} +++</span>
+        <strong>{{ a.titulo }}</strong>
+      </div>
+    }
+
     @if (vista3d()) {
       <app-tablero-3d
         [class.esperando]="enviando()"
@@ -207,6 +222,10 @@
         <button type="button" class="boton boton-secundario" (click)="cambiarVista()" [attr.aria-pressed]="vista3d()">
           {{ vista3d() ? 'Vista plana' : 'Vista 3D' }}
         </button>
+        <button type="button" class="boton boton-secundario" (click)="alternarPantallaCompleta()" [attr.aria-pressed]="pantallaCompleta()">
+          {{ pantallaCompleta() ? 'Salir de pantalla completa' : 'Pantalla completa' }}
+        </button>
+        <button type="button" class="boton boton-secundario" (click)="abrirGuia()">Cómo se juega</button>
         <label>
           <span>{{ sonido.volumen() ? 'Sonido' : 'Silencio' }}</span>
           <input type="range" min="0" max="1" step="0.1" [value]="sonido.volumen()" (input)="cambiarVolumen($event)" />
