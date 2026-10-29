@@ -58,6 +58,12 @@ class TorneoService:
         return TorneoService.obtener_detalle(db, torneo["id"])
 
     @staticmethod
+    def borrar_torneo(db: Db, torneo_id: int, usuario_id: str) -> None:
+        """The creator deletes a tournament in any state; registrations, fights and their battles cascade."""
+        _exigir_creador(_obtener_torneo(db, torneo_id), usuario_id)
+        db.ejecutar("DELETE FROM tk3tm_torneos WHERE id = :id", {"id": torneo_id})
+
+    @staticmethod
     def listar_torneos(db: Db) -> list[dict]:
         torneos = db.todos("SELECT * FROM tk3tm_torneos ORDER BY fecha_creacion DESC")
         inscritos = Counter(i["torneo_id"] for i in db.todos("SELECT torneo_id FROM tk3tm_participante_torneo"))

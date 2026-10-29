@@ -42,6 +42,11 @@ export class TorneoService {
     return this.http.post<TorneoDetalle>(this.url, datos);
   }
 
+  /** Creator only, in any state. */
+  borrar(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.url}/${id}`);
+  }
+
   inscribirse(id: number, listaId: number): Observable<TorneoDetalle> {
     return this.http.post<TorneoDetalle>(`${this.url}/${id}/inscripcion`, { lista_id: listaId });
   }

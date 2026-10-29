@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, Response, WebSocket, WebSocketDisconnect
 
 from app.auth import usuario_actual
 from app.database import Db, get_db
@@ -30,6 +30,15 @@ def crear_torneo(
 def obtener_torneo(torneo_id: int, db: Db = Depends(get_db)):
     """Detalle de un torneo con participantes, sus listas y combates"""
     return TorneoService.obtener_detalle(db, torneo_id)
+
+
+@router.delete("/{torneo_id}", status_code=204)
+def borrar_torneo(torneo_id: int, db: Db = Depends(get_db), usuario: Usuario = Depends(usuario_actual)):
+    """Eliminar un torneo en cualquier estado, con sus inscripciones, combates y batallas. Solo su creador"""
+    TorneoService.borrar_torneo(db, torneo_id, usuario.id)
+    # Open pages re-read the tournament, get 404 and leave
+    salas_torneos.avisar_cambio(torneo_id)
+    return Response(status_code=204)
 
 
 @router.post("/{torneo_id}/inscripcion", response_model=TorneoDetalle)
