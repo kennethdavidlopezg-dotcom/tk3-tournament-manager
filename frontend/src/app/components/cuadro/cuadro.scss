@@ -42,13 +42,20 @@ $paso: 0.35s;
   display: flex;
   flex-direction: column;
   background: linear-gradient(180deg, rgb(255 255 255 / 0.04), transparent 50%), var(--panel);
-  box-shadow: inset 3px 0 0 var(--borde);
+  backdrop-filter: var(--desenfoque);
+  border-radius: var(--radio-control);
+  overflow: hidden;
+  box-shadow:
+    inset 3px 0 0 var(--borde),
+    inset 0 0 0 1px var(--borde);
   animation: forjar 0.5s ease-out both;
   animation-delay: calc(var(--i) * #{$paso} + 0.1s);
 
   // Still being fought: a slow ember along the left edge
   &.abierto {
-    box-shadow: inset 3px 0 0 var(--oro);
+    box-shadow:
+      inset 3px 0 0 var(--oro),
+      inset 0 0 0 1px var(--borde);
     animation:
       forjar 0.5s ease-out both,
       brasa 2.4s ease-in-out infinite;
@@ -150,7 +157,7 @@ $paso: 0.35s;
 }
 
 .ganador {
-  background: linear-gradient(90deg, rgb(184 145 58 / 0.22), transparent);
+  background: linear-gradient(90deg, rgb(232 163 60 / 0.2), transparent);
 
   .nick {
     color: var(--oro-vivo);
@@ -159,12 +166,11 @@ $paso: 0.35s;
 
 // Small seal next to the winner; the word is for screen readers only
 .victoria {
-  &::before {
-    width: 1.5rem;
-    height: 1.5rem;
-    font-size: 0.75rem;
-    animation-delay: calc(var(--i) * #{$paso} + 0.6s);
-  }
+  padding: 0;
+  background: none;
+  border: 0;
+
+  animation-delay: calc(var(--i) * #{$paso} + 0.6s);
 
   span {
     position: absolute;

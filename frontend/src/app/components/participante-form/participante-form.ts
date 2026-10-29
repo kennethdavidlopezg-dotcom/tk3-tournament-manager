@@ -2,6 +2,7 @@ import { Component, OnInit, computed, inject, input, signal } from '@angular/cor
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ParticipanteService } from '../../services/participante.service';
+import { AvisosService } from '../../services/avisos.service';
 import { mensajeError } from '../../services/mensaje-error';
 import { ParticipanteLogo } from '../participante-logo/participante-logo';
 
@@ -15,6 +16,7 @@ const MAX_LOGO_KB = 200;
   styleUrl: './participante-form.scss',
 })
 export class ParticipanteForm implements OnInit {
+  private readonly avisos = inject(AvisosService);
   private readonly service = inject(ParticipanteService);
   private readonly router = inject(Router);
 
@@ -88,7 +90,10 @@ export class ParticipanteForm implements OnInit {
     this.guardando.set(true);
     this.error.set(null);
     peticion.subscribe({
-      next: () => this.router.navigate(['/participantes']),
+      next: () => {
+        this.avisos.hecho(id === undefined ? 'Jugador creado' : 'Jugador guardado');
+        this.router.navigate(['/participantes']);
+      },
       error: (err) => {
         this.error.set(mensajeError(err));
         this.guardando.set(false);

@@ -6,6 +6,7 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { Router, RouterLink } from '@angular/router';
 import { Edicion, Faccion, ListaInput, TAMANOS_BATALLA, Unidad } from '../../models/lista';
 import { ListaService } from '../../services/lista.service';
+import { AvisosService } from '../../services/avisos.service';
 import { mensajeError } from '../../services/mensaje-error';
 
 interface Entrada {
@@ -23,6 +24,7 @@ const EDICION: Edicion = '10e';
   styleUrl: './lista-form.scss',
 })
 export class ListaForm implements OnInit {
+  private readonly avisos = inject(AvisosService);
   private readonly service = inject(ListaService);
   private readonly router = inject(Router);
 
@@ -163,7 +165,10 @@ export class ListaForm implements OnInit {
     };
     const id = Number(this.id());
     (id ? this.service.actualizar(id, datos) : this.service.crear(datos)).subscribe({
-      next: () => this.router.navigate(['/listas']),
+      next: () => {
+        this.avisos.hecho(id ? 'Ejército guardado' : 'Ejército reunido');
+        this.router.navigate(['/listas']);
+      },
       error: (err) => {
         this.error.set(mensajeError(err));
         this.guardando.set(false);

@@ -1,29 +1,29 @@
-// Imperial gothic: blackened steel plates, aged gold for what matters,
-// red wax purity seals for states. One family for titles, one for reading.
+@use 'styles/mesa-clasica';
+
+// Command deck: frosted-glass screens floating over a dark hex field, lit by the same
+// amber and green the battle holograms use. The battle page keeps its own look
+// (styles/_mesa-clasica.scss), so everything below stops at <app-batalla>.
 :root {
-  --fondo: #1c1d22; // blackened steel
-  --panel: #26272e; // iron plate
-  --panel-alto: #31323a;
-  --borde: #4a4a52; // riveted edge
-  --texto: #d9cfb8; // bone
-  --muted: #9a917e;
-  --oro: #b8913a; // aged gold
-  --oro-vivo: #d9b25a;
-  --rojo: #8f1d1d; // seal wax
-  --rojo-vivo: #c0392b;
-  --font-display: 'Grenze Gotisch', 'Times New Roman', serif;
-  --font-body: 'Alegreya Sans', system-ui, sans-serif;
-  // Chamfered corners shared by every plate and button
-  --chaflan: polygon(
-    0.6rem 0,
-    calc(100% - 0.6rem) 0,
-    100% 0.6rem,
-    100% calc(100% - 0.6rem),
-    calc(100% - 0.6rem) 100%,
-    0.6rem 100%,
-    0 calc(100% - 0.6rem),
-    0 0.6rem
-  );
+  --fondo: #0a0f17; // deep field
+  --panel: rgb(20 28 41 / 0.62); // glass
+  --panel-alto: rgb(34 46 64 / 0.72);
+  --borde: rgb(170 200 235 / 0.16); // glass edge
+  --borde-fuerte: rgb(170 200 235 / 0.3);
+  --texto: #e4ebf3;
+  --muted: #8e9bad;
+  --oro: #e8a33c; // hologram amber (player)
+  --oro-vivo: #f5bd5f;
+  --verde: #5fd08a; // hologram green (confirmations)
+  --rojo: #b8443a;
+  --rojo-vivo: #ef6a5b;
+  --font-display: 'Saira Semi Condensed', 'Arial Narrow', sans-serif;
+  --font-body: 'Atkinson Hyperlegible', system-ui, sans-serif;
+  --radio: 1.1rem; // screens
+  --radio-control: 0.65rem; // buttons, fields
+  --desenfoque: blur(18px) saturate(140%);
+  --sombra: 0 18px 40px -18px rgb(0 0 0 / 0.75);
+  // Legacy shape hook for component styles: chamfered plates become rounded glass
+  --chaflan: inset(0 round var(--radio-control));
   color-scheme: dark;
 }
 
@@ -38,374 +38,433 @@ body {
   min-height: 100vh;
   color: var(--texto);
   font-family: var(--font-body);
-  font-size: 1.125rem;
-  line-height: 1.55;
+  font-size: 1.0625rem;
+  line-height: 1.6;
   background-color: var(--fondo);
-  // Brushed steel: a faint vertical grain under a candle-lit vignette
+  // Two projector lights and a faint hex grid, the same lattice as the war table
   background-image:
-    radial-gradient(ellipse at 50% -10%, rgb(184 145 58 / 0.12), transparent 60%),
-    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.012) 0 1px, transparent 1px 4px);
+    radial-gradient(60rem 40rem at 8% -10%, rgb(232 163 60 / 0.16), transparent 70%),
+    radial-gradient(50rem 40rem at 100% 110%, rgb(95 208 138 / 0.1), transparent 70%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='97'%3E%3Cpath d='M28 0l28 16v32L28 64 0 48V16zM28 64v33' fill='none' stroke='%23a9c4e6' stroke-opacity='.05'/%3E%3C/svg%3E");
   background-attachment: fixed;
 }
 
-h1,
-h2,
-h3 {
-  font-family: var(--font-display);
-  font-weight: 700;
-  letter-spacing: 0.01em;
-  color: var(--texto);
-}
-
-h1 {
-  font-size: clamp(2.4rem, 6vw, 3.6rem);
-  line-height: 1;
-  margin: 0 0 0.5rem;
-  text-shadow: 0 2px 0 #000;
-}
-
-h2 {
-  font-size: 1.6rem;
-  line-height: 1.1;
-  margin: 0 0 1rem;
-}
-
-a {
-  color: var(--oro-vivo);
-  text-underline-offset: 0.2em;
-}
-
-:focus-visible {
-  outline: 2px solid var(--oro-vivo);
-  outline-offset: 3px;
-}
-
-// Page header shared by list views
-.cabecera {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 2rem;
-  padding-bottom: 1.25rem;
-  // A gold rule that fades at both ends, like gilt on a cathedral beam
-  border-bottom: 1px solid;
-  border-image: linear-gradient(90deg, transparent, var(--oro), transparent) 1;
-}
-
-.subtitulo {
-  margin: 0;
-  color: var(--muted);
-  max-width: 60ch;
-}
-
-// Iron plate: the container for anything that stands on its own
-.placa {
-  position: relative;
-  padding: 1.25rem 1.5rem;
-  background: linear-gradient(180deg, rgb(255 255 255 / 0.04), transparent 40%), var(--panel);
-  clip-path: var(--chaflan);
-
-  // Four rivets, one per corner
-  &::before {
-    content: '';
-    position: absolute;
-    inset: 0.45rem;
-    pointer-events: none;
-    background:
-      radial-gradient(circle at 0.2rem 0.2rem, var(--borde) 0.15rem, transparent 0.17rem) top left,
-      radial-gradient(
-          circle at calc(100% - 0.2rem) 0.2rem,
-          var(--borde) 0.15rem,
-          transparent 0.17rem
-        )
-        top right,
-      radial-gradient(
-          circle at 0.2rem calc(100% - 0.2rem),
-          var(--borde) 0.15rem,
-          transparent 0.17rem
-        )
-        bottom left,
-      radial-gradient(
-          circle at calc(100% - 0.2rem) calc(100% - 0.2rem),
-          var(--borde) 0.15rem,
-          transparent 0.17rem
-        )
-        bottom right;
-    background-repeat: no-repeat;
-  }
-}
-
-.boton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-  font: inherit;
-  font-weight: 700;
-  font-size: 1rem;
-  padding: 0.6rem 1.4rem;
-  border: 0;
-  text-decoration: none;
-  cursor: pointer;
-  white-space: nowrap;
-  clip-path: var(--chaflan);
-  transition:
-    filter 0.15s,
-    transform 0.1s;
-
-  &:active:not(:disabled) {
-    transform: translateY(1px);
-  }
-
-  &:disabled {
-    opacity: 0.5;
-    cursor: progress;
-  }
-}
-
-// Gilded: the one action that moves the page forward
-.boton-principal {
-  color: #1a1408;
-  background: linear-gradient(180deg, var(--oro-vivo), var(--oro) 55%, #8a6a24);
-  text-shadow: 0 1px 0 rgb(255 255 255 / 0.25);
-
-  &:hover:not(:disabled) {
-    filter: brightness(1.12);
-  }
-}
-
-.boton-secundario {
-  color: var(--texto);
-  background: var(--panel-alto);
-  box-shadow: inset 0 0 0 1px var(--borde);
-
-  &:hover:not(:disabled) {
-    background: #3b3c45;
-  }
-}
-
-.boton-peligro {
-  color: #f1d6cf;
-  background: var(--rojo);
-
-  &:hover:not(:disabled) {
-    filter: brightness(1.2);
-  }
-}
-
-// Purity seal: a red wax disc stamped with a cross. Only for states.
-.sello {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-weight: 700;
-  font-size: 0.9rem;
-  color: var(--texto);
-  white-space: nowrap;
-
-  &::before {
-    content: '✠';
-    display: grid;
-    place-items: center;
-    width: 1.9rem;
-    height: 1.9rem;
-    flex-shrink: 0;
-    font-size: 0.95rem;
-    color: #f0c9b8;
-    background: radial-gradient(circle at 35% 30%, var(--rojo-vivo), var(--rojo) 60%, #4d0c0c);
-    border-radius: 50% 46% 52% 48%;
-    box-shadow:
-      0 0 0 2px #5c1010,
-      0 2px 4px rgb(0 0 0 / 0.6);
-  }
-
-  // Waiting states: gold wax instead of red
-  &.oro::before {
-    color: #2a1f08;
-    background: radial-gradient(circle at 35% 30%, var(--oro-vivo), var(--oro) 60%, #5e4616);
-    box-shadow:
-      0 0 0 2px #5e4616,
-      0 2px 4px rgb(0 0 0 / 0.6);
-  }
-
-  // Not sealed yet: an empty ring
-  &.vacio::before {
-    content: '';
-    background: none;
-    box-shadow: inset 0 0 0 2px var(--borde);
-  }
-
-  // Pressed into place when it appears after an action
-  &.estampar::before {
-    animation: estampar 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) both;
-  }
-}
-
-@keyframes estampar {
-  from {
-    transform: scale(2.2) rotate(-25deg);
-    opacity: 0;
-  }
-}
-
-.aviso {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0.8rem 1.25rem;
-  margin-bottom: 1.5rem;
-  background: var(--panel);
-  clip-path: var(--chaflan);
-}
-
-.aviso-error {
-  background: linear-gradient(90deg, rgb(143 29 29 / 0.55), var(--panel) 70%);
-}
-
-.estado {
-  padding: 3rem 1rem;
-  text-align: center;
-  color: var(--muted);
-
-  p {
-    margin: 0 0 1rem;
-  }
-}
-
-// Forms
-.volver {
-  display: inline-block;
-  margin-bottom: 1rem;
-  color: var(--muted);
-  text-decoration: none;
-
-  &::before {
-    content: '‹ ';
-  }
-
-  &:hover {
+@scope (:root) to (app-batalla) {
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-weight: 600;
     color: var(--texto);
   }
-}
 
-.formulario {
-  margin-top: 1.5rem;
-  display: flex;
-  flex-direction: column;
-  gap: 1.75rem;
-  max-width: 48rem;
-}
-
-.campo {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-
-  label,
-  legend {
-    font-weight: 700;
-  }
-}
-
-input:not([type='checkbox'], [type='radio']),
-select,
-textarea {
-  font: inherit;
-  color: var(--texto);
-  background: #15161a;
-  border: 0;
-  box-shadow:
-    inset 0 2px 4px rgb(0 0 0 / 0.6),
-    inset 0 0 0 1px var(--borde);
-  padding: 0.6rem 0.8rem;
-
-  &:focus {
-    outline: 2px solid var(--oro);
-    outline-offset: 0;
+  h1 {
+    font-size: clamp(2.2rem, 5vw, 3.2rem);
+    line-height: 1.05;
+    letter-spacing: -0.01em;
+    margin: 0 0 0.5rem;
   }
 
-  &.ng-touched.ng-invalid {
-    box-shadow:
-      inset 0 2px 4px rgb(0 0 0 / 0.6),
-      inset 0 0 0 1px var(--rojo-vivo);
-  }
-}
-
-// Fixed choices (battle size, seats) as engraved plates instead of free numbers
-.opciones {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-  margin: 0;
-  padding: 0;
-  border: 0;
-
-  legend {
-    margin-bottom: 0.6rem;
-    font-weight: 700;
+  h2 {
+    font-size: 1.45rem;
+    line-height: 1.2;
+    margin: 0 0 1rem;
   }
 
-  label {
+  a {
+    color: var(--oro-vivo);
+    text-underline-offset: 0.2em;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--oro-vivo);
+    outline-offset: 3px;
+  }
+
+  // Page header shared by list views
+  .cabecera {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 2rem;
+  }
+
+  .subtitulo {
+    margin: 0;
+    color: var(--muted);
+    max-width: 60ch;
+  }
+
+  // A floating screen: frosted glass with the projector's lit top edge
+  .placa {
     position: relative;
+    padding: 1.25rem 1.5rem;
+    background: linear-gradient(180deg, rgb(255 255 255 / 0.05), transparent 45%), var(--panel);
+    backdrop-filter: var(--desenfoque);
+    border: 1px solid var(--borde);
+    border-radius: var(--radio);
+    box-shadow: var(--sombra);
+
+    &::before {
+      content: '';
+      position: absolute;
+      top: -1px;
+      left: 1.25rem;
+      right: 1.25rem;
+      height: 1px;
+      pointer-events: none;
+      background: linear-gradient(90deg, transparent, rgb(245 189 95 / 0.7), transparent);
+    }
+  }
+
+  .boton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    font: inherit;
+    font-weight: 700;
+    font-size: 1rem;
+    padding: 0.6rem 1.3rem;
+    border: 1px solid transparent;
+    border-radius: var(--radio-control);
+    text-decoration: none;
+    cursor: pointer;
+    white-space: nowrap;
+    transition:
+      background-color 0.15s,
+      border-color 0.15s,
+      box-shadow 0.2s,
+      transform 0.1s;
+
+    &:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: progress;
+    }
+  }
+
+  // The one action that moves the page forward
+  .boton-principal {
+    color: #1d1405;
+    background: var(--oro);
+    box-shadow: 0 0 0 0 rgb(232 163 60 / 0);
+
+    &:hover:not(:disabled) {
+      background: var(--oro-vivo);
+      box-shadow: 0 0 22px -4px rgb(232 163 60 / 0.7);
+    }
+  }
+
+  .boton-secundario {
+    color: var(--texto);
+    background: rgb(255 255 255 / 0.05);
+    border-color: var(--borde-fuerte);
+    backdrop-filter: var(--desenfoque);
+
+    &:hover:not(:disabled) {
+      background: rgb(255 255 255 / 0.1);
+    }
+  }
+
+  .boton-peligro {
+    color: #ffe1dc;
+    background: rgb(184 68 58 / 0.25);
+    border-color: rgb(239 106 91 / 0.55);
+
+    &:hover:not(:disabled) {
+      background: rgb(184 68 58 / 0.45);
+    }
+  }
+
+  // Status pill: a lit dot (amber waiting, green done, hollow not yet)
+  .sello {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: fit-content;
+    padding: 0.2rem 0.75rem 0.2rem 0.6rem;
+    font-weight: 700;
+    font-size: 0.9rem;
+    color: var(--texto);
+    white-space: nowrap;
+    background: rgb(95 208 138 / 0.1);
+    border: 1px solid rgb(95 208 138 / 0.35);
+    border-radius: 999px;
+
+    &::before {
+      content: '';
+      width: 0.55rem;
+      height: 0.55rem;
+      flex-shrink: 0;
+      border-radius: 50%;
+      background: var(--verde);
+      box-shadow: 0 0 8px var(--verde);
+    }
+
+    &.oro {
+      background: rgb(232 163 60 / 0.1);
+      border-color: rgb(232 163 60 / 0.4);
+
+      &::before {
+        background: var(--oro);
+        box-shadow: 0 0 8px var(--oro);
+      }
+    }
+
+    &.vacio {
+      background: transparent;
+      border-color: var(--borde-fuerte);
+
+      &::before {
+        background: none;
+        box-shadow: inset 0 0 0 1.5px var(--muted);
+      }
+    }
+
+    // Appears after an action: the pill locks in
+    &.estampar {
+      animation: fijar 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+    }
+  }
+
+  .aviso {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.8rem 1.25rem;
+    margin-bottom: 1.5rem;
+    background: var(--panel);
+    backdrop-filter: var(--desenfoque);
+    border: 1px solid var(--borde);
+    border-radius: var(--radio-control);
+    animation: aparecer 0.25s ease-out both;
+  }
+
+  .aviso-error {
+    border-color: rgb(239 106 91 / 0.5);
+    background: linear-gradient(90deg, rgb(184 68 58 / 0.3), transparent 70%), var(--panel);
+  }
+
+  .estado {
+    padding: 3rem 1rem;
+    text-align: center;
+    color: var(--muted);
+
+    p {
+      margin: 0 0 1rem;
+    }
+  }
+
+  // Loading: a hologram scanning in above the message
+  p.estado[aria-live] {
     display: flex;
     flex-direction: column;
-    min-width: 8.5rem;
-    padding: 0.7rem 1rem;
-    cursor: pointer;
-    background: var(--panel);
-    clip-path: var(--chaflan);
-    box-shadow: inset 0 0 0 1px var(--borde);
-    transition: background 0.15s;
+    align-items: center;
+    gap: 1rem;
+
+    &::before {
+      content: '';
+      width: 3rem;
+      height: 3rem;
+      border-radius: 50%;
+      border: 2px solid rgb(232 163 60 / 0.15);
+      border-top-color: var(--oro);
+      box-shadow: 0 0 18px -2px rgb(232 163 60 / 0.5);
+      animation: girar 0.9s linear infinite;
+    }
+  }
+
+  .volver {
+    display: inline-block;
+    margin-bottom: 1rem;
+    color: var(--muted);
+    text-decoration: none;
+
+    &::before {
+      content: '‹ ';
+    }
 
     &:hover {
-      background: var(--panel-alto);
-    }
-
-    &:has(input:checked) {
-      background: linear-gradient(180deg, rgb(217 178 90 / 0.25), rgb(184 145 58 / 0.08));
-      box-shadow: inset 0 0 0 2px var(--oro);
-    }
-
-    &:has(input:focus-visible) {
-      outline: 2px solid var(--oro-vivo);
-      outline-offset: 2px;
+      color: var(--texto);
     }
   }
 
-  input {
-    position: absolute;
+  // Forms
+  .formulario {
+    margin-top: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.75rem;
+    max-width: 48rem;
+  }
+
+  .campo {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+
+    label,
+    legend {
+      font-weight: 700;
+    }
+  }
+
+  input:not([type='checkbox'], [type='radio']),
+  select,
+  textarea {
+    font: inherit;
+    color: var(--texto);
+    background: rgb(5 9 15 / 0.55);
+    border: 1px solid var(--borde);
+    border-radius: var(--radio-control);
+    padding: 0.6rem 0.8rem;
+    transition:
+      border-color 0.15s,
+      box-shadow 0.15s;
+
+    &:focus {
+      outline: none;
+      border-color: var(--oro);
+      box-shadow: 0 0 0 3px rgb(232 163 60 / 0.2);
+    }
+
+    &.ng-touched.ng-invalid {
+      border-color: var(--rojo-vivo);
+    }
+  }
+
+  // Fixed choices (battle size, seats) as selectable glass tiles
+  .opciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+
+    legend {
+      margin-bottom: 0.6rem;
+      font-weight: 700;
+    }
+
+    label {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      min-width: 8.5rem;
+      padding: 0.7rem 1rem;
+      cursor: pointer;
+      background: var(--panel);
+      backdrop-filter: var(--desenfoque);
+      border: 1px solid var(--borde);
+      border-radius: var(--radio-control);
+      transition:
+        background 0.15s,
+        border-color 0.15s,
+        box-shadow 0.2s;
+
+      &:hover {
+        background: var(--panel-alto);
+      }
+
+      &:has(input:checked) {
+        background: linear-gradient(180deg, rgb(232 163 60 / 0.2), rgb(232 163 60 / 0.05));
+        border-color: var(--oro);
+        box-shadow: 0 0 20px -6px rgb(232 163 60 / 0.6);
+      }
+
+      &:has(input:focus-visible) {
+        outline: 2px solid var(--oro-vivo);
+        outline-offset: 2px;
+      }
+    }
+
+    input {
+      position: absolute;
+      opacity: 0;
+    }
+
+    strong {
+      font-family: var(--font-display);
+      font-size: 1.3rem;
+      line-height: 1.1;
+    }
+
+    small {
+      color: var(--muted);
+    }
+  }
+
+  .error-campo {
+    flex-basis: 100%;
+    margin: 0;
+    font-size: 0.95rem;
+    color: var(--rojo-vivo);
+  }
+
+  .pie {
+    display: flex;
+    gap: 0.75rem;
+  }
+}
+
+@keyframes fijar {
+  from {
+    transform: scale(1.35);
     opacity: 0;
-  }
-
-  strong {
-    font-family: var(--font-display);
-    font-size: 1.3rem;
-    line-height: 1.1;
-  }
-
-  small {
-    color: var(--muted);
+    filter: blur(4px);
   }
 }
 
-.error-campo {
-  flex-basis: 100%;
-  margin: 0;
-  font-size: 0.95rem;
-  color: #e08a7f;
+@keyframes aparecer {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
 }
 
-.pie {
-  display: flex;
-  gap: 0.75rem;
+@keyframes girar {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+// Page changes: the old screen dissolves and the new one projects in
+::view-transition-old(root) {
+  animation: 0.18s ease-in both proyectar-salida;
+}
+
+::view-transition-new(root) {
+  animation: 0.32s cubic-bezier(0.2, 0.8, 0.3, 1) both proyectar-entrada;
+}
+
+@keyframes proyectar-salida {
+  to {
+    opacity: 0;
+    filter: blur(6px);
+  }
+}
+
+@keyframes proyectar-entrada {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.99);
+    filter: blur(8px);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *,
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
     transition: none !important;
     animation: none !important;
   }

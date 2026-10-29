@@ -4,6 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 import { TAMANOS_BATALLA } from '../../models/lista';
 import { Formato } from '../../models/torneo';
 import { TorneoService } from '../../services/torneo.service';
+import { AvisosService } from '../../services/avisos.service';
 import { mensajeError } from '../../services/mensaje-error';
 
 @Component({
@@ -13,6 +14,7 @@ import { mensajeError } from '../../services/mensaje-error';
   styleUrl: './torneo-form.scss',
 })
 export class TorneoForm {
+  private readonly avisos = inject(AvisosService);
   private readonly torneoService = inject(TorneoService);
   private readonly router = inject(Router);
 
@@ -49,12 +51,17 @@ export class TorneoForm {
         limite_puntos: Number(valores.limite_puntos),
         max_jugadores: Number(valores.max_jugadores),
         num_rondas:
-          valores.formato === 'suizo' && Number(valores.num_rondas) ? Number(valores.num_rondas) : null,
+          valores.formato === 'suizo' && Number(valores.num_rondas)
+            ? Number(valores.num_rondas)
+            : null,
         fecha_inicio: valores.fecha_inicio || null,
         participante_ids: [],
       })
       .subscribe({
-        next: (torneo) => this.router.navigate(['/torneos', torneo.id]),
+        next: (torneo) => {
+          this.avisos.hecho('Torneo convocado');
+          this.router.navigate(['/torneos', torneo.id]);
+        },
         error: (err) => {
           this.error.set(mensajeError(err));
           this.guardando.set(false);

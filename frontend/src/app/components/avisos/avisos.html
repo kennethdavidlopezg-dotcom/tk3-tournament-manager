@@ -1,0 +1,41 @@
+<ol class="avisos" aria-live="polite">
+  @for (a of avisos.avisos(); track a.id) {
+    <li class="aviso-hecho">
+      <svg class="check" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="10" />
+        <path d="M7 12.5l3.2 3.2L17 9" />
+      </svg>
+      <span>{{ a.texto }}</span>
+      <button type="button" class="cerrar" aria-label="Cerrar aviso" (click)="avisos.cerrar(a.id)">
+        ×
+      </button>
+    </li>
+  }
+</ol>
+
+<dialog
+  #dialogo
+  class="pregunta"
+  aria-labelledby="titulo-pregunta"
+  (cancel)="$event.preventDefault(); cancelar()"
+  (click)="fuera($event)"
+>
+  @if (avisos.pregunta(); as p) {
+    <h2 id="titulo-pregunta">{{ p.titulo }}</h2>
+    <p>{{ p.texto }}</p>
+    <div class="acciones">
+      <button type="button" class="boton boton-secundario" (click)="p.responder(false)">
+        Cancelar
+      </button>
+      <button
+        type="button"
+        class="boton"
+        [class.boton-peligro]="p.peligro"
+        [class.boton-principal]="!p.peligro"
+        (click)="p.responder(true)"
+      >
+        {{ p.accion }}
+      </button>
+    </div>
+  }
+</dialog>

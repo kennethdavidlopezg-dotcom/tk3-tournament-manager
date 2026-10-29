@@ -2,6 +2,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Lista } from '../../models/lista';
 import { ListaService } from '../../services/lista.service';
+import { AvisosService } from '../../services/avisos.service';
 import { mensajeError } from '../../services/mensaje-error';
 
 @Component({
@@ -11,6 +12,7 @@ import { mensajeError } from '../../services/mensaje-error';
   styleUrl: './lista-list.scss',
 })
 export class ListaList implements OnInit {
+  private readonly avisos = inject(AvisosService);
   private readonly service = inject(ListaService);
 
   protected readonly listas = signal<Lista[]>([]);
@@ -42,12 +44,21 @@ export class ListaList implements OnInit {
     });
   }
 
-  protected borrar(lista: Lista): void {
-    if (!confirm(`¿Disolver el ejército "${lista.nombre}"? No se puede deshacer.`)) {
+  protected async borrar(lista: Lista): Promise<void> {
+    if (
+      !(await this.avisos.confirmar(
+        `¿Disolver «${lista.nombre}»?`,
+        'El ejército se borra para siempre.',
+        'Disolver ejército',
+      ))
+    ) {
       return;
     }
     this.service.borrar(lista.id).subscribe({
-      next: () => this.listas.update((ls) => ls.filter((l) => l.id !== lista.id)),
+      next: () => {
+        this.listas.update((ls) => ls.filter((l) => l.id !== lista.id));
+        this.avisos.hecho('Ejército disuelto');
+      },
       error: (err) => this.error.set(mensajeError(err)),
     });
   }
