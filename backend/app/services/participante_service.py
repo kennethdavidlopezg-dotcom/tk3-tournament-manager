@@ -64,8 +64,16 @@ class ParticipanteService:
 
     @staticmethod
     def eliminar_participante(db: Db, participante_id: int) -> bool:
-        if not ParticipanteService.obtener_participante(db, participante_id):
+        participante = ParticipanteService.obtener_participante(db, participante_id)
+        if not participante:
             return False
+        # The account's own player: its battles, lists and session all hang from it
+        if participante["usuario_id"] is not None:
+            raise Conflicto("No se puede eliminar el jugador de una cuenta. Desactívalo en su lugar.")
+        if db.uno(
+            "SELECT id FROM tk3tm_batalla_bandos WHERE participante_id = :id LIMIT 1", {"id": participante_id}
+        ):
+            raise Conflicto("No se puede eliminar: el jugador tiene batallas en la Mesa de Guerra.")
         # Deleting would break the tournament history of their fights
         if db.uno(
             "SELECT id FROM tk3tm_participante_torneo WHERE participante_id = :id LIMIT 1", {"id": participante_id}

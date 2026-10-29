@@ -1,3 +1,7 @@
+import pytest
+
+from app.services.errores import Conflicto
+from app.services.participante_service import ParticipanteService
 from app.services.permisos import lados_controlados, puede_editar_participante
 
 
@@ -27,3 +31,38 @@ def test_participante_local_lo_edita_cualquiera():
 
 def test_participante_ajeno_no_se_edita():
     assert puede_editar_participante("u1", {"usuario_id": "u2"}) is False
+
+
+class DbJugador:
+    def __init__(self, participante, referencias=()):
+        self.participante = participante
+        self.referencias = referencias
+        self.borrado = False
+
+    def uno(self, sql, params=None):
+        if "FROM tk3tm_participantes" in sql:
+            return self.participante
+        return {"id": 1} if any(t in sql for t in self.referencias) else None
+
+    def ejecutar(self, sql, params=None):
+        self.borrado = True
+
+
+def test_el_jugador_de_una_cuenta_no_se_borra():
+    db = DbJugador({"id": 1, "usuario_id": "u1"})
+    with pytest.raises(Conflicto):
+        ParticipanteService.eliminar_participante(db, 1)
+    assert not db.borrado
+
+
+@pytest.mark.parametrize("tabla", ["tk3tm_participante_torneo", "tk3tm_batalla_bandos"])
+def test_un_jugador_con_historial_no_se_borra(tabla):
+    db = DbJugador({"id": 1, "usuario_id": None}, (tabla,))
+    with pytest.raises(Conflicto):
+        ParticipanteService.eliminar_participante(db, 1)
+
+
+def test_un_jugador_local_sin_historial_se_borra():
+    db = DbJugador({"id": 1, "usuario_id": None})
+    assert ParticipanteService.eliminar_participante(db, 1)
+    assert db.borrado

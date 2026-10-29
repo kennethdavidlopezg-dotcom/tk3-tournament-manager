@@ -60,6 +60,16 @@
             >
               {{ p.activo ? 'Desactivar' : 'Activar' }}
             </button>
+            @if (p.usuario_id === null) {
+              <button
+                type="button"
+                class="boton boton-peligro"
+                [disabled]="enCurso() === p.id"
+                (click)="borrar(p)"
+              >
+                Eliminar
+              </button>
+            }
           </div>
         } @else {
           <p class="estado-ficha">Cuenta de otro jugador</p>
