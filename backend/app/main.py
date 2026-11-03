@@ -1,3 +1,5 @@
+import os
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -21,7 +23,8 @@ app = FastAPI(
 # CORS Configuration
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:4200", "http://127.0.0.1:4200"],  # Angular dev server
+    # Comma-separated origins; defaults to the Angular dev server
+    allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:4200,http://127.0.0.1:4200").split(","),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -78,8 +81,6 @@ def health_check():
     return {"status": "ok"}
 
 if __name__ == "__main__":
-    import os
-
     import uvicorn
     # .env is already loaded by app.database
     uvicorn.run(app, host=os.getenv("API_HOST", "0.0.0.0"), port=int(os.getenv("API_PORT", "8000")))

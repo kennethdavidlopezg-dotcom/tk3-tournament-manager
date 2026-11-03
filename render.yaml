@@ -1,0 +1,48 @@
+# Render Blueprint: FastAPI backend (web service) + Angular frontend (static site).
+# The database is the external MariaDB; its credentials are asked for when the Blueprint is created.
+services:
+  - type: web
+    name: tk3-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.14.8
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "3306"
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_NAME
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_EMAILS
+        sync: false
+      # Frontend URL, e.g. https://tk3-web.onrender.com (comma-separated for several)
+      - key: CORS_ORIGINS
+        sync: false
+
+  - type: web
+    name: tk3-web
+    runtime: static
+    rootDir: frontend
+    buildCommand: 'npm ci && npx ng build --define "TK3_API_URL=\"$API_URL\""'
+    staticPublishPath: dist/frontend/browser
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      # Backend URL without trailing slash, e.g. https://tk3-api.onrender.com
+      - key: API_URL
+        sync: false

@@ -34,6 +34,15 @@ Flujo: Angular → HTTP/JSON → API FastAPI → MariaDB. Las cuentas las gestio
    Abrir http://localhost:4200
 4. **Probar el juego online** en un solo ordenador: `probar-online.bat` arranca la app si no está en marcha, crea un torneo de 2 jugadores con su batalla entre las cuentas de prueba `zzprueba1@test.com` y `zzprueba2@test.com` (contraseña `prueba-online`) y abre una ventana de Edge por cuenta, cada una con su perfil. Al entrar se va directo a la mesa.
 
+## Despliegue en Render
+
+`render.yaml` es un Blueprint con dos servicios: `tk3-api` (FastAPI) y `tk3-web` (Angular estático). En Render: **New → Blueprint**, elegir este repositorio y rellenar las variables que pide:
+
+- `tk3-api`: `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `ADMIN_EMAILS` y `CORS_ORIGINS` (URL del frontend, p. ej. `https://tk3-web.onrender.com`). `JWT_SECRET` se genera solo.
+- `tk3-web`: `API_URL` (URL del backend sin `/` final, p. ej. `https://tk3-api.onrender.com`). Se incrusta al compilar: si cambia, hay que redesplegar el frontend.
+
+La base MariaDB debe aceptar conexiones desde Render y tener aplicado `database/schema.sql`.
+
 ## Funcionalidades
 
 - Participantes con logo, activos e inactivos.
