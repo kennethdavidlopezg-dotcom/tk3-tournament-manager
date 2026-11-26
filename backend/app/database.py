@@ -1,8 +1,9 @@
 import os
+from collections.abc import Iterator
 from datetime import datetime, timezone
 
 from dotenv import load_dotenv
-from sqlalchemy import URL, bindparam, create_engine, text
+from sqlalchemy import URL, Connection, bindparam, create_engine, text
 from sqlalchemy.exc import IntegrityError
 
 load_dotenv()
@@ -25,17 +26,25 @@ engine = create_engine(
     ),
     isolation_level="AUTOCOMMIT",
     pool_pre_ping=True,
+    # AUTOCOMMIT leaves nothing to roll back, so skip that round trip on every check-in
+    pool_reset_on_return=None,
     pool_recycle=280,
     connect_args={"connect_timeout": 10, "init_command": "SET time_zone = '+00:00'"},
 )
 
 
 class Db:
-    """Prepared statements over the connection pool: values always go as bound parameters."""
+    """Prepared statements over the connection pool: values always go as bound parameters.
+
+    Bound to a connection, every statement reuses it (one pool checkout per request, which
+    matters with a remote database); unbound, each statement checks one out.
+    """
+
+    def __init__(self, conexion: Connection | None = None):
+        self._conexion = conexion
 
     def todos(self, sql: str, params: dict | None = None) -> list[dict]:
-        with engine.connect() as conexion:
-            return [_fila(f) for f in conexion.execute(_consulta(sql, params), params or {}).mappings()]
+        return [_fila(f) for f in self._ejecutar(sql, params, lambda r: list(r.mappings()))]
 
     def uno(self, sql: str, params: dict | None = None) -> dict | None:
         filas = self.todos(sql, params)
@@ -45,16 +54,22 @@ class Db:
         """Run a write (a list of dicts inserts many rows); returns the matched row count."""
         if params == []:
             return 0
+        return self._ejecutar(sql, params, lambda r: r.rowcount)
+
+    def _ejecutar(self, sql, params, leer):
+        if self._conexion is not None:
+            return leer(self._conexion.execute(_consulta(sql, params), params or {}))
         with engine.connect() as conexion:
-            return conexion.execute(_consulta(sql, params), params or {}).rowcount
+            return leer(conexion.execute(_consulta(sql, params), params or {}))
 
 
 db = Db()
 
 
-def get_db() -> Db:
-    """Dependency injection for the database"""
-    return db
+def get_db() -> Iterator[Db]:
+    """Dependency injection for the database: one connection for the whole request"""
+    with engine.connect() as conexion:
+        yield Db(conexion)
 
 
 def es_duplicado(error: Exception) -> bool:

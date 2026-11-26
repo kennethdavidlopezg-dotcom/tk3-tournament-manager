@@ -8,7 +8,7 @@ probar-online.bat); everything else goes to stderr.
 import sys
 from datetime import datetime
 
-from app.database import get_db
+from app.database import db
 from app.schemas.auth import Usuario
 from app.schemas.lista import EntradaInput, ListaInput
 from app.schemas.torneo import TorneoCreate
@@ -48,7 +48,6 @@ def lista(db, usuario: Usuario) -> int:
 
 
 def main() -> None:
-    db = get_db()
     jugadores = [cuenta(db, email, nick) for email, nick in CUENTAS]
     listas = [lista(db, j) for j in jugadores]
     organizador = jugadores[0]
