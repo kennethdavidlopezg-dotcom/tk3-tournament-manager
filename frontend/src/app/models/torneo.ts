@@ -31,6 +31,7 @@ export interface ParticipanteInscrito {
   nick: string;
   logo: string | null;
   activo: boolean;
+  eliminado: boolean;
   usuario_id: string | null;
   lista_id: number | null;
   lista_nombre: string | null;

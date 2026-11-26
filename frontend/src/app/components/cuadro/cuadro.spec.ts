@@ -46,6 +46,7 @@ const torneo: TorneoDetalle = {
     nick: `P${id}`,
     logo: null,
     activo: true,
+    eliminado: false,
     usuario_id: id === 3 ? 'u3' : null,
     lista_id: null,
     lista_nombre: null,

@@ -48,6 +48,7 @@ class ParticipanteInscrito(BaseModel):
     nick: str
     logo: Optional[str]
     activo: bool
+    eliminado: bool  # Removed while registered: disqualified
     usuario_id: Optional[str]
     lista_id: Optional[int]
     lista_nombre: Optional[str]
