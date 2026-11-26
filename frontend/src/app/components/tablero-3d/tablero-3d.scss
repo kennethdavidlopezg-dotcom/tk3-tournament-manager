@@ -12,6 +12,16 @@ app-tablero-3d {
     touch-action: none;
     // Label z-indexes stay inside the table, under the camera button
     isolation: isolate;
+    opacity: 0;
+    transition: opacity 0.7s ease-out;
+
+    &.listo {
+      opacity: 1;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
 
     canvas {
       display: block;

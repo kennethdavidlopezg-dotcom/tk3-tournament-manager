@@ -369,6 +369,8 @@ export class Tablero3d {
 
     this.sincronizar(this.estado(), this.seleccion(), this.acciones(), this.resaltada());
     this.raf = requestAnimationFrame(this.bucle);
+    // Fade the table in once its first frame is drawn, instead of popping in
+    requestAnimationFrame(() => contenedor.classList.add('listo'));
   }
 
   /**
