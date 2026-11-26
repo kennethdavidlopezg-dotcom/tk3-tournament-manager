@@ -52,4 +52,4 @@ La base MariaDB debe aceptar conexiones desde Render y tener aplicado `database/
 - Listas de ejército validadas por facción, edición y límite de puntos; inscripción en torneos con una lista.
 - Resultados con puntos de batalla: un jugador los reporta y el rival o el organizador los confirma.
 
-Plan original: [`Plan_TK3_Tournament_Manager_2026_2027 (1).md`](<Plan_TK3_Tournament_Manager_2026_2027 (1).md>) · Plan del juego online: [`docs/plan-juego-tk3-cruzada-v2.md`](docs/plan-juego-tk3-cruzada-v2.md)
+Plan original: [`docs/plan-proyecto.md`](docs/plan-proyecto.md) · Plan del juego online: [`docs/plan-juego-tk3-cruzada-v2.md`](docs/plan-juego-tk3-cruzada-v2.md)
