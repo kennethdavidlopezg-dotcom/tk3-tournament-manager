@@ -16,6 +16,7 @@ INSERTAR_COMBATE = (
     "INSERT INTO tk3tm_combates (torneo_id, ronda, posicion, participante1_id, participante2_id, ganador_id, estado) "
     "VALUES (:torneo_id, :ronda, :posicion, :participante1_id, :participante2_id, :ganador_id, :estado)"
 )
+DESCALIFICADO = "Descalificado: jugador eliminado"
 CAMPOS_TORNEO = ("nombre", "descripcion", "formato", "edicion", "limite_puntos", "max_jugadores", "num_rondas", "fecha_inicio")
 
 
@@ -101,7 +102,7 @@ class TorneoService:
     def obtener_detalle(db: Db, torneo_id: int) -> dict:
         torneo = _obtener_torneo(db, torneo_id)
         inscritos = db.todos(
-            "SELECT p.id, p.nick, p.logo, p.activo, p.usuario_id, pt.lista_id FROM tk3tm_participante_torneo pt "
+            "SELECT p.id, p.nick, p.logo, p.activo, p.eliminado, p.usuario_id, pt.lista_id FROM tk3tm_participante_torneo pt "
             "JOIN tk3tm_participantes p ON p.id = pt.participante_id WHERE pt.torneo_id = :torneo_id",
             {"torneo_id": torneo_id},
         )
@@ -250,14 +251,32 @@ class TorneoService:
         _exigir_creador(torneo, usuario_id)
         TorneoService.resolver_combate(db, combate, resultado.ganador_id, _detalles(resultado, usuario_id))
         # The organizer's word ends a battle still being played for this fight
-        if db.ejecutar(
-            "UPDATE tk3tm_batallas SET estado = 'interrumpida', version = version + 1 "
-            "WHERE combate_id = :id AND estado = 'en_juego'",
-            {"id": combate_id},
-        ):
-            batalla = db.uno("SELECT id, version FROM tk3tm_batallas WHERE combate_id = :id", {"id": combate_id})
-            salas.avisar(batalla["id"], batalla["version"])
+        _interrumpir_batalla(db, combate_id)
         return TorneoService.obtener_detalle(db, combate["torneo_id"])
+
+    @staticmethod
+    def descalificar(db: Db, participante_id: int) -> None:
+        """A removed player loses every open fight of the tournaments in progress; later rounds that
+        still pair them are decided on creation (see _crear_ronda)."""
+        abiertos = db.todos(
+            "SELECT c.* FROM tk3tm_combates c JOIN tk3tm_torneos t ON t.id = c.torneo_id "
+            "WHERE t.estado = :en_curso AND c.estado IN (:pendiente, :reportado) "
+            "AND :id IN (c.participante1_id, c.participante2_id) ORDER BY c.ronda, c.posicion",
+            {
+                "id": participante_id,
+                "en_curso": EstadoTorneo.en_curso.value,
+                "pendiente": EstadoCombate.pendiente.value,
+                "reportado": EstadoCombate.reportado.value,
+            },
+        )
+        for combate in abiertos:
+            rival = combate["participante2_id" if combate["participante1_id"] == participante_id else "participante1_id"]
+            detalles = {"puntos_batalla1": None, "puntos_batalla2": None, "notas": DESCALIFICADO, "reportado_por": None}
+            try:
+                TorneoService.resolver_combate(db, combate, rival, detalles)
+            except Conflicto:  # Resolved by someone else meanwhile
+                continue
+            _interrumpir_batalla(db, combate["id"])
 
     @staticmethod
     def reportar(db: Db, combate_id: int, resultado: ResultadoCreate, usuario_id: str) -> dict:
@@ -372,55 +391,84 @@ def _avanzar_si_ronda_completa(db: Db, torneo_id: int, ronda: int) -> None:
         return
 
     _crear_ronda(db, torneo_id, ronda + 1, siguiente_ronda(ganadores))
+    # Fights against a removed player are decided on creation and may complete the round
+    _avanzar_si_ronda_completa(db, torneo_id, ronda + 1)
 
 
 def _avanzar_suizo(db: Db, torneo: dict, ronda: int) -> None:
     """Pair the next round from the standings, or close the tournament with the leader as champion."""
-    nicks = {
-        i["id"]: i["nick"]
-        for i in db.todos(
-            "SELECT p.id, p.nick FROM tk3tm_participante_torneo pt JOIN tk3tm_participantes p ON p.id = pt.participante_id "
-            "WHERE pt.torneo_id = :torneo_id",
-            {"torneo_id": torneo["id"]},
-        )
-    }
+    inscritos = db.todos(
+        "SELECT p.id, p.nick, p.eliminado FROM tk3tm_participante_torneo pt "
+        "JOIN tk3tm_participantes p ON p.id = pt.participante_id WHERE pt.torneo_id = :torneo_id",
+        {"torneo_id": torneo["id"]},
+    )
+    nicks = {i["id"]: i["nick"] for i in inscritos}
+    eliminados = {i["id"] for i in inscritos if i["eliminado"]}
     combates = db.todos(
         "SELECT * FROM tk3tm_combates WHERE torneo_id = :torneo_id AND estado = :finalizado",
         {"torneo_id": torneo["id"], "finalizado": EstadoCombate.finalizado.value},
     )
+    # Removed players keep their results in the standings but play no more rounds
     tabla = clasificacion(nicks, combates)
-    if ronda >= torneo["num_rondas"]:
+    en_liza = [f["participante_id"] for f in tabla if f["participante_id"] not in eliminados]
+    if ronda >= torneo["num_rondas"] or len(en_liza) < 2:
+        campeon = en_liza[0] if en_liza else tabla[0]["participante_id"]
         db.ejecutar(
             "UPDATE tk3tm_torneos SET estado = :estado, ganador_id = :ganador_id WHERE id = :id",
-            {"estado": EstadoTorneo.finalizado.value, "ganador_id": tabla[0]["participante_id"], "id": torneo["id"]},
+            {"estado": EstadoTorneo.finalizado.value, "ganador_id": campeon, "id": torneo["id"]},
         )
         return
-    parejas = emparejar([f["participante_id"] for f in tabla], combates)
+    parejas = emparejar(en_liza, combates)
     _crear_ronda(db, torneo["id"], ronda + 1, parejas)
     # A bye is decided on creation, so a round of only byes (impossible with 2+ players) never blocks
     _avanzar_si_ronda_completa(db, torneo["id"], ronda + 1)
 
 
 def _crear_ronda(db: Db, torneo_id: int, ronda: int, parejas: list[tuple[int, int | None]]) -> None:
-    filas = [
-        {
-            "torneo_id": torneo_id,
-            "ronda": ronda,
-            "posicion": posicion,
-            "participante1_id": p1,
-            "participante2_id": p2,
-            # A bye is a free win, decided at once
-            "ganador_id": p1 if p2 is None else None,
-            "estado": (EstadoCombate.finalizado if p2 is None else EstadoCombate.pendiente).value,
-        }
-        for posicion, (p1, p2) in enumerate(parejas, start=1)
-    ]
+    ids = [p for pareja in parejas for p in pareja if p is not None]
+    eliminados = {
+        p["id"] for p in db.todos("SELECT id FROM tk3tm_participantes WHERE eliminado AND id IN :ids", {"ids": ids})
+    }
+    filas = []
+    for posicion, (p1, p2) in enumerate(parejas, start=1):
+        ganador = _ganador_directo(p1, p2, eliminados)
+        filas.append(
+            {
+                "torneo_id": torneo_id,
+                "ronda": ronda,
+                "posicion": posicion,
+                "participante1_id": p1,
+                "participante2_id": p2,
+                "ganador_id": ganador,
+                "estado": (EstadoCombate.pendiente if ganador is None else EstadoCombate.finalizado).value,
+            }
+        )
     try:
         db.ejecutar(INSERTAR_COMBATE, filas)
     except Exception as e:
         # The unique (torneo_id, ronda, posicion) constraint stops a round from being created twice
         if not es_duplicado(e):
             raise
+
+
+def _ganador_directo(p1: int, p2: int | None, eliminados: set[int]) -> int | None:
+    """Winner known without playing: a bye is a free win, and a removed player forfeits."""
+    if p2 is None or p2 in eliminados:
+        return p1
+    if p1 in eliminados:
+        return p2
+    return None
+
+
+def _interrumpir_batalla(db: Db, combate_id: int) -> None:
+    """End a battle still being played for a fight that was decided outside the table."""
+    if db.ejecutar(
+        "UPDATE tk3tm_batallas SET estado = 'interrumpida', version = version + 1 "
+        "WHERE combate_id = :id AND estado = 'en_juego'",
+        {"id": combate_id},
+    ):
+        batalla = db.uno("SELECT id, version FROM tk3tm_batallas WHERE combate_id = :id", {"id": combate_id})
+        salas.avisar(batalla["id"], batalla["version"])
 
 
 def _total_rondas(torneo: dict, num_participantes: int) -> int:

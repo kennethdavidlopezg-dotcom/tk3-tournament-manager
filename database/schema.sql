@@ -41,6 +41,7 @@ create table tk3tm_participantes (
     nick varchar(100) collate utf8mb4_bin not null unique, -- distingue mayúsculas, como antes
     logo mediumtext, -- data URL Base64 o URL de imagen
     activo boolean not null default true,
+    eliminado boolean not null default false, -- con historial: oculto y descalificado de los torneos en curso
     usuario_id char(36) unique,
     fecha_creacion timestamp(6) not null default current_timestamp(6),
     fecha_actualizacion timestamp(6) not null default current_timestamp(6) on update current_timestamp(6),

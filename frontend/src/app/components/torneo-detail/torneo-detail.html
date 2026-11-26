@@ -166,6 +166,9 @@
             @if (p.lista_nombre) {
               <small>{{ p.faccion }}, {{ p.lista_puntos }} pts</small>
             }
+            @if (p.eliminado) {
+              <small class="descalificado">Descalificado</small>
+            }
           </span>
         </li>
       }

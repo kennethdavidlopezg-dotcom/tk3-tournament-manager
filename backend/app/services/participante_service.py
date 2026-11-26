@@ -1,7 +1,9 @@
 from app.database import Db, es_duplicado
+from app.models import EstadoTorneo
 from app.schemas.participante import ParticipanteCreate, ParticipanteUpdate
 from app.services.errores import Conflicto, Prohibido
 from app.services.permisos import puede_editar_participante
+from app.services.torneo_service import TorneoService
 
 
 class ParticipanteService:
@@ -19,7 +21,7 @@ class ParticipanteService:
 
     @staticmethod
     def obtener_participante(db: Db, participante_id: int) -> dict:
-        return db.uno("SELECT * FROM tk3tm_participantes WHERE id = :id", {"id": participante_id})
+        return db.uno("SELECT * FROM tk3tm_participantes WHERE id = :id AND NOT eliminado", {"id": participante_id})
 
     @staticmethod
     def comprobar_permiso(db: Db, participante_id: int, usuario_id: str) -> None:
@@ -31,8 +33,8 @@ class ParticipanteService:
     @staticmethod
     def obtener_todos_participantes(db: Db, solo_activos: bool = False) -> list[dict]:
         if solo_activos:
-            return db.todos("SELECT * FROM tk3tm_participantes WHERE activo = TRUE")
-        return db.todos("SELECT * FROM tk3tm_participantes")
+            return db.todos("SELECT * FROM tk3tm_participantes WHERE activo = TRUE AND NOT eliminado")
+        return db.todos("SELECT * FROM tk3tm_participantes WHERE NOT eliminado")
 
     @staticmethod
     def actualizar_participante(db: Db, participante_id: int, participante_update: ParticipanteUpdate) -> dict:
@@ -70,15 +72,24 @@ class ParticipanteService:
         # The account's own player: its battles, lists and session all hang from it
         if participante["usuario_id"] is not None:
             raise Conflicto("No se puede eliminar el jugador de una cuenta. Desactívalo en su lugar.")
+        # Registration still open: they simply leave those tournaments
+        db.ejecutar(
+            "DELETE pt FROM tk3tm_participante_torneo pt JOIN tk3tm_torneos t ON t.id = pt.torneo_id "
+            "WHERE pt.participante_id = :id AND t.estado = :inscripcion",
+            {"id": participante_id, "inscripcion": EstadoTorneo.inscripcion.value},
+        )
+        # Fights and battles reference the player: the row stays (hidden) so brackets and battles keep
+        # their history, and they forfeit every open fight of the tournaments in progress
         if db.uno(
-            "SELECT id FROM tk3tm_batalla_bandos WHERE participante_id = :id LIMIT 1", {"id": participante_id}
+            "SELECT id FROM tk3tm_combates WHERE :id IN (participante1_id, participante2_id) "
+            "UNION ALL SELECT id FROM tk3tm_batalla_bandos WHERE participante_id = :id LIMIT 1",
+            {"id": participante_id},
         ):
-            raise Conflicto("No se puede eliminar: el jugador tiene batallas en la Mesa de Guerra.")
-        # Deleting would break the tournament history of their fights
-        if db.uno(
-            "SELECT id FROM tk3tm_participante_torneo WHERE participante_id = :id LIMIT 1", {"id": participante_id}
-        ):
-            raise Conflicto("No se puede eliminar: el participante está inscrito en torneos. Desactívalo en su lugar.")
+            db.ejecutar(
+                "UPDATE tk3tm_participantes SET eliminado = TRUE, activo = FALSE WHERE id = :id", {"id": participante_id}
+            )
+            TorneoService.descalificar(db, participante_id)
+            return True
 
         db.ejecutar("DELETE FROM tk3tm_participantes WHERE id = :id", {"id": participante_id})
         return True

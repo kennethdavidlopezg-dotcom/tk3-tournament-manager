@@ -94,7 +94,7 @@ export class ParticipanteList implements OnInit {
     if (
       !(await this.avisos.confirmar(
         `¿Eliminar a ${p.nick}?`,
-        'Solo se pueden eliminar jugadores sin torneos ni batallas. No se puede deshacer.',
+        'Si está en un torneo en curso, queda descalificado y su rival gana los combates pendientes. No se puede deshacer.',
         'Eliminar jugador',
       ))
     ) {
