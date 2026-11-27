@@ -26,3 +26,15 @@ class FaccionResponse(BaseModel):
     faccion: str
     alianza: str
     unidades: int
+
+
+class Habilidad(BaseModel):
+    nombre: str
+    descripcion: Optional[str]
+
+
+class FichaResponse(UnidadResponse):
+    invulnerable: Optional[str]
+    armas: dict[str, list[dict[str, str]]]
+    palabras_clave: list[str]
+    habilidades: list[Habilidad]
