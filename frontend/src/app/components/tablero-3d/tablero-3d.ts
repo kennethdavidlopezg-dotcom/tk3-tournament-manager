@@ -13,6 +13,7 @@ import {
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { AccionesDisponibles, Casilla, EstadoBatalla, UnidadBatalla } from '../../models/batalla';
 import {
   MAX_FIGURAS,
@@ -24,6 +25,8 @@ import {
   tipoFigura,
   vidaRestante,
 } from './holograma';
+import { crearModelos } from './modelos';
+import { Superficie, blindaje, metal, piedra, tierra } from './texturas';
 
 export interface Ataque {
   unidad: string;
@@ -86,17 +89,19 @@ const BRASAS_FRAGMENTOS = /* glsl */ `
 const VERTICES = /* glsl */ `
   varying vec3 vNormal;
   varying vec3 vVista;
+  varying vec3 vNormalMundo;
   varying float vAltura;
   void main() {
     vec4 mv = modelViewMatrix * vec4(position, 1.0);
     vNormal = normalize(normalMatrix * normal);
+    vNormalMundo = normalize(mat3(modelMatrix) * normal);
     vVista = normalize(-mv.xyz);
     vAltura = (modelMatrix * vec4(position, 1.0)).y;
     gl_Position = projectionMatrix * mv;
   }
 `;
 
-// Fresnel rim + moving scan lines + flicker: reads as a projected hologram
+// Fresnel rim + key light + moving scan lines, a fine raster and glitch rows: a projected hologram
 const FRAGMENTOS = /* glsl */ `
   uniform vec3 color;
   uniform float tiempo;
@@ -105,13 +110,22 @@ const FRAGMENTOS = /* glsl */ `
   uniform float realce;
   varying vec3 vNormal;
   varying vec3 vVista;
+  varying vec3 vNormalMundo;
   varying float vAltura;
+  float azar(float n) { return fract(sin(n) * 43758.5453); }
   void main() {
     float borde = pow(1.0 - abs(dot(vNormal, vVista)), 2.0);
+    // Lit from above so every plate and limb reads as a solid shape
+    float luz = 0.35 + 0.65 * max(dot(normalize(vNormalMundo), normalize(vec3(0.45, 1.0, 0.3))), 0.0);
     float lineas = 0.65 + 0.35 * step(0.5, fract(vAltura * 22.0 - tiempo * 1.2));
+    // Fine projector raster, faded out where it would shimmer at a distance
+    float fase = vAltura * 260.0;
+    float trama = mix(0.8 + 0.2 * sin(fase), 0.9, clamp(fwidth(fase) * 0.5, 0.0, 1.0));
+    float fallo = step(0.985, azar(floor(vAltura * 90.0) + floor(tiempo * 12.0))) * 0.5;
     float parpadeo = 0.93 + 0.07 * sin(tiempo * 23.0 + vAltura * 5.0);
-    vec3 c = mix(color, vec3(1.0, 0.32, 0.22), destello) * (1.0 + realce * 0.6) + borde * 0.5;
-    float a = (0.5 + borde * 0.9 + realce * 0.3) * lineas * parpadeo * opacidad;
+    vec3 c = mix(color, vec3(1.0, 0.32, 0.22), destello) * luz * (1.0 + realce * 0.6) +
+      borde * 0.5 + fallo * 0.4;
+    float a = (0.45 + borde * 0.9 + realce * 0.3 + fallo) * lineas * trama * parpadeo * opacidad;
     gl_FragColor = vec4(c, a);
   }
 `;
@@ -224,15 +238,7 @@ export class Tablero3d {
   private readonly geo = {
     casilla: new THREE.CylinderGeometry(0.97, 0.97, 0.12, 6),
     muro: new THREE.CylinderGeometry(0.88, 0.95, 0.95, 6),
-    cuerpo: new THREE.CapsuleGeometry(0.065, 0.15, 4, 10),
-    cabeza: new THREE.SphereGeometry(0.055, 12, 8),
-    arma: new THREE.BoxGeometry(0.03, 0.035, 0.2),
-    hombrera: new THREE.SphereGeometry(0.04, 8, 6),
-    asta: new THREE.CylinderGeometry(0.01, 0.01, 0.62, 6),
-    estandarte: new THREE.PlaneGeometry(0.15, 0.13),
-    casco: new THREE.BoxGeometry(0.8, 0.28, 1.05),
-    torreta: new THREE.CylinderGeometry(0.22, 0.28, 0.2, 8),
-    canon: new THREE.BoxGeometry(0.07, 0.07, 0.55),
+    escombro: new THREE.DodecahedronGeometry(0.07, 0),
     anillo: new THREE.RingGeometry(0.66, 0.74, 48),
     diana: new THREE.RingGeometry(0.78, 0.9, 6),
     haz: new THREE.CylinderGeometry(0.7, 0.7, 2.4, 32, 1, true),
@@ -242,22 +248,25 @@ export class Tablero3d {
     objetivo: new THREE.RingGeometry(0.52, 0.6, 48),
     gema: new THREE.OctahedronGeometry(0.16),
   };
+  private readonly modelos = crearModelos();
+  private superficies: Superficie[] = [];
   private readonly bordes = new Map<THREE.BufferGeometry, THREE.EdgesGeometry>();
 
   private readonly mat = {
-    casilla: new THREE.MeshStandardMaterial({ color: 0x1b1d22, metalness: 0.55, roughness: 0.55 }),
-    ruinas: new THREE.MeshStandardMaterial({ color: 0x2c2822, metalness: 0.3, roughness: 0.8 }),
-    piedra: new THREE.MeshStandardMaterial({ color: 0x6a6252, metalness: 0.1, roughness: 0.9 }),
-    muro: new THREE.MeshStandardMaterial({ color: 0x34353d, metalness: 0.7, roughness: 0.4 }),
+    // Colour comes from the procedural textures; these only tint them
+    casilla: new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.55, roughness: 0.55 }),
+    ruinas: new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.3, roughness: 0.8 }),
+    piedra: new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.1, roughness: 0.9 }),
+    muro: new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.7, roughness: 0.4 }),
     alcanzable: new THREE.MeshStandardMaterial({
-      color: 0x1f1a12,
+      color: 0x6a5838,
       emissive: 0xe8a33c,
       emissiveIntensity: 0.14,
       metalness: 0.3,
       roughness: 0.6,
     }),
     alcanzableHover: new THREE.MeshStandardMaterial({
-      color: 0x3a2a12,
+      color: 0xa08048,
       emissive: 0xffc25a,
       emissiveIntensity: 0.55,
       metalness: 0.3,
@@ -322,7 +331,10 @@ export class Tablero3d {
     }
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     contenedor.appendChild(this.renderer.domElement);
+    this.texturizar();
     this.etiquetas = new CSS2DRenderer();
     this.etiquetas.domElement.className = 'capa-etiquetas';
     contenedor.appendChild(this.etiquetas.domElement);
@@ -332,6 +344,11 @@ export class Tablero3d {
     this.escena.add(new THREE.HemisphereLight(0x9aa6b8, 0x0b0b0d, 1.1));
     const sol = new THREE.DirectionalLight(0xffe2b8, 1.6);
     sol.position.set(6, 14, 4);
+    sol.castShadow = true;
+    sol.shadow.mapSize.set(2048, 2048);
+    sol.shadow.bias = -0.0005;
+    sol.shadow.normalBias = 0.02;
+    Object.assign(sol.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, far: 40 });
     this.escena.add(sol);
     const suelo = new THREE.Mesh(
       new THREE.PlaneGeometry(300, 300),
@@ -371,6 +388,30 @@ export class Tablero3d {
     this.raf = requestAnimationFrame(this.bucle);
     // Fade the table in once its first frame is drawn, instead of popping in
     requestAnimationFrame(() => contenedor.classList.add('listo'));
+  }
+
+  /** Worn metal, rubble, masonry and plating for the table, plus soft reflections on the metal. */
+  private texturizar(): void {
+    const renderer = this.renderer!;
+    const generador = new THREE.PMREMGenerator(renderer);
+    this.escena.environment = generador.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.escena.environmentIntensity = 0.3;
+    generador.dispose();
+
+    const acabados: [THREE.MeshStandardMaterial[], Superficie][] = [
+      [[this.mat.casilla, this.mat.alcanzable, this.mat.alcanzableHover], metal()],
+      [[this.mat.ruinas], tierra()],
+      [[this.mat.piedra], piedra()],
+      [[this.mat.muro], blindaje()],
+    ];
+    const anisotropia = renderer.capabilities.getMaxAnisotropy();
+    for (const [materiales, superficie] of acabados) {
+      Object.values(superficie).forEach((t) => (t.anisotropy = anisotropia));
+      for (const m of materiales) {
+        Object.assign(m, superficie, { roughness: 1, bumpScale: 1.5 });
+      }
+      this.superficies.push(superficie);
+    }
   }
 
   /**
@@ -517,11 +558,15 @@ export class Tablero3d {
         const base = tipo === 'ruinas' ? this.mat.ruinas : this.mat.casilla;
         const malla = new THREE.Mesh(this.geo.casilla, base);
         malla.position.set(x, -0.06, z);
+        // Turned by whole sixths, so the hex keeps its shape but no two plates look alike
+        malla.rotation.y = ((col * 7 + fila * 3) % 6) * (Math.PI / 3);
+        malla.receiveShadow = true;
         malla.userData = { clave: k };
         malla.add(this.aristasDe(this.geo.casilla, this.mat.bordeCasilla));
         this.tablero.add(malla);
         if (tipo === 'muro') {
           const muro = new THREE.Mesh(this.geo.muro, this.mat.muro);
+          muro.castShadow = muro.receiveShadow = true;
           muro.position.set(x, 0.47, z);
           muro.add(this.aristasDe(this.geo.muro, this.mat.bordeMuro));
           this.tablero.add(muro);
@@ -546,21 +591,45 @@ export class Tablero3d {
     }
   }
 
-  /** Broken walls, the same for every viewer of the same hex. */
+  /** Broken walls, a fallen girder and rubble, the same for every viewer of the same hex. */
   private ruinas(x: number, z: number, semilla: number): THREE.Group {
     const grupo = new THREE.Group();
     let s = semilla;
     const azar = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+    const sombra = (m: THREE.Mesh) => {
+      m.castShadow = m.receiveShadow = true;
+      grupo.add(m);
+      return m;
+    };
     for (let i = 0; i < 3; i++) {
       const alto = 0.15 + azar() * 0.4;
-      const pared = new THREE.Mesh(
-        new THREE.BoxGeometry(0.35 + azar() * 0.4, alto, 0.09),
-        this.mat.piedra,
+      const ancho = 0.35 + azar() * 0.4;
+      const pared = sombra(
+        new THREE.Mesh(new THREE.BoxGeometry(ancho, alto, 0.09), this.mat.piedra),
       );
       const angulo = (i / 3) * Math.PI * 2 + azar();
       pared.position.set(Math.cos(angulo) * 0.48, alto / 2, Math.sin(angulo) * 0.48);
       pared.rotation.y = -angulo + Math.PI / 2;
-      grupo.add(pared);
+      // A jagged stub left standing on one end of the wall
+      const resto = 0.06 + azar() * 0.14;
+      const diente = new THREE.Mesh(
+        new THREE.BoxGeometry(ancho * 0.35, resto, 0.09),
+        this.mat.piedra,
+      );
+      diente.castShadow = true;
+      diente.position.set((azar() - 0.5) * ancho * 0.6, alto / 2 + resto / 2, 0);
+      pared.add(diente);
+    }
+    const viga = sombra(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.62), this.mat.muro));
+    viga.position.set((azar() - 0.5) * 0.3, 0.09, (azar() - 0.5) * 0.3);
+    viga.rotation.set(0.28, azar() * Math.PI, 0);
+    for (let i = 0; i < 7; i++) {
+      const piedra = sombra(new THREE.Mesh(this.geo.escombro, this.mat.piedra));
+      const r = azar() * 0.55;
+      const a = azar() * Math.PI * 2;
+      piedra.position.set(Math.cos(a) * r, 0.02, Math.sin(a) * r);
+      piedra.rotation.set(azar() * 3, azar() * 3, azar() * 3);
+      piedra.scale.set(0.5 + azar(), 0.4 + azar() * 0.6, 0.5 + azar());
     }
     grupo.position.set(x, 0, z);
     return grupo;
@@ -689,36 +758,20 @@ export class Tablero3d {
     material: THREE.Material,
     aristas: THREE.LineBasicMaterial,
     enFormacion: number,
-  ): THREE.Group {
-    const g = new THREE.Group();
-    const pieza = (geo: THREE.BufferGeometry, x: number, y: number, z: number) => {
-      const m = new THREE.Mesh(geo, material);
-      m.position.set(x, y, z);
-      m.add(this.aristasDe(geo, aristas));
-      g.add(m);
-      return m;
-    };
-    if (tipo === 'vehiculo') {
-      pieza(this.geo.casco, 0, 0.2, 0);
-      pieza(this.geo.torreta, 0, 0.44, -0.05);
-      pieza(this.geo.canon, 0, 0.46, 0.3);
-      g.scale.setScalar(enFormacion > 1 ? 0.6 : escalaVehiculo(heridas) * 1.1);
-      return g;
-    }
-    pieza(this.geo.cuerpo, 0, 0.16, 0);
-    pieza(this.geo.cabeza, 0, 0.36, 0);
-    pieza(this.geo.hombrera, 0.075, 0.27, 0);
-    pieza(this.geo.hombrera, -0.075, 0.27, 0);
-    pieza(this.geo.arma, 0.08, 0.22, 0.07);
-    if (tipo === 'personaje') {
-      pieza(this.geo.asta, -0.11, 0.38, -0.04);
-      const bandera = pieza(this.geo.estandarte, -0.11, 0.6, 0.035);
-      bandera.rotation.y = Math.PI / 2;
-      g.scale.setScalar(2.1);
-    } else {
-      g.scale.setScalar(1.35 * escalaFigura(heridas) * (enFormacion > 6 ? 0.85 : 1));
-    }
-    return g;
+  ): THREE.Mesh {
+    const geo = this.modelos[tipo];
+    const m = new THREE.Mesh(geo, material);
+    m.add(this.aristasDe(geo, aristas));
+    m.scale.setScalar(
+      tipo === 'vehiculo'
+        ? enFormacion > 1
+          ? 0.6
+          : escalaVehiculo(heridas) * 1.1
+        : tipo === 'personaje'
+          ? 2.1
+          : 1.35 * escalaFigura(heridas) * (enFormacion > 6 ? 0.85 : 1),
+    );
+    return m;
   }
 
   private holograma(color: number): THREE.ShaderMaterial {
@@ -1042,7 +1095,10 @@ export class Tablero3d {
       }
     });
     Object.values(this.geo).forEach((g) => g.dispose());
+    Object.values(this.modelos).forEach((g) => g.dispose());
     Object.values(this.mat).forEach((m) => m.dispose());
+    this.superficies.forEach((s) => Object.values(s).forEach((t) => t.dispose()));
+    this.escena.environment?.dispose();
     this.renderer.dispose();
   }
 }
