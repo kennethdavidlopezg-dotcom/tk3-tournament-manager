@@ -82,10 +82,30 @@ class AuthService:
             datos = jwt.decode(token, JWT_SECRET, algorithms=["HS256"], options={"require": ["exp", "sub"]})
         except jwt.PyJWTError:
             raise NoAutenticado("Sesión no válida o caducada")
-        usuario = _usuario(db, datos["sub"])
+        usuario = _usuario_reciente(db, datos["sub"])
         if usuario is None:
             raise NoAutenticado("Sesión no válida o caducada")
         return usuario
+
+
+# Every request checks its user; with a remote database a short memory saves a round trip each time
+_RECIENTES: dict[str, tuple[float, Usuario]] = {}
+_VIGENCIA = 60
+
+
+def _usuario_reciente(db: Db, usuario_id: str) -> Usuario | None:
+    guardado = _RECIENTES.get(usuario_id)
+    if guardado and time.monotonic() - guardado[0] < _VIGENCIA:
+        return guardado[1]
+    usuario = _usuario(db, usuario_id)
+    if usuario is not None:
+        _RECIENTES[usuario_id] = (time.monotonic(), usuario)
+    return usuario
+
+
+def olvidar_usuarios() -> None:
+    """A player profile changed (nick, linked account): users are read again on their next request."""
+    _RECIENTES.clear()
 
 
 def _hash_password(password: str) -> str:

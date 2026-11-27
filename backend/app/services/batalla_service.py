@@ -10,6 +10,8 @@ from app.models import EstadoCombate, EstadoTorneo
 from app.motor import AccionInvalida, acciones_disponibles, aplicar, crear_batalla, desempate, finalizar_por_desconexion, ia, repetir
 from app.schemas.auth import Usuario
 from app.schemas.batalla import AccionInput
+from app.services import cache_batallas
+from app.services.cache_batallas import BatallaEnJuego
 from app.services.errores import Conflicto, NoEncontrado, Prohibido
 from app.services.lista_service import ListaService
 from app.services.salas import salas, salas_torneos
@@ -101,25 +103,33 @@ class BatallaService:
         if not usuario.es_admin and not _mis_bandos(_bandos(db, batalla_id), usuario):
             raise Prohibido("Solo sus jugadores pueden borrar esta batalla")
         db.ejecutar("DELETE FROM tk3tm_batallas WHERE id = :id", {"id": batalla_id})
+        cache_batallas.olvidar(batalla_id)
 
     @staticmethod
     def vista(db: Db, batalla_id: int, usuario: Usuario | None) -> dict:
-        """Everything is public in this game (no hidden information): anyone may watch."""
-        batalla = _obtener(db, batalla_id)
-        bandos = _bandos(db, batalla_id)
-        eventos = db.todos(
-            "SELECT datos FROM tk3tm_batalla_eventos WHERE batalla_id = :id ORDER BY secuencia DESC LIMIT :n",
-            {"id": batalla_id, "n": EVENTOS_RECIENTES},
-        )
+        """Everything is public in this game (no hidden information): anyone may watch.
+        The player whose turn it is also gets what each of their units can do, so picking one is instant."""
+        c = _en_juego(db, batalla_id)
+        fila, estado = c.fila, c.estado
+        mis_bandos = _mis_bandos(c.bandos, usuario)
+        interrumpida = fila["estado"] == "interrumpida"
+        acciones = {}
+        if not interrumpida and estado["estado"] == "en_juego" and estado["bando_activo"] in mis_bandos:
+            acciones = {
+                u["id"]: acciones_disponibles(estado, u["id"])
+                for u in estado["unidades"]
+                if u["bando"] == estado["bando_activo"] and u["miniaturas_vivas"] > 0
+            }
         return {
-            "id": batalla["id"],
-            "combate_id": batalla["combate_id"],
-            "version": batalla["version"],
-            "bandos": bandos,
-            "mis_bandos": _mis_bandos(bandos, usuario),
-            "estado": json.loads(batalla["estado_json"]),
-            "interrumpida": batalla["estado"] == "interrumpida",
-            "eventos": [json.loads(e["datos"]) for e in reversed(eventos)],
+            "id": fila["id"],
+            "combate_id": fila["combate_id"],
+            "version": fila["version"],
+            "bandos": c.bandos,
+            "mis_bandos": mis_bandos,
+            "estado": estado,
+            "interrumpida": interrumpida,
+            "eventos": c.eventos,
+            "acciones": acciones,
         }
 
     @staticmethod
@@ -136,22 +146,21 @@ class BatallaService:
 
     @staticmethod
     def bandos_de(db: Db, batalla_id: int, usuario: Usuario | None) -> tuple[int, ...]:
-        _obtener(db, batalla_id)
-        return tuple(_mis_bandos(_bandos(db, batalla_id), usuario))
+        return tuple(_mis_bandos(_en_juego(db, batalla_id).bandos, usuario))
 
     @staticmethod
     def reclamar_victoria(db: Db, batalla_id: int, usuario: Usuario) -> dict:
         """Win by disconnection: only online, during the rival's turn, after the rival has been gone a while."""
-        batalla = _obtener(db, batalla_id)
-        bandos = _bandos(db, batalla_id)
+        c = _en_juego(db, batalla_id)
+        bandos = c.bandos
         mis_bandos = _mis_bandos(bandos, usuario)
         if len(mis_bandos) != 1:
             raise Prohibido("Solo un jugador de una batalla online puede reclamar la victoria")
         rival = 3 - mis_bandos[0]
         if next(b["usuario_id"] for b in bandos if b["bando"] == rival) is None:
             raise Conflicto("La IA no se desconecta")
-        _exigir_no_interrumpida(batalla)
-        estado = json.loads(batalla["estado_json"])
+        _exigir_no_interrumpida(c.fila)
+        estado = c.estado
         if estado["estado"] != "en_juego":
             raise Conflicto("La batalla ha terminado")
         if estado["bando_activo"] != rival:
@@ -164,12 +173,15 @@ class BatallaService:
                 f"Tu rival puede volver: espera {math.ceil(PLAZO_DESCONEXION - ausente)} s antes de reclamar la victoria"
             )
         nuevo, eventos = finalizar_por_desconexion(estado, rival)
-        _guardar(db, batalla, nuevo, eventos, [usuario.id] * len(eventos), str(uuid.uuid4()))
+        with c.cerrojo:
+            if c.estado is not estado:
+                raise Conflicto("La batalla ha cambiado; se ha recargado el estado")
+            _guardar(db, c, nuevo, eventos, [usuario.id] * len(eventos), str(uuid.uuid4()))
         return BatallaService.vista(db, batalla_id, usuario)
 
     @staticmethod
     def acciones(db: Db, batalla_id: int, unidad: str) -> dict:
-        estado = json.loads(_obtener(db, batalla_id)["estado_json"])
+        estado = _en_juego(db, batalla_id).estado
         try:
             return acciones_disponibles(estado, unidad)
         except AccionInvalida as e:
@@ -177,34 +189,35 @@ class BatallaService:
 
     @staticmethod
     def actuar(db: Db, batalla_id: int, usuario: Usuario, accion: AccionInput) -> dict:
-        """Apply one player action. A repeated `accion_id` is a no-op; a stale `version` is a conflict."""
-        if db.uno(
-            "SELECT id FROM tk3tm_batalla_eventos WHERE batalla_id = :id AND accion_id = :accion_id",
-            {"id": batalla_id, "accion_id": accion.accion_id},
-        ):
-            return BatallaService.vista(db, batalla_id, usuario)
-        batalla = _obtener(db, batalla_id)
-        mis_bandos = _mis_bandos(_bandos(db, batalla_id), usuario)
-        if not mis_bandos:
-            raise Prohibido("No juegas en esta batalla")
-        _exigir_no_interrumpida(batalla)
-        if accion.version != batalla["version"]:
-            raise Conflicto("La batalla ha cambiado; se ha recargado el estado")
-        estado = json.loads(batalla["estado_json"])
-        # Whoever controls both sides (hot seat) acts, and surrenders, with the side whose turn it is
-        bando = estado["bando_activo"] if estado["bando_activo"] in mis_bandos else mis_bandos[0]
-        try:
-            nuevo, eventos = aplicar(estado, bando, accion.model_dump(exclude={"accion_id", "version"}, exclude_none=True))
-        except AccionInvalida as e:
-            raise ValueError(str(e))
-        autores = [usuario.id] * len(eventos)
-        # The AI answers at once: its whole turn is stored with the player's action
-        bandos_ia = {b["bando"] for b in _bandos(db, batalla_id) if b["usuario_id"] is None}
-        while nuevo["estado"] == "en_juego" and nuevo["bando_activo"] in bandos_ia:
-            nuevo, turno_ia = ia.jugar_turno(nuevo)
-            eventos += turno_ia
-            autores += [None] * len(turno_ia)
-        _guardar(db, batalla, nuevo, eventos, autores, accion.accion_id)
+        """Apply one player action. A repeated `accion_id` is a no-op; a stale `version` is a conflict.
+        Actions on one battle run one at a time, against the copy in memory."""
+        c = _en_juego(db, batalla_id)
+        with c.cerrojo:
+            if accion.accion_id in c.acciones_vistas:
+                return BatallaService.vista(db, batalla_id, usuario)
+            mis_bandos = _mis_bandos(c.bandos, usuario)
+            if not mis_bandos:
+                raise Prohibido("No juegas en esta batalla")
+            _exigir_no_interrumpida(c.fila)
+            if accion.version != c.fila["version"]:
+                raise Conflicto("La batalla ha cambiado; se ha recargado el estado")
+            estado = c.estado
+            # Whoever controls both sides (hot seat) acts, and surrenders, with the side whose turn it is
+            bando = estado["bando_activo"] if estado["bando_activo"] in mis_bandos else mis_bandos[0]
+            try:
+                nuevo, eventos = aplicar(
+                    estado, bando, accion.model_dump(exclude={"accion_id", "version"}, exclude_none=True)
+                )
+            except AccionInvalida as e:
+                raise ValueError(str(e))
+            autores = [usuario.id] * len(eventos)
+            # The AI answers at once: its whole turn is stored with the player's action
+            bandos_ia = {b["bando"] for b in c.bandos if b["usuario_id"] is None}
+            while nuevo["estado"] == "en_juego" and nuevo["bando_activo"] in bandos_ia:
+                nuevo, turno_ia = ia.jugar_turno(nuevo)
+                eventos += turno_ia
+                autores += [None] * len(turno_ia)
+            _guardar(db, c, nuevo, eventos, autores, accion.accion_id)
         return BatallaService.vista(db, batalla_id, usuario)
 
 
@@ -266,9 +279,11 @@ def _ejercito(db: Db, lista: dict) -> list[dict]:
 
 
 def _guardar(
-    db: Db, batalla: dict, estado: dict, eventos: list[dict], autores: list[str | None], accion_id: str
+    db: Db, c: BatallaEnJuego, estado: dict, eventos: list[dict], autores: list[str | None], accion_id: str
 ) -> None:
-    """The unique event sequence is the lock: of two concurrent actions only one inserts its events."""
+    """The unique event sequence is the lock: of two concurrent actions only one inserts its events.
+    Called holding the battle's lock; on success the copy in memory moves on with the database."""
+    batalla = c.fila
     try:
         db.ejecutar(
             "INSERT INTO tk3tm_batalla_eventos (batalla_id, secuencia, tipo, bando, usuario_id, accion_id, datos) "
@@ -289,6 +304,7 @@ def _guardar(
         )
     except Exception as e:
         if es_duplicado(e):
+            cache_batallas.olvidar(batalla["id"])
             raise Conflicto("La batalla ha cambiado; se ha recargado el estado")
         raise
     guardada = db.ejecutar(
@@ -308,7 +324,15 @@ def _guardar(
             "fase": estado["estado"],
         },
     )
-    if guardada and estado["estado"] == "finalizada" and batalla["combate_id"]:
+    if not guardada:
+        # Changed in the database meanwhile (interrupted by the organizer): read it again
+        cache_batallas.olvidar(batalla["id"])
+        return
+    c.fila = {**batalla, "version": batalla["version"] + 1, "estado": estado["estado"]}
+    c.estado = estado
+    c.eventos = (c.eventos + eventos)[-EVENTOS_RECIENTES:]
+    c.acciones_vistas.add(accion_id)
+    if estado["estado"] == "finalizada" and batalla["combate_id"]:
         _cerrar_combate(db, batalla, estado, autores[-1])
     salas.avisar(batalla["id"], batalla["version"] + 1)
 
@@ -353,6 +377,27 @@ _MOTIVOS = {
 def _exigir_no_interrumpida(batalla: dict) -> None:
     if batalla["estado"] == "interrumpida":
         raise Conflicto("El organizador ha decidido este combate: la batalla ya no se juega")
+
+
+def _en_juego(db: Db, batalla_id: int) -> BatallaEnJuego:
+    """The battle from memory, loaded from the database the first time it is needed."""
+
+    def cargar() -> BatallaEnJuego:
+        fila = _obtener(db, batalla_id)
+        eventos = db.todos(
+            "SELECT datos, accion_id FROM tk3tm_batalla_eventos WHERE batalla_id = :id "
+            "ORDER BY secuencia DESC LIMIT :n",
+            {"id": batalla_id, "n": EVENTOS_RECIENTES},
+        )
+        return BatallaEnJuego(
+            fila={k: fila[k] for k in ("id", "combate_id", "version", "estado")},
+            estado=json.loads(fila["estado_json"]),
+            bandos=_bandos(db, batalla_id),
+            eventos=[json.loads(e["datos"]) for e in reversed(eventos)],
+            acciones_vistas={e["accion_id"] for e in eventos if e["accion_id"]},
+        )
+
+    return cache_batallas.obtener(batalla_id, cargar)
 
 
 def _obtener(db: Db, batalla_id: int) -> dict:

@@ -1,5 +1,6 @@
 import os
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from contextlib import ExitStack
 from datetime import datetime, timezone
 
 from dotenv import load_dotenv
@@ -37,11 +38,13 @@ class Db:
     """Prepared statements over the connection pool: values always go as bound parameters.
 
     Bound to a connection, every statement reuses it (one pool checkout per request, which
-    matters with a remote database); unbound, each statement checks one out.
+    matters with a remote database); unbound, each statement checks one out. `abrir` checks the
+    connection out on the first statement, so requests served from memory never touch the pool.
     """
 
-    def __init__(self, conexion: Connection | None = None):
+    def __init__(self, conexion: Connection | None = None, abrir: Callable[[], Connection] | None = None):
         self._conexion = conexion
+        self._abrir = abrir
 
     def todos(self, sql: str, params: dict | None = None) -> list[dict]:
         return [_fila(f) for f in self._ejecutar(sql, params, lambda r: list(r.mappings()))]
@@ -57,6 +60,8 @@ class Db:
         return self._ejecutar(sql, params, lambda r: r.rowcount)
 
     def _ejecutar(self, sql, params, leer):
+        if self._conexion is None and self._abrir is not None:
+            self._conexion = self._abrir()
         if self._conexion is not None:
             return leer(self._conexion.execute(_consulta(sql, params), params or {}))
         with engine.connect() as conexion:
@@ -67,9 +72,9 @@ db = Db()
 
 
 def get_db() -> Iterator[Db]:
-    """Dependency injection for the database: one connection for the whole request"""
-    with engine.connect() as conexion:
-        yield Db(conexion)
+    """Dependency injection for the database: one connection for the whole request, taken when first used"""
+    with ExitStack() as pila:
+        yield Db(abrir=lambda: pila.enter_context(engine.connect()))
 
 
 def es_duplicado(error: Exception) -> bool:

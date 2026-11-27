@@ -2,13 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_URL } from '../api.config';
-import {
-  Accion,
-  AccionesDisponibles,
-  Batalla,
-  BatallaResumen,
-  Repeticion,
-} from '../models/batalla';
+import { Accion, Batalla, BatallaResumen, Repeticion } from '../models/batalla';
 import { abrirSala } from './sala';
 
 export interface AvisosSala {
@@ -46,10 +40,6 @@ export class BatallaService {
 
   obtener(id: number): Observable<Batalla> {
     return this.http.get<Batalla>(`${this.url}/${id}`);
-  }
-
-  acciones(id: number, unidad: string): Observable<AccionesDisponibles> {
-    return this.http.get<AccionesDisponibles>(`${this.url}/${id}/unidades/${unidad}/acciones`);
   }
 
   repeticion(id: number): Observable<Repeticion> {

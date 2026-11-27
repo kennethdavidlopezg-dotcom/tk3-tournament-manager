@@ -5,6 +5,7 @@ from app.database import Db, es_duplicado
 from app.models import EstadoCombate, EstadoTorneo, Formato
 from app.schemas.auth import Usuario
 from app.schemas.torneo import ResultadoCreate, TorneoCreate
+from app.services import cache_batallas
 from app.services.bracket import generar_primera_ronda, siguiente_ronda, total_rondas
 from app.services.errores import Conflicto, NoEncontrado, Prohibido
 from app.services.lista_service import ListaService
@@ -468,6 +469,7 @@ def _interrumpir_batalla(db: Db, combate_id: int) -> None:
         {"id": combate_id},
     ):
         batalla = db.uno("SELECT id, version FROM tk3tm_batallas WHERE combate_id = :id", {"id": combate_id})
+        cache_batallas.olvidar(batalla["id"])
         salas.avisar(batalla["id"], batalla["version"])
 
 
