@@ -106,6 +106,10 @@
         <span>{{ sonido.volumen() ? 'Sonido' : 'Silencio' }}</span>
         <input type="range" min="0" max="1" step="0.1" [value]="sonido.volumen()" (input)="cambiarVolumen($event)" />
       </label>
+      <label>
+        <span>{{ sonido.musica() ? 'Música' : 'Sin música' }}</span>
+        <input type="range" min="0" max="1" step="0.1" [value]="sonido.musica()" (input)="cambiarMusica($event)" />
+      </label>
       <a routerLink="/batallas">Dejar la mesa</a>
     </nav>
 
