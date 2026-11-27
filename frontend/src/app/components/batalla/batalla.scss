@@ -516,7 +516,8 @@ app-tablero-3d.esperando,
   grid-area: dados;
   align-self: start;
   justify-self: center;
-  width: min(30rem, 100%);
+  width: min(34rem, 100%);
+  pointer-events: none;
 }
 
 .hud-registro .ver-dados {

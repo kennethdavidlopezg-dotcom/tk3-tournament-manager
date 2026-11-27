@@ -362,8 +362,9 @@
       </section>
     }
 
-    @if (tirada(); as t) {
-      <app-bandeja-dados class="hud-dados" [tirada]="t" (cerrar)="cerrarDados()" />
+    <!-- Tracked by the roll itself: each new roll restarts the strip and its fade -->
+    @for (t of tiradas(); track t) {
+      <app-bandeja-dados class="hud-dados" [tirada]="t" />
     }
 
     <div class="hud-ordenes">

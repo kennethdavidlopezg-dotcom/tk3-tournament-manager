@@ -1,4 +1,4 @@
-import { Component, input, output } from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 import { DadosArma, Evento } from '../../models/batalla';
 
 export type Resultado = 'exito' | 'fallo' | 'critico';
@@ -12,6 +12,8 @@ export interface FilaDados {
 
 export interface GrupoDados {
   titulo: string;
+  /** One-line outcome: "10 ataques › 7 impactos › 4 heridas › 2 daño". */
+  cadena?: string;
   filas: FilaDados[];
   efectos: string[];
 }
@@ -27,7 +29,14 @@ export function tiradaDe(evento: Evento, nombre: (id: string) => string): Tirada
     case 'ataque': {
       const grupos = evento.armas.flatMap((a) =>
         a.dados
-          ? [{ titulo: a.arma, filas: filasArma(a.dados, a.ataques), efectos: a.efectos ?? [] }]
+          ? [
+              {
+                titulo: a.arma,
+                cadena: `${a.ataques} ataques › ${a.impactos} impactos › ${a.heridas} heridas › ${a.dano} daño`,
+                filas: filasArma(a.dados, a.ataques),
+                efectos: a.efectos ?? [],
+              },
+            ]
           : [],
       );
       const modo = evento.fuego_defensivo
@@ -205,10 +214,32 @@ function contar(dados: { resultado: Resultado }[]): string {
 })
 export class BandejaDados {
   readonly tirada = input.required<Tirada>();
-  readonly cerrar = output<void>();
 
-  /** Stagger of each die: rows one after another, never longer than a second in total. */
-  protected retraso(fila: number, dado: number, total: number): string {
-    return `${Math.min(fila * 0.25 + dado * Math.min(0.04, 0.6 / Math.max(1, total)), 1.2)}s`;
+  /** How long it stays before fading out by itself. */
+  protected readonly duracion = computed(() => `${duracionTirada(this.tirada())}ms`);
+
+  /** Only the first dice of a long roll, so the strip never needs scrolling. */
+  protected visibles<T>(dados: T[]): T[] {
+    return dados.slice(0, MAX_DADOS);
   }
+
+  protected ocultos(dados: unknown[]): number {
+    return Math.max(0, dados.length - MAX_DADOS);
+  }
+
+  /** Stagger of each die: steps one after another, never longer than a second in total. */
+  protected retraso(paso: number, dado: number): string {
+    return `${Math.min(paso * 0.2 + dado * 0.03, 1)}s`;
+  }
+}
+
+const MAX_DADOS = 16;
+
+/** Milliseconds a roll stays on screen: longer for big rolls, never past 7 s. */
+export function duracionTirada(tirada: Tirada): number {
+  const dados = tirada.grupos.reduce(
+    (total, g) => total + g.filas.reduce((n, f) => n + Math.min(f.dados.length, MAX_DADOS), 0),
+    0,
+  );
+  return Math.min(7000, 3500 + dados * 60);
 }

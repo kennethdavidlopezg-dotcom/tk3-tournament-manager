@@ -1,43 +1,35 @@
-<section class="bandeja" role="status" aria-label="Tirada de dados">
-  <header>
-    <h2>{{ tirada().titulo }}</h2>
-    <button
-      type="button"
-      class="cerrar"
-      (click)="cerrar.emit()"
-      aria-label="Cerrar la bandeja de dados"
-    >
-      ×
-    </button>
-  </header>
+<!-- A strip over the table that fades by itself: no clicks needed and it never blocks the board -->
+<section class="bandeja" role="status" aria-label="Tirada de dados" [style.--duracion]="duracion()">
+  <h2>{{ tirada().titulo }}</h2>
   @for (g of tirada().grupos; track $index; let gi = $index) {
     <div class="grupo">
-      <h3>{{ g.titulo }}</h3>
-      @for (f of g.filas; track $index; let fi = $index) {
-        <div class="fila">
-          <span class="paso"
-            >{{ f.etiqueta }} <small>{{ f.umbral }}</small></span
-          >
-          <span class="dados" [attr.aria-label]="f.dados.length + ' dados'">
-            @for (d of f.dados; track $index; let di = $index) {
+      <p class="cabecera">
+        <b>{{ g.titulo }}</b>
+        <span>{{ g.cadena ?? g.filas[0]?.resumen }}</span>
+      </p>
+      <div class="pasos">
+        @for (f of g.filas; track $index; let fi = $index) {
+          <span class="paso" [title]="f.resumen">
+            <small>{{ f.etiqueta }} {{ f.umbral }}</small>
+            @for (d of visibles(f.dados); track $index; let di = $index) {
               <i
                 class="dado"
                 [class]="d.resultado"
-                [style.animation-delay]="retraso(gi + fi, di, f.dados.length)"
-                [attr.data-valor]="d.valor"
+                [style.animation-delay]="retraso(gi + fi, di)"
                 >{{ d.valor }}</i
               >
             }
+            @if (ocultos(f.dados); as n) {
+              <small class="mas">+{{ n }}</small>
+            }
+            @if (!f.dados.length) {
+              <small>{{ f.resumen }}</small>
+            }
           </span>
-          <span class="resumen">{{ f.resumen }}</span>
-        </div>
-      }
+        }
+      </div>
       @if (g.efectos.length) {
-        <ul class="efectos">
-          @for (e of g.efectos; track $index) {
-            <li>{{ e }}</li>
-          }
-        </ul>
+        <p class="efectos">{{ g.efectos.join(' · ') }}</p>
       }
     </div>
   }
