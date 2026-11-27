@@ -243,3 +243,38 @@ export function duracionTirada(tirada: Tirada): number {
   );
   return Math.min(7000, 3500 + dados * 60);
 }
+
+/** One throw of the 3D dice: every die of a step (hit, wound...) of one roll, weapons together. */
+export interface EtapaDados {
+  titulo: string;
+  paso: string;
+  dados: { valor: number; resultado: Resultado }[];
+  resumen: string;
+}
+
+/** The dice steps of some rolls, in order, for the 3D dice; never more than `maximo`. */
+export function etapasDe(tiradas: Tirada[], maximo = 6): EtapaDados[] {
+  const etapas: EtapaDados[] = [];
+  for (const t of tiradas) {
+    const porPaso = new Map<string, { umbrales: Set<string>; dados: EtapaDados['dados'] }>();
+    for (const f of t.grupos.flatMap((g) => g.filas)) {
+      if (!f.dados.length) {
+        continue;
+      }
+      const paso = porPaso.get(f.etiqueta) ?? { umbrales: new Set<string>(), dados: [] };
+      paso.umbrales.add(f.umbral);
+      paso.dados.push(...f.dados);
+      porPaso.set(f.etiqueta, paso);
+    }
+    for (const [etiqueta, paso] of porPaso) {
+      const exitos = paso.dados.filter((d) => d.resultado !== 'fallo').length;
+      etapas.push({
+        titulo: t.titulo,
+        paso: `${etiqueta} ${[...paso.umbrales].join(' / ')}`,
+        dados: paso.dados,
+        resumen: `${exitos} ${exitos === 1 ? 'éxito' : 'éxitos'} de ${paso.dados.length}`,
+      });
+    }
+  }
+  return etapas.slice(0, maximo);
+}

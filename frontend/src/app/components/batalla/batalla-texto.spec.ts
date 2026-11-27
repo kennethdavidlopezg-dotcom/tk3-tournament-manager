@@ -18,17 +18,37 @@ describe('textoEvento', () => {
       objetivo: '2-1',
       cuerpo_a_cuerpo: false,
       cobertura: true,
-      armas: [{ arma: 'Bolt rifle', ataques: 10, impactos: 7, heridas: 4, salvaciones_falladas: 2, dano: 2 }],
+      armas: [
+        {
+          arma: 'Bolt rifle',
+          ataques: 10,
+          impactos: 7,
+          heridas: 4,
+          salvaciones_falladas: 2,
+          dano: 2,
+        },
+      ],
       bajas: 2,
       destruida: false,
     } as Evento;
-    expect(textoEvento(evento, estado)).toBe('Intercessors dispara a Necron Warriors: 2 bajas (en cobertura).');
+    expect(textoEvento(evento, estado)).toBe(
+      'Intercessors dispara a Necron Warriors: 2 bajas (en cobertura).',
+    );
   });
 
   it('names the winner or the draw at the end', () => {
-    const base = { secuencia: 9, bando: null, tipo: 'fin_batalla' as const, puntos: [20, 20] as [number, number] };
-    expect(textoEvento({ ...base, ganador: 2, motivo: 'abandono' }, estado)).toBe('Victoria del bando 2 por rendición.');
-    expect(textoEvento({ ...base, ganador: null, motivo: 'rondas' }, estado)).toBe('Empate tras cinco rondas.');
+    const base = {
+      secuencia: 9,
+      bando: null,
+      tipo: 'fin_batalla' as const,
+      puntos: [20, 20] as [number, number],
+    };
+    expect(textoEvento({ ...base, ganador: 2, motivo: 'abandono' }, estado)).toBe(
+      'Victoria del bando 2 por rendición.',
+    );
+    expect(textoEvento({ ...base, ganador: null, motivo: 'rondas' }, estado)).toBe(
+      'Empate tras cinco rondas.',
+    );
   });
 });
 

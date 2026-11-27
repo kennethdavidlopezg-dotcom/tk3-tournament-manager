@@ -1057,3 +1057,23 @@ app-tablero-3d.esperando,
     stroke: var(--rojo-vivo);
   }
 }
+
+// The dice cup over the middle of the table while the player throws
+.hud-cubilete {
+  grid-area: dados;
+  align-self: center;
+  justify-self: center;
+  width: min(40rem, 100%);
+  height: min(20rem, 55vh);
+  z-index: 5;
+}
+
+.hud-tropas .accion.bloqueada {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.pista .bloqueo {
+  display: block;
+  color: #ff8a7a;
+}

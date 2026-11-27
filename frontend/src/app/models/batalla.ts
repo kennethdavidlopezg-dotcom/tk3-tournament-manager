@@ -69,7 +69,8 @@ export interface UnidadBatalla {
 /** The engine state, as the server holds it (docs/reglas-mesa-de-guerra.md). */
 export interface EstadoBatalla {
   version_reglas?: number;
-  semilla: number;
+  /** Secret while the battle is on: it only comes once it is over. */
+  semilla?: number;
   secuencia: number;
   estado: 'en_juego' | 'finalizada';
   ronda: number;
@@ -205,6 +206,8 @@ export interface AccionesDisponibles {
   // Rules 2 (absent or empty under rules 1)
   cargar?: string[];
   granada?: string[];
+  /** Rules 3: why each other enemy cannot be shot (range, line of sight...). */
+  sin_disparo?: Record<string, string>;
   avanzar?: boolean;
   estratagemas?: Estratagema[];
   /** A command point is left for re-rolling a failed charge or advance. */
@@ -213,9 +216,15 @@ export interface AccionesDisponibles {
 
 export type Accion =
   | { tipo: 'mover'; unidad: string; destino: Casilla }
-  | { tipo: 'avanzar'; unidad: string; repetir?: boolean }
-  | { tipo: 'cargar'; unidad: string; objetivo: string; repetir?: boolean }
-  | { tipo: 'disparar' | 'combatir' | 'granada'; unidad: string; objetivo: string }
+  | { tipo: 'avanzar'; unidad: string; repetir?: boolean; lanzamiento?: string }
+  | { tipo: 'cargar'; unidad: string; objetivo: string; repetir?: boolean; lanzamiento?: string }
+  | {
+      tipo: 'disparar' | 'combatir' | 'granada';
+      unidad: string;
+      objetivo: string;
+      /** Entropy of the player's dice throw, mixed into the server's roll. */
+      lanzamiento?: string;
+    }
   | { tipo: 'estratagema'; unidad: string; nombre: Estratagema }
   | { tipo: 'terminar_turno' | 'rendirse' };
 

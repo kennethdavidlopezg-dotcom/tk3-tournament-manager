@@ -30,8 +30,22 @@ import { textoClaves } from '../../models/claves-arma';
 import { SonidoService } from '../../services/sonido.service';
 import { ComoSeJuega } from '../como-se-juega/como-se-juega';
 import { Ataque, Tablero3d } from '../tablero-3d/tablero-3d';
-import { ETIQUETA_ORDEN, numeroUnidad, ordenSobre, vidaRestante } from '../tablero-3d/holograma';
-import { BandejaDados, Tirada, duracionTirada, tiradaDe } from './bandeja-dados';
+import {
+  ETIQUETA_ORDEN,
+  motivoCorto,
+  numeroUnidad,
+  ordenSobre,
+  vidaRestante,
+} from '../tablero-3d/holograma';
+import {
+  BandejaDados,
+  EtapaDados,
+  Tirada,
+  duracionTirada,
+  etapasDe,
+  tiradaDe,
+} from './bandeja-dados';
+import { Cubilete } from './cubilete';
 import { ESTRATAGEMAS, MOTIVOS, centro, puntosHex, textoEvento } from './batalla-texto';
 
 /** What touching an enemy does: the usual order, or a charge or grenade picked with a button. */
@@ -43,7 +57,7 @@ const CLAVE_VISTA = 'tk3-vista-3d';
 
 @Component({
   selector: 'app-batalla',
-  imports: [RouterLink, Tablero3d, ComoSeJuega, BandejaDados],
+  imports: [RouterLink, Tablero3d, ComoSeJuega, BandejaDados, Cubilete],
   templateUrl: './batalla.html',
   styleUrl: './batalla.scss',
 })
@@ -90,6 +104,17 @@ export class Batalla implements OnInit {
   protected readonly repetirConPm = signal(true);
   /** Dice of the latest roll, shown for a while in the tray. */
   protected readonly tirada = signal<Tirada | null>(null);
+  /** Order waiting for the player to throw the dice in the cup. */
+  protected readonly lanzando = signal<{
+    accion: Extract<Accion, { lanzamiento?: string }>;
+    titulo: string;
+    previstos: number;
+  } | null>(null);
+  /** The thrown dice, once the server has rolled them. */
+  protected readonly etapas = signal<EtapaDados[] | null>(null);
+  private eventosTirada: Evento[] = [];
+  /** Why the enemy just tapped cannot be shot. */
+  protected readonly bloqueo = signal<string | null>(null);
   protected readonly tiradas = computed(() => {
     const t = this.tirada();
     return t ? [t] : [];
@@ -97,6 +122,7 @@ export class Batalla implements OnInit {
   private temporizadorTirada?: ReturnType<typeof setTimeout>;
   protected readonly estratagemas = ESTRATAGEMAS;
   protected readonly etiquetaOrden = ETIQUETA_ORDEN;
+  protected readonly motivoCorto = motivoCorto;
   protected readonly clavesArma = (a: { claves?: Parameters<typeof textoClaves>[0] }) =>
     textoClaves(a.claves);
 
@@ -114,6 +140,7 @@ export class Batalla implements OnInit {
       combatir: [],
       cargar: [],
       granada: [],
+      sin_disparo: {},
       [modo]: a[modo] ?? [],
     };
   });
@@ -261,6 +288,7 @@ export class Batalla implements OnInit {
           vida: vidaRestante(u),
           gastada: e!.bando_activo === u.bando && u.ha_atacado,
           accion: ETIQUETA_ORDEN[ordenSobre(acciones, u.id)!] ?? '',
+          bloqueo: acciones?.sin_disparo?.[u.id] ?? '',
           marcas: marcas(u),
         })),
     }));
@@ -521,19 +549,68 @@ export class Batalla implements OnInit {
       return;
     }
     const elegida = this.seleccion();
-    const orden = elegida ? ordenSobre(this.accionesVista(), u.id) : null;
+    const acciones = this.accionesVista();
+    const orden = elegida ? ordenSobre(acciones, u.id) : null;
+    const motivo = elegida && !orden ? acciones?.sin_disparo?.[u.id] : undefined;
     if (elegida && orden === 'cargar') {
-      this.enviar({
+      this.prepararTirada({
         tipo: 'cargar',
         unidad: elegida,
         objetivo: u.id,
         repetir: this.repetirConPm(),
       });
     } else if (elegida && orden) {
-      this.enviar({ tipo: orden, unidad: elegida, objetivo: u.id });
+      this.prepararTirada({ tipo: orden, unidad: elegida, objetivo: u.id });
+    } else if (motivo) {
+      // Tapping an enemy it cannot shoot says why, and keeps the unit chosen
+      this.bloqueo.set(`${u.nombre}: ${motivo}`);
+      this.sonido.reproducir('error');
     } else {
       this.elegir(u);
     }
+  }
+
+  /** Orders that roll dice wait for the player to throw them in the dice cup. */
+  private prepararTirada(accion: Extract<Accion, { lanzamiento?: string }>): void {
+    if (this.enviando() || this.lanzando()) {
+      return;
+    }
+    this.bloqueo.set(null);
+    const u = this.batalla()?.estado.unidades.find((x) => x.id === accion.unidad);
+    const objetivo = 'objetivo' in accion ? ` → ${this.nombre(accion.objetivo)}` : '';
+    const titulos = {
+      disparar: 'Disparo',
+      combatir: 'Combate',
+      cargar: 'Carga',
+      granada: 'Granadas',
+      avanzar: 'Avance',
+    };
+    this.etapas.set(null);
+    this.lanzando.set({
+      accion,
+      titulo: `${titulos[accion.tipo]}: ${u?.nombre ?? accion.unidad}${objetivo}`,
+      previstos: u ? dadosPrevistos(accion.tipo, u) : 6,
+    });
+  }
+
+  protected lanzarDados(lanzamiento: string): void {
+    const pendiente = this.lanzando();
+    if (pendiente) {
+      this.enviar({ ...pendiente.accion, lanzamiento });
+    }
+  }
+
+  protected cancelarTirada(): void {
+    this.lanzando.set(null);
+    this.etapas.set(null);
+  }
+
+  /** The dice have landed: the cup goes and the strip keeps the summary. */
+  protected tiradaTerminada(): void {
+    this.lanzando.set(null);
+    this.etapas.set(null);
+    this.mostrarDados(this.eventosTirada, false);
+    this.eventosTirada = [];
   }
 
   protected tocarCasilla(casilla: Casilla, alcanzable: boolean): void {
@@ -550,7 +627,7 @@ export class Batalla implements OnInit {
   protected avanzar(): void {
     const elegida = this.seleccion();
     if (elegida) {
-      this.enviar({ tipo: 'avanzar', unidad: elegida, repetir: this.repetirConPm() });
+      this.prepararTirada({ tipo: 'avanzar', unidad: elegida, repetir: this.repetirConPm() });
     }
   }
 
@@ -627,6 +704,7 @@ export class Batalla implements OnInit {
   }
 
   private elegir(u: UnidadBatalla): void {
+    this.bloqueo.set(null);
     if (u.id !== this.seleccion()) {
       this.modo.set('normal');
     }
@@ -686,6 +764,7 @@ export class Batalla implements OnInit {
       error: (err: HttpErrorResponse) => {
         this.enviando.set(false);
         this.ataqueAdelantado = null;
+        this.cancelarTirada();
         this.error.set(mensajeError(err));
         this.sonido.reproducir('error');
         // Undo what was shown in advance: the server's state is the truth
@@ -709,9 +788,14 @@ export class Batalla implements OnInit {
       this.destellar(nuevos);
     }
     const recientes = b.eventos.filter((e) => e.secuencia > vista);
-    // The opening read shows no old dice; later ones show what was just rolled
-    if (this.batalla()) {
-      this.mostrarDados(recientes.filter((e) => e.tipo !== 'fin_turno'));
+    const conDados = recientes.filter((e) => e.tipo !== 'fin_turno');
+    if (this.lanzando() && !this.etapas()) {
+      // The player's own throw: the dice in the cup land on these results, then the strip
+      this.eventosTirada = conDados;
+      this.etapas.set(etapasDe(conDados.flatMap((e) => tiradaDe(e, this.nombre) ?? [])));
+    } else if (this.batalla()) {
+      // The opening read shows no old dice; later ones show what was just rolled
+      this.mostrarDados(conDados);
     }
     if (recientes.some((e) => e.tipo === 'carga' && e.exito)) {
       this.sonido.reproducir('carga');
@@ -746,6 +830,22 @@ function leerVista(): boolean {
   } catch {
     return true;
   }
+}
+
+/** Dice to throw before the server says how many: about one per attack, a pair for a charge. */
+function dadosPrevistos(tipo: string, u: UnidadBatalla): number {
+  if (tipo === 'cargar') {
+    return 2;
+  }
+  if (tipo === 'avanzar') {
+    return 1;
+  }
+  if (tipo === 'granada') {
+    return 6;
+  }
+  const armas = u.armas.filter((a) => a.tipo === (tipo === 'combatir' ? 'cuerpo' : 'distancia'));
+  const ataques = armas.reduce((total, a) => total + (Number.parseInt(a.ataques, 10) || 3), 0);
+  return Math.max(1, Math.min(30, ataques * u.miniaturas_vivas));
 }
 
 /** Rules 2 states worth a tag in the forces list. */

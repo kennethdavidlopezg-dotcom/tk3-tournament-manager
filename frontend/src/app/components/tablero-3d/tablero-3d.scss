@@ -93,6 +93,11 @@ app-tablero-3d {
     letter-spacing: 0.04em;
   }
 
+  &.bloqueada .et-accion {
+    color: var(--muted);
+    font-weight: 600;
+  }
+
   .et-datos {
     display: none;
     flex-basis: 100%;

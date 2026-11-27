@@ -1,0 +1,80 @@
+:host {
+  display: block;
+  outline: none;
+}
+
+.cubilete {
+  position: relative;
+  height: 100%;
+  min-height: 15rem;
+  overflow: hidden;
+  border: 1px solid rgb(201 162 39 / 55%);
+  border-radius: 10px;
+  background: radial-gradient(ellipse at 50% 40%, rgb(40 52 36 / 92%), rgb(10 12 9 / 95%));
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 60%),
+    0 14px 40px rgb(0 0 0 / 60%);
+  animation: aparecer 0.2s ease-out;
+}
+
+.lienzo {
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+  touch-action: none;
+
+  .esperando & {
+    cursor: grab;
+
+    &:active {
+      cursor: grabbing;
+    }
+  }
+}
+
+.rotulo {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.6rem;
+  align-items: baseline;
+  padding: 0.5rem 0.8rem;
+  background: linear-gradient(0deg, rgb(5 6 8 / 85%), transparent);
+  color: #e8dcc0;
+  font-size: 0.85rem;
+  pointer-events: none;
+
+  strong {
+    flex-basis: 100%;
+    color: #f0c75e;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    font-size: 0.8rem;
+  }
+
+  small {
+    margin-left: auto;
+    opacity: 0.6;
+  }
+}
+
+.botones {
+  display: flex;
+  gap: 0.4rem;
+  margin-left: auto;
+  pointer-events: auto;
+}
+
+@keyframes aparecer {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cubilete {
+    animation: none;
+  }
+}

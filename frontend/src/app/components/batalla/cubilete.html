@@ -1,0 +1,42 @@
+<div
+  class="cubilete"
+  [class.esperando]="fase() === 'esperando'"
+  role="dialog"
+  aria-label="Lanzar los dados"
+>
+  <div
+    class="lienzo"
+    #lienzo
+    (pointerdown)="empezarGesto($event)"
+    (pointermove)="moverGesto($event)"
+    (pointerup)="soltarGesto($event)"
+  ></div>
+  <div class="rotulo" aria-live="polite">
+    @if (fase() === 'esperando') {
+      <strong>{{ orden() }}</strong>
+      <span>Arrastra hacia la mesa y suelta para lanzar los dados (o pulsa Espacio).</span>
+      <span class="botones">
+        @if (sinWebgl()) {
+          <button type="button" class="boton boton-principal" (click)="lanzarSinAnimacion()">
+            Lanzar
+          </button>
+        }
+        <button type="button" class="boton boton-secundario" (click)="cancelar.emit()">
+          Cancelar
+        </button>
+      </span>
+    } @else if (etapa(); as e) {
+      <strong>{{ e.titulo }}</strong>
+      <span>
+        {{ e.paso }}
+        @if (fase() === 'mostrando') {
+          · {{ e.resumen }}
+        }
+      </span>
+      <small>Pulsa para saltar</small>
+    } @else {
+      <strong>{{ orden() }}</strong>
+      <span>Los dados ruedan…</span>
+    }
+  </div>
+</div>

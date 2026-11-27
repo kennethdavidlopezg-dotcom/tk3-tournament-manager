@@ -4,6 +4,7 @@ import {
   escalaModelo,
   formacion,
   mundo,
+  motivoCorto,
   numeroUnidad,
   tipoFigura,
 } from './holograma';
@@ -59,5 +60,14 @@ describe('holograma', () => {
 
   it('numbers units by their id', () => {
     expect(numeroUnidad('2-7')).toBe('7');
+  });
+});
+
+describe('motivoCorto', () => {
+  it('keeps the reason before its detail', () => {
+    expect(motivoCorto('Fuera de alcance: está a 9 casillas y sus armas llegan a 8')).toBe(
+      'Fuera de alcance',
+    );
+    expect(motivoCorto('Sin armas a distancia')).toBe('Sin armas a distancia');
   });
 });
