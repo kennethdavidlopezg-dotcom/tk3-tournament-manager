@@ -54,8 +54,45 @@ def perfil_desde_catalogo(unidad: dict, miniaturas: int | None = None) -> dict:
         "heridas": max(1, _entero(stats["W"], 1)),
         "miniaturas": max(1, miniaturas or composicion.get("min_models") or 1),
         "control": _entero(stats["OC"], 0),
+        "liderazgo": _entero(stats.get("LD", ""), 7),
+        # Lower case, without the "Faction:" ones: what rules such as Anti-X and grenades look at
+        "palabras_clave": sorted({k.lower() for k in unidad.get("keywords") or [] if not k.startswith("Faction")}),
         "armas": armas,
     }
+
+
+def claves_arma(texto: str) -> dict:
+    """Weapon abilities the engine plays, from the datasheet's "Keywords" text; the rest are ignored.
+
+    Values are dice expressions ("1", "D3") for the X of Rapid Fire, Sustained Hits and Melta, and
+    [keyword, roll] pairs for Anti-X.
+    """
+    claves: dict = {}
+    for parte in (p.strip().lower() for p in texto.split(",")):
+        if m := re.fullmatch(r"(rapid fire|sustained hits|melta) (\d*d?\d+)", parte):
+            claves[_CLAVES_CON_VALOR[m.group(1)]] = m.group(2).upper()
+        elif m := re.fullmatch(r"anti-(.+?) (\d)\+", parte):
+            claves.setdefault("anti", []).append([m.group(1), int(m.group(2))])
+        elif parte in _CLAVES_SIMPLES:
+            claves[_CLAVES_SIMPLES[parte]] = True
+    return claves
+
+
+_CLAVES_CON_VALOR = {"rapid fire": "fuego_rapido", "sustained hits": "impactos_sostenidos", "melta": "fusion"}
+_CLAVES_SIMPLES = {
+    "assault": "asalto",
+    "heavy": "pesada",
+    "pistol": "pistola",
+    "torrent": "torrente",
+    "blast": "area",
+    "lethal hits": "impactos_letales",
+    "devastating wounds": "heridas_devastadoras",
+    "twin-linked": "acoplada",
+    "ignores cover": "ignora_cobertura",
+    "hazardous": "peligrosa",
+    "lance": "lanza",
+    "indirect fire": "fuego_indirecto",
+}
 
 
 def _sin_alternativas(lista: list[dict], tipo: str) -> list[dict]:
@@ -90,6 +127,7 @@ def _arma(arma: dict, nombre: str, tipo: str) -> dict | None:
         "fuerza": _entero(arma.get("S", ""), 4),
         "fp": abs(_entero(arma.get("AP", ""), 0)),
         "dano": dano,
+        "claves": claves_arma(arma.get("Keywords", "")),
     }
 
 
