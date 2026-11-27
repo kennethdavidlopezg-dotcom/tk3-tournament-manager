@@ -48,7 +48,9 @@ export class Batalla implements OnInit {
   protected readonly sonido = inject(SonidoService);
 
   /** Banner that sweeps across the table when a new turn starts. */
-  protected readonly anuncio = signal<{ titulo: string; detalle: string; bando: number } | null>(null);
+  protected readonly anuncio = signal<{ titulo: string; detalle: string; bando: number } | null>(
+    null,
+  );
   private temporizadorAnuncio?: ReturnType<typeof setTimeout>;
   protected readonly pantallaCompleta = signal(false);
   protected readonly rondas = [1, 2, 3, 4, 5];
@@ -88,6 +90,8 @@ export class Batalla implements OnInit {
   /** Unit hovered in the forces list, highlighted on the table. */
   protected readonly resaltada = signal<string | null>(null);
   private temporizador?: ReturnType<typeof setTimeout>;
+  /** Attack already shown when it was ordered, so its result does not flash a second time. */
+  private ataqueAdelantado: Ataque | null = null;
 
   protected readonly repeticion = signal<Repeticion | null>(null);
   protected readonly paso = signal(0);
@@ -117,7 +121,10 @@ export class Batalla implements OnInit {
   protected readonly miTurno = computed(() => {
     const b = this.batalla();
     return (
-      !!b && !b.interrumpida && b.estado.estado === 'en_juego' && b.mis_bandos.includes(b.estado.bando_activo)
+      !!b &&
+      !b.interrumpida &&
+      b.estado.estado === 'en_juego' &&
+      b.mis_bandos.includes(b.estado.bando_activo)
     );
   });
 
@@ -214,7 +221,11 @@ export class Batalla implements OnInit {
           numero: numeroUnidad(u.id),
           vida: vidaRestante(u),
           gastada: e!.bando_activo === u.bando && u.ha_atacado,
-          accion: acciones?.combatir.includes(u.id) ? 'Combatir' : acciones?.disparar.includes(u.id) ? 'Disparar' : '',
+          accion: acciones?.combatir.includes(u.id)
+            ? 'Combatir'
+            : acciones?.disparar.includes(u.id)
+              ? 'Disparar'
+              : '',
         })),
     }));
   });
@@ -270,7 +281,12 @@ export class Batalla implements OnInit {
             : 'Derrota';
     return {
       titulo,
-      tono: ganador === null ? 'empate' : propio !== null && ganador !== propio ? 'derrota' : 'victoria',
+      tono:
+        ganador === null
+          ? 'empate'
+          : propio !== null && ganador !== propio
+            ? 'derrota'
+            : 'victoria',
       detalle: motivo_fin ? `Batalla decidida ${MOTIVOS[motivo_fin]}.` : '',
       puntos,
     };
@@ -286,7 +302,13 @@ export class Batalla implements OnInit {
 
   protected readonly rivalAusente = computed(() => {
     const b = this.batalla();
-    if (!b || b.interrumpida || !this.online() || b.mis_bandos.length !== 1 || b.estado.estado !== 'en_juego') {
+    if (
+      !b ||
+      b.interrumpida ||
+      !this.online() ||
+      b.mis_bandos.length !== 1 ||
+      b.estado.estado !== 'en_juego'
+    ) {
       return false;
     }
     const rival = 3 - b.mis_bandos[0];
@@ -296,7 +318,8 @@ export class Batalla implements OnInit {
   ngOnInit(): void {
     this.cargar();
     const cerrar = this.service.sala(Number(this.id()), () => this.auth.token(), {
-      version: (v) => v > (this.batalla()?.version ?? -1) && this.cargar(),
+      // Our own actions come back with their answer: no need to read the battle again
+      version: (v) => !this.enviando() && v > (this.batalla()?.version ?? -1) && this.cargar(),
       presencia: (p) => this.presentes.set(p),
       conexion: (abierta) => {
         this.conectado.set(abierta);
@@ -306,10 +329,12 @@ export class Batalla implements OnInit {
         }
       },
     });
+    this.sonido.iniciarMusica();
     const alCambiarPantalla = () => this.pantallaCompleta.set(!!document.fullscreenElement);
     document.addEventListener('fullscreenchange', alCambiarPantalla);
     this.destroyRef.onDestroy(() => {
       cerrar();
+      this.sonido.detenerMusica();
       document.removeEventListener('fullscreenchange', alCambiarPantalla);
       clearTimeout(this.temporizadorAnuncio);
       clearTimeout(this.temporizador);
@@ -323,9 +348,11 @@ export class Batalla implements OnInit {
     const propio = b.mis_bandos.length === 1 && b.mis_bandos[0] === bando;
     this.anuncio.set({
       titulo: propio ? 'Tu turno' : `Turno de ${nombre}`,
-      detalle: ronda === 1 && bando === 1 ? 'Ronda 1 de 5. Empieza la batalla' : `Ronda ${ronda} de 5`,
+      detalle:
+        ronda === 1 && bando === 1 ? 'Ronda 1 de 5. Empieza la batalla' : `Ronda ${ronda} de 5`,
       bando,
     });
+    this.sonido.reproducir('turno');
     clearTimeout(this.temporizadorAnuncio);
     this.temporizadorAnuncio = setTimeout(() => this.anuncio.set(null), 2600);
   }
@@ -421,6 +448,10 @@ export class Batalla implements OnInit {
     this.sonido.volumen.set((evento.target as HTMLInputElement).valueAsNumber);
   }
 
+  protected cambiarMusica(evento: Event): void {
+    this.sonido.musica.set((evento.target as HTMLInputElement).valueAsNumber);
+  }
+
   protected reclamarVictoria(): void {
     const b = this.batalla();
     if (!b) {
@@ -495,15 +526,41 @@ export class Batalla implements OnInit {
 
   private elegir(u: UnidadBatalla): void {
     this.seleccion.set(u.id);
-    this.acciones.set(null);
+    // The server sends what every unit of the side in play can do: picking one is instant
     const b = this.batalla();
-    if (!b || !this.miTurno() || u.bando !== b.estado.bando_activo) {
-      return;
+    const propia = !!b && this.miTurno() && u.bando === b.estado.bando_activo;
+    this.acciones.set(propia ? (b.acciones[u.id] ?? null) : null);
+    if (propia) {
+      this.sonido.reproducir('seleccion');
     }
-    this.service.acciones(b.id, u.id).subscribe({
-      next: (a) => this.seleccion() === u.id && this.acciones.set(a),
-      error: (err) => this.error.set(mensajeError(err)),
-    });
+  }
+
+  /** Show the order at once; the server's answer then confirms it (or the battle is read again). */
+  private adelantar(accion: Accion): void {
+    if (accion.tipo === 'mover') {
+      this.batalla.update(
+        (b) =>
+          b && {
+            ...b,
+            estado: {
+              ...b.estado,
+              unidades: b.estado.unidades.map((u) =>
+                u.id === accion.unidad ? { ...u, posicion: accion.destino, ha_movido: true } : u,
+              ),
+            },
+          },
+      );
+      this.acciones.set(null);
+      this.sonido.reproducir('mover');
+    } else if (accion.tipo === 'disparar' || accion.tipo === 'combatir') {
+      this.ataqueAdelantado = {
+        unidad: accion.unidad,
+        objetivo: accion.objetivo,
+        cuerpo_a_cuerpo: accion.tipo === 'combatir',
+      };
+      this.destellar([this.ataqueAdelantado]);
+      this.acciones.set(null);
+    }
   }
 
   private enviar(accion: Accion): void {
@@ -513,6 +570,7 @@ export class Batalla implements OnInit {
     }
     this.enviando.set(true);
     this.error.set(null);
+    this.adelantar(accion);
     this.service.actuar(b.id, b.version, accion).subscribe({
       next: (nueva) => {
         this.enviando.set(false);
@@ -520,20 +578,31 @@ export class Batalla implements OnInit {
       },
       error: (err: HttpErrorResponse) => {
         this.enviando.set(false);
+        this.ataqueAdelantado = null;
         this.error.set(mensajeError(err));
-        // Someone else moved first: show the authoritative state
-        if (err.status === 409) {
-          this.cargar();
-        }
+        this.sonido.reproducir('error');
+        // Undo what was shown in advance: the server's state is the truth
+        this.cargar();
       },
     });
   }
 
   private mostrar(b: BatallaModelo): void {
     const vista = this.batalla()?.estado.secuencia ?? b.estado.secuencia;
-    const nuevos = b.eventos.flatMap((e) => (e.tipo === 'ataque' && e.secuencia > vista ? [e] : []));
+    const adelantado = this.ataqueAdelantado;
+    this.ataqueAdelantado = null;
+    const nuevos = b.eventos.flatMap((e) =>
+      e.tipo === 'ataque' &&
+      e.secuencia > vista &&
+      !(adelantado && e.unidad === adelantado.unidad && e.objetivo === adelantado.objetivo)
+        ? [e]
+        : [],
+    );
     if (nuevos.length) {
       this.destellar(nuevos);
+    }
+    if (b.eventos.some((e) => e.tipo === 'ataque' && e.secuencia > vista && e.destruida)) {
+      setTimeout(() => this.sonido.reproducir('destruida'), 250);
     }
     const acaba = this.batalla()?.estado.estado === 'en_juego' && b.estado.estado === 'finalizada';
     const mismoTurno = this.batalla()?.estado.bando_activo === b.estado.bando_activo;
@@ -542,7 +611,8 @@ export class Batalla implements OnInit {
       this.sonido.reproducir(this.final()?.tono === 'derrota' ? 'derrota' : 'victoria');
     }
     const elegida =
-      mismoTurno && b.estado.unidades.find((u) => u.id === this.seleccion() && u.miniaturas_vivas > 0);
+      mismoTurno &&
+      b.estado.unidades.find((u) => u.id === this.seleccion() && u.miniaturas_vivas > 0);
     if (elegida) {
       this.elegir(elegida);
     } else {

@@ -1,6 +1,7 @@
 from app.database import Db, es_duplicado
 from app.models import EstadoTorneo
 from app.schemas.participante import ParticipanteCreate, ParticipanteUpdate
+from app.services.auth_service import olvidar_usuarios
 from app.services.errores import Conflicto, Prohibido
 from app.services.permisos import puede_editar_participante
 from app.services.torneo_service import TorneoService
@@ -54,6 +55,7 @@ class ParticipanteService:
                 if es_duplicado(e):
                     raise ValueError("El nick ya existe o hay un conflicto de datos")
                 raise
+            olvidar_usuarios()
         return ParticipanteService.obtener_participante(db, participante_id)
 
     @staticmethod

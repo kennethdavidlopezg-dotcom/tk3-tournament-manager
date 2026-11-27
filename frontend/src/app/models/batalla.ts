@@ -91,6 +91,8 @@ export interface Batalla {
   /** The organizer decided the fight by hand: the battle is no longer played. */
   interrumpida: boolean;
   eventos: Evento[];
+  /** Only for the player whose turn it is: what each of their units can do. */
+  acciones: Record<string, AccionesDisponibles>;
 }
 
 export interface BatallaResumen {
