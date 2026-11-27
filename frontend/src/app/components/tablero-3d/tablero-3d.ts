@@ -18,7 +18,8 @@ import { AccionesDisponibles, Casilla, EstadoBatalla, UnidadBatalla } from '../.
 import {
   MAX_FIGURAS,
   TipoFigura,
-  escalaFigura,
+  escalaModelo,
+  esGrande,
   formacion,
   mundo,
   numeroUnidad,
@@ -645,7 +646,7 @@ export class Tablero3d {
     modelo.rotation.y = u.bando === 1 ? 0 : Math.PI;
     const tipo = tipoFigura(u);
     const n = Math.min(u.miniaturas, MAX_FIGURAS);
-    const figuras = formacion(n, tipo === 'vehiculo' ? 0.32 : 0.5).map(([fx, fz]) => {
+    const figuras = formacion(n, esGrande(tipo) ? 0.32 : 0.5).map(([fx, fz]) => {
       const figura = this.figura(tipo, u.heridas, material, aristas, n);
       figura.position.set(fx, 0, fz);
       modelo.add(figura);
@@ -723,8 +724,8 @@ export class Tablero3d {
     const objetoEtiqueta = new CSS2DObject(etiqueta);
     // Anchored by its bottom edge, just above the model
     objetoEtiqueta.center.set(0.5, 1);
-    objetoEtiqueta.position.y =
-      tipo === 'vehiculo' ? 0.8 * escalaVehiculo(u.heridas) : tipo === 'personaje' ? 1.25 : 0.75;
+    const altura = figuras[0].geometry.boundingBox!.max.y * figuras[0].scale.y;
+    objetoEtiqueta.position.y = Math.max(0.75, altura + 0.12);
     grupo.add(objetoEtiqueta);
     this.escena.add(grupo);
 
@@ -762,15 +763,7 @@ export class Tablero3d {
     const geo = this.modelos[tipo];
     const m = new THREE.Mesh(geo, material);
     m.add(this.aristasDe(geo, aristas));
-    m.scale.setScalar(
-      tipo === 'vehiculo'
-        ? enFormacion > 1
-          ? 0.6
-          : escalaVehiculo(heridas) * 1.1
-        : tipo === 'personaje'
-          ? 2.1
-          : 1.35 * escalaFigura(heridas) * (enFormacion > 6 ? 0.85 : 1),
-    );
+    m.scale.setScalar(escalaModelo(tipo, heridas, enFormacion));
     return m;
   }
 
@@ -1101,11 +1094,6 @@ export class Tablero3d {
     this.escena.environment?.dispose();
     this.renderer.dispose();
   }
-}
-
-/** Titans and big monsters tower over light vehicles. */
-function escalaVehiculo(heridas: number): number {
-  return heridas >= 24 ? 1.4 : heridas >= 14 ? 1.2 : 1;
 }
 
 function clave(c: Casilla): string {
