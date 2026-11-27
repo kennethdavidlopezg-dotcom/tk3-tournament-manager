@@ -126,7 +126,8 @@ class BatallaService:
             "version": fila["version"],
             "bandos": c.bandos,
             "mis_bandos": mis_bandos,
-            "estado": estado,
+            # The seed stays secret while the battle is on: with it the dice of a throw could be worked out
+            "estado": {k: v for k, v in estado.items() if k != "semilla"} if estado["estado"] == "en_juego" else estado,
             "interrumpida": interrumpida,
             "eventos": c.eventos,
             "acciones": acciones,

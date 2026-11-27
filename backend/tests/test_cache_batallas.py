@@ -64,3 +64,7 @@ def test_una_accion_solo_escribe_y_un_reintento_no_repite(db):
     assert next(u for u in nueva["estado"]["unidades"] if u["id"] == unidad)["posicion"] == acciones["mover"][0]
     BatallaService.actuar(db, 77, JUGADOR, accion)
     assert db.escrituras == 2
+
+
+def test_la_semilla_no_sale_mientras_se_juega(db):
+    assert "semilla" not in BatallaService.vista(db, 77, JUGADOR)["estado"]

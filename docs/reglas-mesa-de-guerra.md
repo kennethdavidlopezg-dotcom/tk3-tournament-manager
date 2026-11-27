@@ -1,8 +1,8 @@
-# Mesa de Guerra — Reglas v2
+# Mesa de Guerra — Reglas v3
 
 > Reglamento táctico **simplificado** inspirado en Warhammer 40,000 (10ª edición). **No** es una reproducción oficial ni completa de las reglas de Games Workshop. Implementación: `backend/app/motor/` (sin dependencias de FastAPI, Angular ni la base de datos). Tests: `backend/tests/test_motor.py`.
 >
-> El estado lleva `version_reglas`. Las batallas nuevas usan la v2. Las empezadas con la v1 (movimiento con zona de control, un único ataque por turno, sin reglas de armas, moral ni puntos de mando) se siguen jugando y repitiendo con la v1, que el motor conserva.
+> El estado lleva `version_reglas`. Las batallas nuevas usan la v3, que solo cambia la línea de visión respecto a la v2. Las empezadas con una versión anterior se siguen jugando y repitiendo con ella: la v1 (movimiento con zona de control, un único ataque por turno, sin reglas de armas, moral ni puntos de mando) y la v2 (las ruinas y las unidades no tapan) siguen en el motor.
 
 ## Tablero
 
@@ -10,7 +10,7 @@
 - Zonas de despliegue: filas 0–1 (bando 1) y 9–10 (bando 2). Las unidades se despliegan solas, primero en la fila delantera y desde el centro.
 - Cinco objetivos fijos: `[6,5]`, `[2,5]`, `[10,5]`, `[6,2]`, `[6,8]`.
 - Terreno generado con la semilla de la batalla, simétrico entre los dos bandos y solo en tierra de nadie:
-  - **Ruinas**: cobertura contra disparos.
+  - **Ruinas**: cobertura contra disparos y, desde la v3, tapan la línea de visión de lo que hay detrás.
   - **Muros**: infranqueables y bloquean la línea de visión. Nunca aíslan ninguna casilla.
 
 ## Unidades
@@ -67,7 +67,12 @@ En ambos casos la unidad ya no puede mover ese turno.
 
 ### Disparo
 
-- Hace falta línea de visión: la recta entre los centros no cruza ningún muro. Las unidades y las ruinas no la bloquean. Las armas de **Fuego indirecto** disparan sin ella, con −1 para impactar y el objetivo en cobertura.
+- Cada arma mira su propio alcance: solo disparan las que llegan al objetivo.
+- Hace falta línea de visión: la recta entre los centros no puede cruzar (sin contar las casillas de los extremos):
+  - un **muro**, nunca;
+  - unas **ruinas** ni un **vehículo o monstruo** (v3), salvo si el tirador o el objetivo es una pieza alta (`towering`, `aircraft`, `titanic`), que ve por encima. La infantería no tapa.
+- Las armas de **Fuego indirecto** disparan sin línea de visión, con −1 para impactar y el objetivo en cobertura.
+- `acciones_disponibles` devuelve `sin_disparo`: para cada enemigo al que no puede disparar, el motivo (fuera de alcance, sin línea de visión y qué la tapa, trabada, ha avanzado…). El tablero lo muestra sobre el enemigo.
 - Una unidad trabada solo dispara a la unidad adyacente, y solo con sus **Pistolas**. Los vehículos y monstruos disparan todas sus armas, con −1 para impactar.
 - Objetivo en ruinas: +1 a la salvación de armadura, salvo una salvación de 3+ o mejor contra FP 0.
 
@@ -159,12 +164,13 @@ Es determinista y sirve para entrenar y para probar el motor, no como rival exig
 - El cliente solo envía acciones:
   - `mover {unidad, destino}`;
   - `avanzar {unidad, repetir?}`;
-  - `disparar | combatir | granada {unidad, objetivo}`;
-  - `cargar {unidad, objetivo, repetir?}`;
+  - `disparar | combatir | granada {unidad, objetivo, lanzamiento?}`;
+  - `cargar {unidad, objetivo, repetir?, lanzamiento?}`;
   - `estratagema {unidad, nombre}`;
   - `terminar_turno`;
   - `rendirse`.
 - El servidor valida cada acción (`AccionInvalida` con un mensaje para el jugador), tira los dados y devuelve el nuevo estado y los eventos.
-- Las tiradas de cada acción salen de `Random("<semilla>:<secuencia>")`: con la misma semilla y las mismas acciones, el resultado es idéntico (repeticiones y tests).
+- Las tiradas de cada acción salen de `Random("<semilla>:<secuencia>:<lanzamiento>")`: con la misma semilla y las mismas acciones, el resultado es idéntico (repeticiones y tests).
+- **El lanzamiento del jugador**: el jugador tira los dados en un cubilete 3D arrastrando y soltando. El gesto (recorrido y tiempos) y azar del navegador forman `lanzamiento` (hasta 64 caracteres alfanuméricos), que el servidor mezcla con la semilla. La semilla no sale del servidor mientras la batalla está en juego, así que el resultado depende del lanzamiento, pero nadie puede calcularlo de antemano. Los dados del cubilete caen en las caras que ha sacado el servidor. Cada evento guarda su `lanzamiento` y la repetición lo reutiliza.
 - Una acción puede producir varios eventos: fuego defensivo y carga, ataque y respuesta, o fin de turno y fase de mando. La repetición vuelve a aplicar la acción que hay detrás del primero y se salta los demás por su secuencia.
 - El estado es un objeto JSON. Cada evento lleva una `secuencia` creciente, que es la que se guarda en `tk3tm_batalla_eventos`.

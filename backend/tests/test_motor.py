@@ -76,7 +76,11 @@ def test_muro_corta_la_linea_de_vision():
     estado = batalla()
     estado["tablero"]["terreno"] = {"6,5": hexes.MURO}
     assert not linea_de_vision(estado, [6, 3], [6, 7])
+    # Rules 3: ruins in between block too, except for tall models; rules 2 saw through them
     estado["tablero"]["terreno"] = {"6,5": hexes.RUINAS}
+    assert not linea_de_vision(estado, [6, 3], [6, 7])
+    assert linea_de_vision(estado, [6, 3], [6, 7], alto=True)
+    estado["version_reglas"] = 2
     assert linea_de_vision(estado, [6, 3], [6, 7])
 
 
@@ -190,6 +194,7 @@ def test_movimiento_respeta_muros_enemigos_y_zona_de_control():
 
 def test_disparo_resuelve_tiradas_en_servidor_y_es_reproducible():
     estado = batalla(n=1)
+    estado["tablero"]["terreno"] = {}
     colocar(estado, "1-1", [6, 3])
     colocar(estado, "2-1", [6, 7])
     assert acciones_disponibles(estado, "1-1")["disparar"] == ["2-1"]
@@ -422,6 +427,7 @@ def test_claves_de_arma_y_perfil_con_liderazgo_y_palabras_clave():
 
 def test_la_v2_guarda_cada_dado_para_la_bandeja():
     estado = batalla(n=1)
+    estado["tablero"]["terreno"] = {}
     colocar(estado, "1-1", [6, 3])
     colocar(estado, "2-1", [6, 7])
     _, eventos = aplicar(estado, 1, {"tipo": "disparar", "unidad": "1-1", "objetivo": "2-1"})
@@ -562,3 +568,88 @@ def test_una_batalla_de_reglas_1_sigue_con_sus_reglas():
         aplicar(estado, 1, {"tipo": "cargar", "unidad": "1-1", "objetivo": "2-1"})
     nuevo, eventos = ia.jugar_turno(estado)
     assert eventos[-1]["tipo"] == "fin_turno" and nuevo["bando_activo"] == 2
+
+
+# --- rules 3: line of sight and the player's throw -------------------------------------------
+
+
+def test_ruinas_y_vehiculos_tapan_salvo_a_las_piezas_altas():
+    estado = batalla(n=2)
+    estado["tablero"]["terreno"] = {"6,5": hexes.RUINAS}
+    colocar(estado, "1-1", [6, 3])
+    colocar(estado, "2-1", [6, 7])
+    colocar(estado, "1-2", [0, 0])
+    colocar(estado, "2-2", [12, 10])
+    acciones = acciones_disponibles(estado, "1-1")
+    assert "2-1" not in acciones["disparar"]
+    assert acciones["sin_disparo"]["2-1"] == "Sin línea de visión: lo tapa unas ruinas"
+    assert acciones["sin_disparo"]["2-2"].startswith("Fuera de alcance")
+    # A towering model sees over the ruins
+    unidad(estado, "1-1")["palabras_clave"] = ["towering", "vehicle"]
+    assert "2-1" in acciones_disponibles(estado, "1-1")["disparar"]
+
+    estado["tablero"]["terreno"] = {}
+    unidad(estado, "1-1")["palabras_clave"] = ["infantry"]
+    colocar(estado, "1-2", [6, 5])
+    unidad(estado, "1-2")["palabras_clave"] = ["vehicle"]
+    unidad(estado, "1-2")["nombre"] = "Rhino"
+    assert acciones_disponibles(estado, "1-1")["sin_disparo"]["2-1"] == "Sin línea de visión: lo tapa Rhino"
+    # Infantry in between does not block
+    unidad(estado, "1-2")["palabras_clave"] = ["infantry"]
+    assert "2-1" in acciones_disponibles(estado, "1-1")["disparar"]
+
+
+def test_cada_arma_mira_su_alcance():
+    estado = batalla(n=1)
+    estado["tablero"]["terreno"] = {}
+    colocar(estado, "1-1", [6, 1])
+    colocar(estado, "2-1", [6, 7])
+    corta = {**RIFLE, "nombre": "Pistola", "alcance": 4}
+    larga = {**RIFLE, "nombre": "Cañón", "alcance": 8}
+    unidad(estado, "1-1")["armas"] = [corta, larga]
+    _, eventos = aplicar(estado, 1, {"tipo": "disparar", "unidad": "1-1", "objetivo": "2-1"})
+    assert [a["arma"] for a in eventos[0]["armas"]] == ["Cañón"]
+
+
+def test_el_lanzamiento_del_jugador_cambia_los_dados_y_la_repeticion_lo_respeta():
+    estado = batalla(n=1)
+    estado["tablero"]["terreno"] = {}
+    colocar(estado, "1-1", [6, 3])
+    colocar(estado, "2-1", [6, 7])
+    accion = {"tipo": "disparar", "unidad": "1-1", "objetivo": "2-1"}
+    tiradas = {
+        tuple(aplicar(estado, 1, {**accion, "lanzamiento": f"t{i}"})[1][0]["armas"][0]["dados"]["impactar"])
+        for i in range(5)
+    }
+    assert len(tiradas) > 1
+    _, eventos = aplicar(estado, 1, {**accion, "lanzamiento": "abc123"})
+    assert eventos[0]["lanzamiento"] == "abc123"
+    assert "_lanzamiento" not in aplicar(estado, 1, {**accion, "lanzamiento": "abc123"})[0]
+
+
+def test_repeticion_con_lanzamientos():
+    estado = batalla(semilla=4)
+    eventos = []
+    for i in range(6):
+        bando = estado["bando_activo"]
+        for u in [u for u in estado["unidades"] if u["bando"] == bando and u["miniaturas_vivas"]]:
+            acciones = acciones_disponibles(estado, u["id"])
+            if acciones["mover"]:
+                estado, nuevos = aplicar(estado, bando, {"tipo": "mover", "unidad": u["id"], "destino": acciones["mover"][-1]})
+                eventos += nuevos
+            acciones = acciones_disponibles(estado, u["id"])
+            for tipo in ("disparar", "cargar"):
+                if acciones[tipo] and estado["estado"] == "en_juego":
+                    accion = {"tipo": tipo, "unidad": u["id"], "objetivo": acciones[tipo][0], "lanzamiento": f"x{i}{u['id']}"}
+                    estado, nuevos = aplicar(estado, bando, accion)
+                    eventos += nuevos
+                    break
+        if estado["estado"] != "en_juego":
+            break
+        estado, nuevos = aplicar(estado, bando, {"tipo": "terminar_turno"})
+        eventos += nuevos
+    assert any("lanzamiento" in e for e in eventos)
+    final = repetir(estado, eventos)[-1]
+    assert final["unidades"] == [
+        {k: u[k] for k in ("id", "posicion", "miniaturas_vivas", "herida_actual")} for u in estado["unidades"]
+    ]
