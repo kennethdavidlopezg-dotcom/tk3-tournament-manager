@@ -5,10 +5,14 @@ from pathlib import Path
 
 from app.database import Db
 from app.motor import perfil_desde_catalogo
+from app.services.errores import NoEncontrado
 
 OPENHAMMER = Path(__file__).resolve().parents[3] / "database" / "openhammer" / "data" / "json"
 
-COLUMNAS = ("id", "edicion", "faccion", "alianza", "nombre", "tipo", "puntos", "tamanos", "atributos", "invulnerable", "armas")
+COLUMNAS = (
+    "id", "edicion", "faccion", "alianza", "nombre", "tipo", "puntos", "tamanos", "atributos", "invulnerable", "armas",
+    "palabras_clave", "habilidades",
+)
 # Only placeholders in VALUES, so the driver sends all rows in one multi-row INSERT
 UPSERT = (
     f"INSERT INTO tk3tm_unidades ({', '.join(COLUMNAS)}) "
@@ -61,6 +65,19 @@ class UnidadService:
             {"edicion": edicion},
         )
 
+    @staticmethod
+    def ficha(db: Db, unidad_id: str) -> dict:
+        """The whole datasheet of a unit: profile, weapons, abilities and keywords."""
+        unidad = db.uno("SELECT * FROM tk3tm_unidades WHERE id = :id", {"id": unidad_id})
+        if unidad is None:
+            raise NoEncontrado("Unidad no encontrada")
+        return {
+            **_vista(unidad),
+            "armas": json.loads(unidad["armas"]),
+            "palabras_clave": json.loads(unidad["palabras_clave"]),
+            "habilidades": json.loads(unidad["habilidades"]),
+        }
+
 
 def construir_filas(unidades: list[dict], edicion: str) -> list[dict]:
     """`unidades` rows from OpenHammer units, skipping those without points.
@@ -88,6 +105,12 @@ def construir_filas(unidades: list[dict], edicion: str) -> list[dict]:
             "atributos": json.dumps(u["stats"]),
             "invulnerable": u.get("invuln_save"),
             "armas": json.dumps(u.get("weapons") or {}),
+            "palabras_clave": json.dumps(u.get("keywords") or []),
+            # Unit abilities with their text, then the faction rules it follows (names only in the data)
+            "habilidades": json.dumps(
+                [{"nombre": a["name"], "descripcion": a.get("description")} for a in u.get("abilities") or []]
+                + [{"nombre": r, "descripcion": None} for r in u.get("special_rules") or []]
+            ),
         }
     return list(filas.values())
 
@@ -115,6 +138,7 @@ def para_motor(unidad: dict, miniaturas: int) -> dict:
             "stats": json.loads(unidad["atributos"]),
             "invuln_save": unidad["invulnerable"],
             "weapons": json.loads(unidad["armas"]),
+            "keywords": json.loads(unidad.get("palabras_clave") or "[]"),
         },
         miniaturas,
     )

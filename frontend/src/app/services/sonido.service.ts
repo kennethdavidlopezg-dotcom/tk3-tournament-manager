@@ -5,6 +5,9 @@ export type Efecto =
   | 'mover'
   | 'disparo'
   | 'golpe'
+  | 'dados'
+  | 'carga'
+  | 'estratagema'
   | 'destruida'
   | 'turno'
   | 'error'
@@ -76,6 +79,25 @@ export class SonidoService {
         // Steel on steel
         this.tono(ctx, salida, t + 0.02, 640, 0.3, 'triangle', 600, 0.25);
         this.tono(ctx, salida, t + 0.02, 1013, 0.25, 'triangle', 980, 0.15);
+        break;
+      case 'dados':
+        // A handful of dice rattling on the table: short knocks that slow down
+        [0, 0.05, 0.11, 0.19, 0.3, 0.44].forEach((d, i) => {
+          this.ruido(ctx, salida, t + d, 0.035, 2600 - i * 250);
+          this.tono(ctx, salida, t + d, 420 + ((i * 137) % 260), 0.04, 'triangle', 300, 0.25);
+        });
+        break;
+      case 'carga':
+        // A battle cry and the thunder of the charge
+        this.tono(ctx, salida, t, 196, 0.5, 'sawtooth', 294, 0.3, 0.08);
+        this.ruido(ctx, salida, t + 0.1, 0.6, 400, 150);
+        this.tono(ctx, salida, t + 0.1, 70, 0.5, 'sine', 40);
+        break;
+      case 'estratagema':
+        // Vox chirp of an order from command
+        this.tono(ctx, salida, t, 1200, 0.08, 'square', 1600, 0.15);
+        this.tono(ctx, salida, t + 0.1, 1600, 0.12, 'square', 900, 0.15);
+        this.ruido(ctx, salida, t, 0.25, 3000, 1500);
         break;
       case 'destruida':
         this.ruido(ctx, salida, t, 1.1, 900, 120);

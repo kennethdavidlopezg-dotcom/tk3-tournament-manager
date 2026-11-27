@@ -17,12 +17,14 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { AccionesDisponibles, Casilla, EstadoBatalla, UnidadBatalla } from '../../models/batalla';
 import {
   MAX_FIGURAS,
+  ETIQUETA_ORDEN,
   TipoFigura,
   escalaModelo,
   esGrande,
   formacion,
   mundo,
   numeroUnidad,
+  ordenSobre,
   tipoFigura,
   vidaRestante,
 } from './holograma';
@@ -535,8 +537,7 @@ export class Tablero3d {
       }
       v.unidad = u;
       v.elegida = u.id === seleccion;
-      v.objetivo =
-        !!acciones && (acciones.disparar.includes(u.id) || acciones.combatir.includes(u.id));
+      v.objetivo = !!ordenSobre(acciones, u.id);
       v.gastada = estado.estado === 'en_juego' && estado.bando_activo === u.bando && u.ha_atacado;
       this.mostrarFiguras(v);
       this.actualizarEtiqueta(v, acciones, resaltada);
@@ -816,11 +817,8 @@ export class Tablero3d {
       u.miniaturas > 1
         ? `${u.miniaturas_vivas}/${u.miniaturas} miniaturas · ${u.herida_actual}/${u.heridas} H`
         : `${u.herida_actual}/${u.heridas} heridas`;
-    e.querySelector('.et-accion')!.textContent = acciones?.combatir.includes(u.id)
-      ? 'Combatir'
-      : acciones?.disparar.includes(u.id)
-        ? 'Disparar'
-        : '';
+    const orden = ordenSobre(acciones, u.id);
+    e.querySelector('.et-accion')!.textContent = orden ? ETIQUETA_ORDEN[orden] : '';
     (e.querySelector('.et-vida span') as HTMLElement).style.width = `${vidaRestante(u) * 100}%`;
     e.classList.toggle('elegida', v.elegida);
     e.classList.toggle('objetivo', v.objetivo);

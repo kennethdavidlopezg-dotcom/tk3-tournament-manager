@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_URL } from '../api.config';
-import { Edicion, Faccion, Lista, ListaInput, Unidad } from '../models/lista';
+import { Edicion, Faccion, Ficha, Lista, ListaInput, Unidad } from '../models/lista';
 
 @Injectable({ providedIn: 'root' })
 export class ListaService {
@@ -35,5 +35,9 @@ export class ListaService {
 
   unidades(edicion: Edicion, faccion: string): Observable<Unidad[]> {
     return this.http.get<Unidad[]>(`${API_URL}/unidades`, { params: { edicion, faccion } });
+  }
+
+  ficha(id: string): Observable<Ficha> {
+    return this.http.get<Ficha>(`${API_URL}/unidades/${encodeURIComponent(id)}`);
   }
 }

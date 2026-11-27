@@ -15,10 +15,14 @@ class EntrenamientoCreate(BaseModel):
 class AccionInput(BaseModel):
     accion_id: str = Field(..., min_length=8, max_length=36, description="Clave única del cliente: repetirla no repite la acción")
     version: int = Field(..., ge=0, description="Versión de la batalla que ve el cliente")
-    tipo: Literal["mover", "disparar", "combatir", "terminar_turno", "rendirse"]
+    tipo: Literal[
+        "mover", "avanzar", "disparar", "cargar", "combatir", "granada", "estratagema", "terminar_turno", "rendirse"
+    ]
     unidad: Optional[str] = Field(None, max_length=16)
     destino: Optional[Casilla] = None
     objetivo: Optional[str] = Field(None, max_length=16)
+    nombre: Optional[Literal["fuego_defensivo", "cuerpo_a_tierra"]] = Field(None, description="Estratagema a usar")
+    repetir: Optional[bool] = Field(None, description="Gastar 1 PM en repetir una carga o avance fallidos")
 
 
 class Bando(BaseModel):
@@ -61,6 +65,11 @@ class AccionesDisponibles(BaseModel):
     mover: list[Casilla]
     disparar: list[str]
     combatir: list[str]
+    cargar: list[str] = []
+    granada: list[str] = []
+    avanzar: bool = False
+    estratagemas: list[str] = []
+    repetir: bool = False
 
 
 class Repeticion(BaseModel):

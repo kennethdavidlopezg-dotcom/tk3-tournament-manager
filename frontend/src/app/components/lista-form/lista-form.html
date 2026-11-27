@@ -73,7 +73,7 @@
           />
           <ul class="catalogo">
             @for (u of encontradas(); track u.id) {
-              <li>
+              <li class="con-ficha">
                 <button
                   type="button"
                   class="ficha"
@@ -94,6 +94,15 @@
                       >
                     }
                   </span>
+                </button>
+                <button
+                  type="button"
+                  class="ver-ficha"
+                  [attr.aria-label]="'Ver la ficha de ' + u.nombre"
+                  title="Ver la ficha completa"
+                  (click)="fichaAbierta.set(u)"
+                >
+                  Ficha
                 </button>
               </li>
             } @empty {
@@ -157,7 +166,17 @@
               (focusin)="destacada.set(i)"
               (focusout)="destacada.set(null)"
             >
-              <span class="entrada-nombre">{{ e.unidad.nombre }}</span>
+              <span class="entrada-nombre">
+                {{ e.unidad.nombre }}
+                <button
+                  type="button"
+                  class="ver-ficha compacta"
+                  [attr.aria-label]="'Ver la ficha de ' + e.unidad.nombre"
+                  (click)="fichaAbierta.set(e.unidad)"
+                >
+                  Ficha
+                </button>
+              </span>
               <span class="entrada-puntos">{{ puntos(e) }}</span>
               @if (e.unidad.tamanos.length > 1) {
                 <select
@@ -167,9 +186,7 @@
                 >
                   @for (t of e.unidad.tamanos; track $index; let j = $index) {
                     <option [value]="j" [selected]="j === e.tamano">
-                      {{ j === 0 ? 'Mínima' : 'Ampliada, ' + t.miniaturas + '+' }} ({{
-                        t.puntos
-                      }}
+                      {{ j === 0 ? 'Mínima' : 'Ampliada, ' + t.miniaturas + '+' }} ({{ t.puntos }}
                       pts)
                     </option>
                   }
@@ -203,6 +220,10 @@
 
     @if (error(); as mensaje) {
       <div class="aviso aviso-error" role="alert">{{ mensaje }}</div>
+    }
+
+    @if (fichaAbierta(); as u) {
+      <app-ficha-unidad [unidad]="u" (anadir)="anadir($event)" (cerrar)="fichaAbierta.set(null)" />
     }
 
     <div class="pie">

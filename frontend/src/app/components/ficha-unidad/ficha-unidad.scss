@@ -1,0 +1,196 @@
+.ficha {
+  width: min(52rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 1.25rem 1.5rem;
+  border: 1px solid var(--borde, rgb(201 162 39 / 50%));
+  border-radius: 8px;
+  background: var(--panel-alto, #111);
+  color: var(--texto, #eee);
+  overflow-y: auto;
+
+  &::backdrop {
+    background: rgb(0 0 0 / 70%);
+    backdrop-filter: blur(2px);
+  }
+}
+
+header {
+  display: flex;
+  gap: 1rem;
+  align-items: start;
+  justify-content: space-between;
+
+  h2 {
+    margin: 0;
+  }
+
+  .transmision {
+    margin: 0;
+  }
+}
+
+.cuerpo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 1.25rem;
+  margin: 1rem 0;
+}
+
+.holograma {
+  min-height: 15rem;
+  border-radius: 6px;
+  background: radial-gradient(ellipse at 50% 70%, rgb(232 163 60 / 12%), transparent 70%);
+}
+
+.datos {
+  display: grid;
+  gap: 0.9rem;
+  align-content: start;
+  justify-items: start;
+}
+
+.perfil {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+
+  div {
+    display: grid;
+    min-width: 3rem;
+    padding: 0.3rem 0.5rem;
+    border: 1px solid var(--borde, rgb(255 255 255 / 15%));
+    border-radius: 4px;
+    text-align: center;
+  }
+
+  dt {
+    color: var(--muted);
+    font-size: 0.75rem;
+  }
+
+  dd {
+    margin: 0;
+    font-size: 1.15rem;
+    font-weight: 700;
+  }
+}
+
+table {
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+caption {
+  text-align: left;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+th,
+td {
+  padding: 0.3rem 0.5rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.tramos th {
+  font-weight: 600;
+}
+
+h3 {
+  margin: 1rem 0 0.4rem;
+  font-size: 1rem;
+}
+
+.tabla {
+  overflow-x: auto;
+}
+
+.armas table {
+  width: 100%;
+
+  thead th {
+    border-bottom: 1px solid var(--borde, rgb(255 255 255 / 20%));
+    color: var(--muted);
+    font-size: 0.75rem;
+  }
+
+  tbody tr:nth-child(odd) {
+    background: rgb(255 255 255 / 4%);
+  }
+
+  tbody th {
+    font-weight: 600;
+    min-width: 11rem;
+  }
+}
+
+.claves {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-top: 0.25rem;
+}
+
+.clave,
+.etiqueta {
+  padding: 0.05rem 0.4rem;
+  border: 1px solid var(--oro);
+  border-radius: 999px;
+  color: var(--oro-vivo);
+  font-size: 0.7rem;
+  font-weight: 500;
+  cursor: help;
+
+  &.inactiva {
+    border-color: rgb(255 255 255 / 25%);
+    color: var(--muted);
+  }
+}
+
+.etiqueta {
+  display: inline-block;
+  margin: 0 0.3rem 0.3rem 0;
+  border-color: rgb(255 255 255 / 25%);
+  color: var(--texto);
+  cursor: default;
+}
+
+.habilidades {
+  details {
+    padding: 0.35rem 0;
+    border-bottom: 1px solid rgb(255 255 255 / 8%);
+  }
+
+  summary {
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  p {
+    margin: 0.35rem 0 0;
+    font-size: 0.85rem;
+    line-height: 1.5;
+  }
+
+  .regla {
+    padding: 0.35rem 0;
+    font-weight: 600;
+  }
+
+  .nota {
+    color: var(--muted);
+    font-size: 0.75rem;
+  }
+}
+
+@media (max-width: 40rem) {
+  .ficha {
+    padding: 1rem;
+  }
+
+  .cuerpo {
+    grid-template-columns: 1fr;
+  }
+}

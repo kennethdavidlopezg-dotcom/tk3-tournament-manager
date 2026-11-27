@@ -29,6 +29,22 @@ export interface Unidad {
   atributos: Record<string, string>;
 }
 
+/** Weapon profile as the datasheet writes it (OpenHammer): Range, A, BS/WS, S, AP, D, Keywords. */
+export type PerfilArma = Partial<Record<string, string>>;
+
+export interface Habilidad {
+  nombre: string;
+  descripcion: string | null;
+}
+
+/** The whole datasheet of a unit, for the army builder. */
+export interface Ficha extends Unidad {
+  invulnerable: string | null;
+  armas: { ranged?: PerfilArma[]; melee?: PerfilArma[] };
+  palabras_clave: string[];
+  habilidades: Habilidad[];
+}
+
 export interface Faccion {
   faccion: string;
   alianza: string;

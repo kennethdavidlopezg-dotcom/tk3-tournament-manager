@@ -1,0 +1,163 @@
+<dialog
+  #dialogo
+  class="ficha"
+  aria-labelledby="titulo-ficha"
+  (close)="cerrar.emit()"
+  (click)="fuera($event)"
+>
+  <header>
+    <div>
+      <p class="transmision">+++ {{ unidad().faccion }} +++</p>
+      <h2 id="titulo-ficha">{{ unidad().nombre }}</h2>
+    </div>
+    <button
+      type="button"
+      class="boton boton-secundario compacto"
+      (click)="dialogo.close()"
+      aria-label="Cerrar la ficha"
+    >
+      ✕
+    </button>
+  </header>
+
+  <div class="cuerpo">
+    <app-proyector class="holograma" [unidades]="holograma()" [destacada]="0" />
+
+    <div class="datos">
+      <dl class="perfil">
+        @for (a of unidad().atributos | keyvalue: sinOrden; track a.key) {
+          <div [title]="atributos[a.key] ?? a.key">
+            <dt>{{ a.key }}</dt>
+            <dd>{{ a.value }}</dd>
+          </div>
+        }
+        @if (ficha()?.invulnerable; as inv) {
+          <div title="Salvación invulnerable: no la empeora el FP">
+            <dt>Inv</dt>
+            <dd>{{ inv }}</dd>
+          </div>
+        }
+      </dl>
+
+      <table class="tramos">
+        <caption>
+          Puntos
+        </caption>
+        <tbody>
+          @for (t of unidad().tamanos; track $index) {
+            <tr>
+              <th scope="row">{{ $index === 0 ? 'Mínima' : 'Desde ' + t.miniaturas }}</th>
+              <td>{{ t.miniaturas }} {{ t.miniaturas === 1 ? 'miniatura' : 'miniaturas' }}</td>
+              <td>{{ t.puntos }} pts</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+
+      <button type="button" class="boton boton-principal" (click)="alistar()">
+        Añadir al ejército
+      </button>
+    </div>
+  </div>
+
+  @if (ficha(); as f) {
+    @for (
+      grupo of [
+        { titulo: 'Armas a distancia', armas: f.armas.ranged ?? [], hab: 'HP' },
+        { titulo: 'Armas de combate', armas: f.armas.melee ?? [], hab: 'HA' },
+      ];
+      track grupo.titulo
+    ) {
+      @if (grupo.armas.length) {
+        <section class="armas">
+          <h3>{{ grupo.titulo }}</h3>
+          <div class="tabla">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Arma</th>
+                  <th scope="col" title="Alcance">Alc</th>
+                  <th scope="col" title="Ataques">A</th>
+                  <th
+                    scope="col"
+                    [title]="grupo.hab === 'HP' ? 'Habilidad de proyectiles' : 'Habilidad de armas'"
+                  >
+                    {{ grupo.hab }}
+                  </th>
+                  <th scope="col" title="Fuerza">F</th>
+                  <th scope="col" title="Factor de penetración">FP</th>
+                  <th scope="col" title="Daño">D</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (a of grupo.armas; track $index) {
+                  <tr>
+                    <th scope="row">
+                      {{ a['name'] }}
+                      @if (claves(a); as cs) {
+                        @if (cs.length) {
+                          <span class="claves">
+                            @for (c of cs; track $index) {
+                              <span
+                                class="clave"
+                                [class.inactiva]="!c.aplica"
+                                [title]="c.descripcion"
+                                tabindex="0"
+                                >{{ c.nombre }}</span
+                              >
+                            }
+                          </span>
+                        }
+                      }
+                    </th>
+                    <td>{{ a['Range'] === 'Melee' ? 'CaC' : a['Range'] }}</td>
+                    <td>{{ a['A'] }}</td>
+                    <td>{{ a['BS'] ?? a['WS'] }}</td>
+                    <td>{{ a['S'] }}</td>
+                    <td>{{ a['AP'] }}</td>
+                    <td>{{ a['D'] }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      }
+    }
+
+    @if (f.habilidades.length) {
+      <section class="habilidades">
+        <h3>Habilidades</h3>
+        @for (h of f.habilidades; track $index) {
+          @if (h.descripcion) {
+            <details>
+              <summary>{{ h.nombre }}</summary>
+              <p>{{ h.descripcion }}</p>
+            </details>
+          } @else {
+            <p class="regla">{{ h.nombre }}</p>
+          }
+        }
+        <p class="nota">
+          Textos originales de la ficha. En la Mesa de Guerra se aplican las reglas de las armas y
+          las palabras clave; estas habilidades son de referencia.
+        </p>
+      </section>
+    }
+
+    @if (palabras().length) {
+      <section class="palabras">
+        <h3>Palabras clave</h3>
+        <p>
+          @for (k of palabras(); track k) {
+            <span class="etiqueta">{{ k }}</span>
+          }
+        </p>
+      </section>
+    }
+  } @else if (error(); as mensaje) {
+    <p class="aviso aviso-error" role="alert">{{ mensaje }}</p>
+  } @else {
+    <p class="estado" aria-live="polite">Abriendo la ficha…</p>
+  }
+</dialog>

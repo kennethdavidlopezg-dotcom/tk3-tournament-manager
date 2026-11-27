@@ -66,3 +66,18 @@ def test_miniaturas_en_mesa_por_tramo():
     assert [miniaturas_en_mesa(guerreros, i) for i in (0, 1)] == [10, 20]
     assert miniaturas_en_mesa([{"miniaturas": 5, "puntos": 100}, {"miniaturas": 10, "puntos": 200}], 0) == 9
     assert miniaturas_en_mesa([{"miniaturas": 1, "puntos": 55}], 0) == 1
+
+
+def test_filas_guardan_palabras_clave_y_habilidades():
+    unidad = {
+        **_unidad("a", 90),
+        "keywords": ["Infantry", "Grenades"],
+        "abilities": [{"name": "Objective Secured", "description": "Keeps the marker."}],
+        "special_rules": ["Oath of Moment"],
+    }
+    fila = construir_filas([unidad], "10e")[0]
+    assert json.loads(fila["palabras_clave"]) == ["Infantry", "Grenades"]
+    assert json.loads(fila["habilidades"]) == [
+        {"nombre": "Objective Secured", "descripcion": "Keeps the marker."},
+        {"nombre": "Oath of Moment", "descripcion": None},
+    ]

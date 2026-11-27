@@ -179,7 +179,11 @@ def test_movimiento_respeta_muros_enemigos_y_zona_de_control():
 
     colocar(estado, "2-1", [6, 5])
     estado["tablero"]["terreno"] = {}
-    # [5, 5] touches the enemy: the unit can step in but not go past it
+    # Rules 2: a normal move never ends or passes next to an enemy (only charges get there)
+    destinos = acciones_disponibles(estado, "1-1")["mover"]
+    assert destinos and all(hexes.distancia(d, [6, 5]) > 1 for d in destinos)
+    # Rules 1: [5, 5] touches the enemy: the unit can step in but not go past it
+    estado["version_reglas"] = 1
     destinos = acciones_disponibles(estado, "1-1")["mover"]
     assert [5, 5] in destinos and [6, 5] not in destinos and [7, 5] not in destinos
 
@@ -224,7 +228,9 @@ def test_unidad_trabada_combate_pero_no_dispara_y_retirarse_gasta_el_ataque():
 
     destino = next(d for d in disponibles["mover"] if hexes.distancia(d, [6, 5]) > 1)
     nuevo, eventos = aplicar(estado, 1, {"tipo": "mover", "unidad": "1-1", "destino": destino})
-    assert eventos[0]["retirada"] and acciones_disponibles(nuevo, "1-1") == {"mover": [], "disparar": [], "combatir": []}
+    disponibles = acciones_disponibles(nuevo, "1-1")
+    assert eventos[0]["retirada"] and not disponibles["avanzar"]
+    assert disponibles["mover"] == disponibles["disparar"] == disponibles["combatir"] == disponibles["cargar"] == []
 
 
 def test_dano_sobrante_se_pierde_y_las_bajas_cuentan():
@@ -357,7 +363,8 @@ def test_repeticion_de_una_desconexion():
 def test_ia_avanza_hacia_los_objetivos_y_termina_su_turno():
     estado = batalla(semilla=5)
     nuevo, eventos = ia.jugar_turno(estado)
-    assert eventos[-1]["tipo"] == "fin_turno" and nuevo["bando_activo"] == 2
+    # The turn ends and side 2 starts with its command phase
+    assert [e["tipo"] for e in eventos[-2:]] == ["fin_turno", "mando"] and nuevo["bando_activo"] == 2
     movidas = [e for e in eventos if e["tipo"] == "movimiento"]
     assert movidas
     # Every move closes in on some objective (each unit claims its own)
@@ -388,3 +395,170 @@ def test_desempate_por_heridas_objetivos_y_sorteo():
     assert desempate(estado) == 1
     colocar(estado, "1-1", [0, 0])
     assert desempate(estado) in (1, 2) and desempate(estado) == desempate(copy.deepcopy(estado))
+
+
+# --- rules 2 -----------------------------------------------------------------------------------
+
+
+def test_claves_de_arma_y_perfil_con_liderazgo_y_palabras_clave():
+    from app.motor.perfiles import claves_arma
+
+    claves = claves_arma("Rapid Fire 1, Anti-Infantry 4+, Devastating Wounds, Melta D3, Blast, Precision")
+    assert claves == {"fuego_rapido": "1", "anti": [["infantry", 4]], "heridas_devastadoras": True, "fusion": "D3", "area": True}
+    unidad_catalogo = {
+        "name": "Squad",
+        "stats": {"M": '6"', "T": "4", "SV": "3+", "W": "2", "LD": "6+", "OC": "2"},
+        "keywords": ["Infantry", "Grenades", "Faction: Adeptus Astartes"],
+        "weapons": {
+            "ranged": [
+                {"name": "Bolt rifle", "Range": '24"', "A": "2", "BS": "3+", "S": "4", "AP": "-1", "D": "1", "Keywords": "Assault, Heavy"}
+            ]
+        },
+    }
+    p = perfil_desde_catalogo(unidad_catalogo)
+    assert p["liderazgo"] == 6 and p["palabras_clave"] == ["grenades", "infantry"]
+    assert p["armas"][0]["claves"] == {"asalto": True, "pesada": True}
+
+
+def test_la_v2_guarda_cada_dado_para_la_bandeja():
+    estado = batalla(n=1)
+    colocar(estado, "1-1", [6, 3])
+    colocar(estado, "2-1", [6, 7])
+    _, eventos = aplicar(estado, 1, {"tipo": "disparar", "unidad": "1-1", "objetivo": "2-1"})
+    arma = eventos[0]["armas"][0]
+    assert len(arma["dados"]["impactar"]) == arma["ataques"] == 10
+    assert len(arma["dados"]["herir"]) == arma["impactos"]
+    assert arma["dados"]["necesaria_impactar"] == 3 and arma["dados"]["necesaria_herir"] == 4
+
+
+def test_fuego_rapido_a_media_distancia_y_torrente_impacta_solo():
+    estado = batalla(n=1)
+    estado["tablero"]["terreno"] = {}
+    colocar(estado, "1-1", [6, 3])
+    colocar(estado, "2-1", [6, 6])
+    unidad(estado, "1-1")["armas"] = [
+        {**RIFLE, "claves": {"fuego_rapido": "1"}},
+        {**RIFLE, "nombre": "Llamas", "claves": {"torrente": True}},
+    ]
+    _, eventos = aplicar(estado, 1, {"tipo": "disparar", "unidad": "1-1", "objetivo": "2-1"})
+    rapido, llamas = eventos[0]["armas"]
+    assert rapido["ataques"] == 15 and any("Fuego rápido" in e for e in rapido["efectos"])
+    assert llamas["dados"]["impactar"] == [] and llamas["impactos"] == llamas["ataques"]
+
+
+def test_anti_y_heridas_devastadoras_hieren_sin_salvacion():
+    estado = batalla(n=1)
+    estado["tablero"]["terreno"] = {}
+    colocar(estado, "1-1", [6, 3])
+    colocar(estado, "2-1", [6, 6])
+    unidad(estado, "2-1")["palabras_clave"] = ["infantry"]
+    unidad(estado, "2-1")["salvacion"] = 2
+    claves = {"anti": [["infantry", 2]], "heridas_devastadoras": True}
+    unidad(estado, "1-1")["armas"] = [{**RIFLE, "ataques": "10", "habilidad": 2, "fuerza": 1, "claves": claves}]
+    _, eventos = aplicar(estado, 1, {"tipo": "disparar", "unidad": "1-1", "objetivo": "2-1"})
+    resultado = eventos[0]["armas"][0]
+    # Every wound is a critical: no save is rolled and the damage goes through
+    assert resultado["dados"]["salvar"] == [] and resultado["dano"] == min(10, resultado["heridas"]) > 0
+
+
+def test_avanzar_suma_casillas_y_solo_dispara_con_armas_de_asalto():
+    estado = batalla(n=1)
+    estado["tablero"]["terreno"] = {}
+    colocar(estado, "1-1", [6, 2])
+    colocar(estado, "2-1", [6, 9])
+    nuevo, eventos = aplicar(estado, 1, {"tipo": "avanzar", "unidad": "1-1"})
+    assert eventos[0]["tipo"] == "avance" and eventos[0]["hexes"] in (1, 2)
+    alcance = max(hexes.distancia([6, 2], d) for d in acciones_disponibles(nuevo, "1-1")["mover"])
+    assert alcance == 2 + eventos[0]["hexes"]
+    colocar(nuevo, "2-1", [6, 5])
+    disponibles = acciones_disponibles(nuevo, "1-1")
+    assert disponibles["disparar"] == [] and disponibles["cargar"] == []
+    unidad(nuevo, "1-1")["armas"][0] = {**RIFLE, "claves": {"asalto": True}}
+    assert acciones_disponibles(nuevo, "1-1")["disparar"] == ["2-1"]
+
+
+def test_carga_con_2d6_y_respuesta_del_defensor():
+    estado = batalla(n=1)
+    estado["tablero"]["terreno"] = {}
+    colocar(estado, "1-1", [6, 3])
+    colocar(estado, "2-1", [6, 5])
+    assert acciones_disponibles(estado, "1-1")["cargar"] == ["2-1"]
+    nuevo, eventos = aplicar(estado, 1, {"tipo": "cargar", "unidad": "1-1", "objetivo": "2-1"})
+    carga = eventos[-1]
+    assert carga["tipo"] == "carga" and len(carga["dados"]) == 2 and carga["necesaria"] == 2
+    # One hex away a 2 is enough: the charge always gets in
+    assert carga["exito"] and hexes.distancia(unidad(nuevo, "1-1")["posicion"], [6, 5]) == 1
+    assert acciones_disponibles(nuevo, "1-1")["mover"] == []
+    nuevo, eventos = aplicar(nuevo, 1, {"tipo": "combatir", "unidad": "1-1", "objetivo": "2-1"})
+    respuestas = [e for e in eventos if e["tipo"] == "ataque" and e.get("respuesta")]
+    assert eventos[0]["unidad"] == "1-1" and (respuestas[0]["unidad"] == "2-1" or eventos[0]["destruida"])
+    assert acciones_disponibles(nuevo, "1-1")["combatir"] == []
+
+
+def test_fuego_defensivo_dispara_al_que_carga_con_seises():
+    estado = batalla(n=1)
+    estado["tablero"]["terreno"] = {}
+    colocar(estado, "1-1", [6, 3])
+    colocar(estado, "2-1", [6, 6])
+    unidad(estado, "2-1")["en_guardia"] = True
+    nuevo, eventos = aplicar(estado, 1, {"tipo": "cargar", "unidad": "1-1", "objetivo": "2-1"})
+    defensa = eventos[0]
+    assert defensa["tipo"] == "ataque" and defensa["fuego_defensivo"] and defensa["unidad"] == "2-1"
+    dados = defensa["armas"][0]["dados"]["impactar"]
+    assert defensa["armas"][0]["impactos"] == sum(1 for d in dados if d == 6)
+    assert not unidad(nuevo, "2-1")["en_guardia"] and eventos[-1]["tipo"] == "carga"
+
+
+def test_puntos_de_mando_estratagemas_y_granadas():
+    estado = batalla(n=1)
+    estado["tablero"]["terreno"] = {}
+    colocar(estado, "1-1", [6, 3])
+    colocar(estado, "2-1", [6, 5])
+    assert estado["puntos_mando"] == [1, 0]
+    assert acciones_disponibles(estado, "1-1")["granada"] == []
+    unidad(estado, "1-1")["palabras_clave"] = ["grenades", "infantry"]
+    disponibles = acciones_disponibles(estado, "1-1")
+    assert disponibles["granada"] == ["2-1"] and disponibles["estratagemas"] == ["fuego_defensivo", "cuerpo_a_tierra"]
+    nuevo, eventos = aplicar(estado, 1, {"tipo": "granada", "unidad": "1-1", "objetivo": "2-1"})
+    granada = eventos[0]
+    assert len(granada["dados"]) == 6 and granada["mortales"] == min(10, sum(1 for d in granada["dados"] if d >= 4))
+    assert nuevo["puntos_mando"] == [0, 0] and acciones_disponibles(nuevo, "1-1")["disparar"] == []
+    with pytest.raises(AccionInvalida):
+        aplicar(nuevo, 1, {"tipo": "estratagema", "nombre": "cuerpo_a_tierra", "unidad": "1-1"})
+    nuevo, eventos = aplicar(nuevo, 1, {"tipo": "terminar_turno"})
+    assert eventos[-1]["tipo"] == "mando" and nuevo["puntos_mando"] == [0, 1]
+
+
+def test_cuerpo_a_tierra_da_salvacion_invulnerable():
+    objetivo = unidad(batalla(n=1), "2-1")
+    assert tirada_salvacion({**objetivo, "salvacion": 7}, 3, False) == 7
+    assert tirada_salvacion({**objetivo, "salvacion": 7, "cuerpo_a_tierra": True}, 3, False) == 6
+
+
+def test_moral_de_las_unidades_diezmadas():
+    estado = batalla(n=1)
+    unidad(estado, "2-1")["miniaturas_vivas"] = 2
+    unidad(estado, "2-1")["liderazgo"] = 13
+    nuevo, eventos = aplicar(estado, 1, {"tipo": "terminar_turno"})
+    mando = eventos[-1]
+    assert mando["pruebas"][0]["unidad"] == "2-1" and not mando["pruebas"][0]["superada"]
+    assert unidad(nuevo, "2-1")["acobardada"]
+    # Battle-shocked: no stratagems on it and it controls nothing
+    assert acciones_disponibles(nuevo, "2-1")["estratagemas"] == []
+    colocar(nuevo, "2-1", list(hexes.OBJETIVOS[0]))
+    assert objetivos_controlados(nuevo, 2) == []
+
+
+def test_una_batalla_de_reglas_1_sigue_con_sus_reglas():
+    estado = batalla(n=1)
+    estado["version_reglas"] = 1
+    for u in estado["unidades"]:
+        for clave in ("ha_disparado", "ha_cargado", "ha_combatido", "ha_respondido", "avance", "retirada", "cargo"):
+            u.pop(clave)
+    for clave in ("puntos_mando", "estratagemas_turno"):
+        estado.pop(clave)
+    assert set(acciones_disponibles(estado, "1-1")) >= {"mover", "disparar", "combatir"}
+    with pytest.raises(AccionInvalida):
+        aplicar(estado, 1, {"tipo": "cargar", "unidad": "1-1", "objetivo": "2-1"})
+    nuevo, eventos = ia.jugar_turno(estado)
+    assert eventos[-1]["tipo"] == "fin_turno" and nuevo["bando_activo"] == 2
