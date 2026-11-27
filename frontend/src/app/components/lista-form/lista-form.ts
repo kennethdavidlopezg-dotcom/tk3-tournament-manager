@@ -8,6 +8,7 @@ import { Edicion, Faccion, ListaInput, TAMANOS_BATALLA, Unidad } from '../../mod
 import { ListaService } from '../../services/lista.service';
 import { AvisosService } from '../../services/avisos.service';
 import { mensajeError } from '../../services/mensaje-error';
+import { FichaUnidad } from '../ficha-unidad/ficha-unidad';
 import { Proyector, UnidadProyectada } from '../proyector/proyector';
 
 interface Entrada {
@@ -20,7 +21,7 @@ const EDICION: Edicion = '10e';
 
 @Component({
   selector: 'app-lista-form',
-  imports: [ReactiveFormsModule, RouterLink, KeyValuePipe, Proyector],
+  imports: [ReactiveFormsModule, RouterLink, KeyValuePipe, Proyector, FichaUnidad],
   templateUrl: './lista-form.html',
   styleUrl: './lista-form.scss',
 })
@@ -84,6 +85,8 @@ export class ListaForm implements OnInit {
   protected readonly destacada = signal<number | null>(null);
   /** Catalog unit under the pointer: shown as a ghost before it is added. */
   protected readonly ojeada = signal<Unidad | null>(null);
+  /** Unit whose full datasheet is open. */
+  protected readonly fichaAbierta = signal<Unidad | null>(null);
 
   protected readonly formacion = computed(() =>
     this.entradas().map((e) => proyectada(e.unidad, e.tamano, e.cantidad)),
