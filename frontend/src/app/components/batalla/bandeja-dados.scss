@@ -1,0 +1,145 @@
+:host {
+  display: block;
+}
+
+.bandeja {
+  max-height: min(60vh, 28rem);
+  overflow-y: auto;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid rgb(201 162 39 / 55%);
+  border-radius: 6px;
+  background:
+    radial-gradient(ellipse at top, rgb(60 44 20 / 55%), transparent 70%), rgb(14 12 10 / 92%);
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 60%),
+    0 10px 30px rgb(0 0 0 / 55%);
+  color: #e8dcc0;
+  backdrop-filter: blur(4px);
+}
+
+header {
+  display: flex;
+  gap: 0.5rem;
+  align-items: start;
+  justify-content: space-between;
+
+  h2 {
+    margin: 0 0 0.4rem;
+    font-size: 0.95rem;
+    letter-spacing: 0.04em;
+    color: #f0c75e;
+    text-transform: uppercase;
+  }
+}
+
+.cerrar {
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 1.3rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.grupo + .grupo {
+  margin-top: 0.6rem;
+  padding-top: 0.5rem;
+  border-top: 1px dashed rgb(201 162 39 / 30%);
+}
+
+h3 {
+  margin: 0 0 0.3rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.fila {
+  display: grid;
+  grid-template-columns: 6.5rem 1fr;
+  gap: 0.15rem 0.5rem;
+  align-items: center;
+  margin-bottom: 0.35rem;
+}
+
+.paso {
+  font-size: 0.8rem;
+  font-weight: 600;
+
+  small {
+    display: block;
+    font-weight: 400;
+    opacity: 0.75;
+  }
+}
+
+.dados {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.resumen {
+  grid-column: 2;
+  font-size: 0.75rem;
+  opacity: 0.85;
+}
+
+.dado {
+  display: inline-grid;
+  place-items: center;
+  width: 1.45rem;
+  height: 1.45rem;
+  border-radius: 4px;
+  background: linear-gradient(145deg, #ece4d2, #b9ad94);
+  box-shadow:
+    inset 0 -2px 0 rgb(0 0 0 / 25%),
+    0 1px 2px rgb(0 0 0 / 60%);
+  color: #1d1a14;
+  font-style: normal;
+  font-weight: 700;
+  font-size: 0.8rem;
+  animation: rodar 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
+
+  &.exito {
+    background: linear-gradient(145deg, #d8f0c8, #7fb35f);
+  }
+
+  &.critico {
+    background: linear-gradient(145deg, #ffe9a3, #d9a520);
+    box-shadow:
+      inset 0 -2px 0 rgb(0 0 0 / 25%),
+      0 0 8px rgb(255 200 60 / 80%);
+  }
+
+  &.fallo {
+    opacity: 0.45;
+  }
+}
+
+.efectos {
+  margin: 0.2rem 0 0;
+  padding-left: 1rem;
+  font-size: 0.75rem;
+  color: #f0c75e;
+}
+
+@keyframes rodar {
+  from {
+    opacity: 0;
+    transform: translate(-1.5rem, -0.8rem) rotate(-320deg) scale(0.6);
+  }
+
+  70% {
+    opacity: 1;
+  }
+
+  to {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dado {
+    animation: none;
+  }
+}

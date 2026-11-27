@@ -1,4 +1,4 @@
-import { Casilla, UnidadBatalla } from '../../models/batalla';
+import { AccionesDisponibles, Casilla, UnidadBatalla } from '../../models/batalla';
 import { centro } from '../batalla/batalla-texto';
 
 export type TipoFigura =
@@ -115,6 +115,24 @@ export function formacion(n: number, radio: number): [number, number][] {
     const r = radio * Math.sqrt((i + 0.5) / n);
     return [r * Math.cos(i * aureo), r * Math.sin(i * aureo)];
   });
+}
+
+export type Orden = 'combatir' | 'disparar' | 'cargar' | 'granada';
+
+export const ETIQUETA_ORDEN: Record<Orden, string> = {
+  combatir: 'Combatir',
+  disparar: 'Disparar',
+  cargar: 'Cargar',
+  granada: 'Granada',
+};
+
+/** What touching an enemy orders the selected unit to do: melee first, then shooting, then a charge. */
+export function ordenSobre(acciones: AccionesDisponibles | null, id: string): Orden | null {
+  if (!acciones) {
+    return null;
+  }
+  const ordenes: Orden[] = ['combatir', 'disparar', 'cargar', 'granada'];
+  return ordenes.find((o) => (acciones[o] ?? []).includes(id)) ?? null;
 }
 
 /** Remaining health of the whole unit, 0 to 1. */

@@ -25,7 +25,7 @@
   grid-template-areas:
     '.        marcador mandos'
     'tropas   avisos   unidad'
-    'tropas   .        unidad'
+    'tropas   dados    unidad'
     'registro ordenes  unidad';
   gap: 0.75rem 1.25rem;
   padding: 0.75rem 1.25rem 1rem;
@@ -38,7 +38,13 @@
     z-index: 1;
     pointer-events: none;
     background:
-      linear-gradient(180deg, rgb(5 6 8 / 0.85), transparent 18%, transparent 75%, rgb(5 6 8 / 0.9)),
+      linear-gradient(
+        180deg,
+        rgb(5 6 8 / 0.85),
+        transparent 18%,
+        transparent 75%,
+        rgb(5 6 8 / 0.9)
+      ),
       radial-gradient(ellipse at 50% 50%, transparent 55%, rgb(0 0 0 / 0.55));
   }
 
@@ -306,12 +312,20 @@ app-tablero-3d.esperando,
 
     &:hover,
     &:focus-visible {
-      background: linear-gradient(90deg, color-mix(in srgb, var(--color) 30%, transparent), transparent);
+      background: linear-gradient(
+        90deg,
+        color-mix(in srgb, var(--color) 30%, transparent),
+        transparent
+      );
       outline: none;
     }
 
     &.elegida {
-      background: linear-gradient(90deg, color-mix(in srgb, var(--color) 45%, transparent), transparent);
+      background: linear-gradient(
+        90deg,
+        color-mix(in srgb, var(--color) 45%, transparent),
+        transparent
+      );
       border-left-width: 4px;
     }
 
@@ -429,6 +443,97 @@ app-tablero-3d.esperando,
   }
 }
 
+// Rules 2: command points, unit states, special orders and the dice tray
+.hud-marcador .pm {
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  color: var(--holo-ambar);
+
+  small {
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+}
+
+.hud-tropas .marca {
+  grid-column: 2 / -1;
+  justify-self: start;
+  padding: 0 0.3rem;
+  border: 1px solid currentcolor;
+  border-radius: 3px;
+  color: #f0c75e;
+  font-size: 0.65rem;
+  text-transform: uppercase;
+}
+
+.armas .claves {
+  color: #f0c75e;
+  font-size: 0.75rem;
+}
+
+.fases {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.8rem;
+  padding-top: 0.7rem;
+  border-top: 1px solid rgb(255 255 255 / 0.12);
+
+  button {
+    padding: 0.35rem 0.6rem;
+    border: 1px solid var(--color);
+    border-radius: 4px;
+    background: rgb(5 6 8 / 0.6);
+    color: var(--texto);
+    font: inherit;
+    font-size: 0.8rem;
+    cursor: pointer;
+
+    &:hover,
+    &.activa {
+      background: var(--color);
+      color: #050608;
+      text-shadow: none;
+    }
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: progress;
+    }
+  }
+
+  .repetir {
+    display: flex;
+    gap: 0.35rem;
+    align-items: center;
+    width: 100%;
+    color: var(--muted);
+    font-size: 0.75rem;
+  }
+}
+
+.hud-dados {
+  grid-area: dados;
+  align-self: start;
+  justify-self: center;
+  width: min(30rem, 100%);
+}
+
+.hud-registro .ver-dados {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-shadow: inherit;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
 // --- bottom: orders and the battle log --------------------------------------------------------
 
 .hud-ordenes {
@@ -516,7 +621,8 @@ app-tablero-3d.esperando,
   display: grid;
   place-items: center;
   padding: 6.5rem 22rem 6rem 18rem;
-  background: radial-gradient(ellipse at 50% 45%, rgb(232 163 60 / 0.1), transparent 70%), var(--holo-fondo);
+  background:
+    radial-gradient(ellipse at 50% 45%, rgb(232 163 60 / 0.1), transparent 70%), var(--holo-fondo);
 
   svg {
     display: block;
@@ -693,7 +799,13 @@ app-tablero-3d.esperando,
   justify-items: center;
   gap: 0.2rem;
   text-align: center;
-  background: linear-gradient(90deg, transparent, rgb(60 8 8 / 0.92) 20%, rgb(60 8 8 / 0.92) 80%, transparent);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgb(60 8 8 / 0.92) 20%,
+    rgb(60 8 8 / 0.92) 80%,
+    transparent
+  );
   border-block: 1px solid rgb(232 163 60 / 0.7);
   box-shadow: 0 0 60px rgb(0 0 0 / 0.8);
   margin-inline: -1.25rem;
@@ -755,7 +867,13 @@ app-tablero-3d.esperando,
   }
 
   &.derrota {
-    background: linear-gradient(90deg, transparent, rgb(30 4 4 / 0.95) 20%, rgb(30 4 4 / 0.95) 80%, transparent);
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgb(30 4 4 / 0.95) 20%,
+      rgb(30 4 4 / 0.95) 80%,
+      transparent
+    );
 
     h2 {
       color: #ff6a5a;
@@ -764,7 +882,13 @@ app-tablero-3d.esperando,
   }
 
   &.empate {
-    background: linear-gradient(90deg, transparent, rgb(16 17 22 / 0.95) 20%, rgb(16 17 22 / 0.95) 80%, transparent);
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgb(16 17 22 / 0.95) 20%,
+      rgb(16 17 22 / 0.95) 80%,
+      transparent
+    );
 
     h2 {
       color: var(--texto);
@@ -856,6 +980,7 @@ app-tablero-3d.esperando,
       'mandos'
       'escenario'
       'avisos'
+      'dados'
       'ordenes'
       'unidad'
       'tropas'

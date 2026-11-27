@@ -12,7 +12,30 @@ export interface Arma {
   fuerza: number;
   fp: number;
   dano: string;
+  /** Weapon abilities the engine plays (rules 2): true, a dice expression or Anti-X pairs. */
+  claves?: ClavesArma;
 }
+
+export interface ClavesArma {
+  asalto?: boolean;
+  pesada?: boolean;
+  pistola?: boolean;
+  torrente?: boolean;
+  area?: boolean;
+  impactos_letales?: boolean;
+  heridas_devastadoras?: boolean;
+  acoplada?: boolean;
+  ignora_cobertura?: boolean;
+  peligrosa?: boolean;
+  lanza?: boolean;
+  fuego_indirecto?: boolean;
+  fuego_rapido?: string;
+  impactos_sostenidos?: string;
+  fusion?: string;
+  anti?: [string, number][];
+}
+
+export type Estratagema = 'fuego_defensivo' | 'cuerpo_a_tierra';
 
 export interface UnidadBatalla {
   id: string;
@@ -31,16 +54,29 @@ export interface UnidadBatalla {
   herida_actual: number;
   ha_movido: boolean;
   ha_atacado: boolean;
+  // Rules 2
+  liderazgo?: number;
+  palabras_clave?: string[];
+  ha_disparado?: boolean;
+  ha_cargado?: boolean;
+  ha_combatido?: boolean;
+  avance?: number;
+  acobardada?: boolean;
+  en_guardia?: boolean;
+  cuerpo_a_tierra?: boolean;
 }
 
 /** The engine state, as the server holds it (docs/reglas-mesa-de-guerra.md). */
 export interface EstadoBatalla {
+  version_reglas?: number;
   semilla: number;
   secuencia: number;
   estado: 'en_juego' | 'finalizada';
   ronda: number;
   bando_activo: 1 | 2;
   puntos: [number, number];
+  /** Command points of each side (rules 2). */
+  puntos_mando?: [number, number];
   ganador: 1 | 2 | null;
   motivo_fin: MotivoFin | null;
   tablero: { ancho: number; alto: number; terreno: Record<string, Terreno>; objetivos: Casilla[] };
@@ -54,6 +90,32 @@ export interface ResumenArma {
   heridas: number;
   salvaciones_falladas: number;
   dano: number;
+  /** Rules 2: every die rolled, for the dice tray. */
+  dados?: DadosArma;
+  efectos?: string[];
+  peligrosa?: number;
+  autoinfligidas?: number;
+}
+
+export interface DadosArma {
+  impactar: number[];
+  /** null = hits automatically (torrent). */
+  necesaria_impactar: number | null;
+  modificador_impactar: number;
+  herir: number[];
+  necesaria_herir: number;
+  modificador_herir: number;
+  critico_herir: number;
+  salvar: number[];
+  /** 7 = no save. */
+  necesaria_salvar: number;
+}
+
+export interface PruebaMoral {
+  unidad: string;
+  dados: number[];
+  necesaria: number;
+  superada: boolean;
 }
 
 export type Evento = { secuencia: number; bando: 1 | 2 | null } & (
@@ -67,7 +129,35 @@ export type Evento = { secuencia: number; bando: 1 | 2 | null } & (
       armas: ResumenArma[];
       bajas: number;
       destruida: boolean;
+      /** The defender striking back in melee. */
+      respuesta?: boolean;
+      /** Shots at a charging unit. */
+      fuego_defensivo?: boolean;
     }
+  | { tipo: 'avance'; unidad: string; dados: number[]; hexes: number; repetida: boolean }
+  | {
+      tipo: 'carga';
+      unidad: string;
+      objetivo: string;
+      dados: number[];
+      necesaria: number;
+      exito: boolean;
+      repetida: boolean;
+      desde: Casilla;
+      hasta: Casilla;
+    }
+  | {
+      tipo: 'granada';
+      unidad: string;
+      objetivo: string;
+      dados: number[];
+      mortales: number;
+      bajas: number;
+      destruida: boolean;
+      puntos_mando: number;
+    }
+  | { tipo: 'estratagema'; nombre: Estratagema; unidad: string; puntos_mando: number }
+  | { tipo: 'mando'; ronda: number; puntos_mando: number; pruebas: PruebaMoral[] }
   | { tipo: 'fin_turno'; ronda: number; objetivos: Casilla[]; puntos_obtenidos: number }
   | { tipo: 'fin_batalla'; ganador: 1 | 2 | null; motivo: MotivoFin; puntos: [number, number] }
 );
@@ -112,11 +202,21 @@ export interface AccionesDisponibles {
   mover: Casilla[];
   disparar: string[];
   combatir: string[];
+  // Rules 2 (absent or empty under rules 1)
+  cargar?: string[];
+  granada?: string[];
+  avanzar?: boolean;
+  estratagemas?: Estratagema[];
+  /** A command point is left for re-rolling a failed charge or advance. */
+  repetir?: boolean;
 }
 
 export type Accion =
   | { tipo: 'mover'; unidad: string; destino: Casilla }
-  | { tipo: 'disparar' | 'combatir'; unidad: string; objetivo: string }
+  | { tipo: 'avanzar'; unidad: string; repetir?: boolean }
+  | { tipo: 'cargar'; unidad: string; objetivo: string; repetir?: boolean }
+  | { tipo: 'disparar' | 'combatir' | 'granada'; unidad: string; objetivo: string }
+  | { tipo: 'estratagema'; unidad: string; nombre: Estratagema }
   | { tipo: 'terminar_turno' | 'rendirse' };
 
 /** Board after the deployment (secuencia 0) or after one event, replayed by the server. */

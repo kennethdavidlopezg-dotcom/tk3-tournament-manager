@@ -13,34 +13,58 @@
     </p>
   </li>
   <li>
+    <h3>Fase de mando</h3>
+    <p>
+      Al empezar tu turno ganas <strong>1 punto de mando (PM)</strong>. Tus unidades con menos de la
+      mitad de sus miniaturas tiran 2D6 contra su Liderazgo: si fallan quedan
+      <strong>desmoralizadas</strong> y no controlan objetivos hasta tu siguiente turno.
+    </p>
+  </li>
+  <li>
     <h3>Tu turno</h3>
     <p>
-      Cada ronda juega primero un bando y luego el otro. En tu turno, pulsa una de tus unidades:
-      cada una puede <strong>mover</strong> una vez y después <strong>atacar</strong> una vez.
-      Cuando hayas dado tus órdenes, pulsa <em>Terminar turno</em>.
+      Pulsa una de tus unidades para ver qué puede hacer y da sus órdenes en el orden que quieras:
+      <strong>mover</strong> (o <strong>avanzar</strong> para correr más),
+      <strong>disparar</strong>, <strong>cargar</strong> y <strong>combatir</strong>. Cuando hayas
+      acabado, pulsa <em>Terminar turno</em>.
     </p>
   </li>
   <li>
-    <h3>Mover</h3>
+    <h3>Mover y avanzar</h3>
     <p>
-      Las casillas iluminadas son las que alcanza la unidad. Al entrar junto a un enemigo se
-      detiene: así se carga. Una unidad trabada puede retirarse, pero pierde su ataque.
+      Las casillas iluminadas son las que alcanza la unidad; un movimiento normal nunca acaba junto
+      a un enemigo. <em>Avanzar</em> tira un dado y suma 1 o 2 casillas, pero después solo disparan
+      las armas de Asalto y no se puede cargar. Una unidad trabada puede retirarse, pero ese turno
+      ya no dispara ni carga.
     </p>
   </li>
   <li>
-    <h3>Atacar</h3>
+    <h3>Disparar</h3>
     <p>
-      <strong>Disparar</strong> a un enemigo marcado en alcance y a la vista, si no estás trabado.
-      <strong>Combatir</strong> a un enemigo pegado a ti. Atacan todas las armas de ese tipo que
-      lleguen al objetivo.
+      Toca un enemigo marcado en alcance y a la vista. Disparan todas las armas que lleguen. Trabado
+      en combate solo disparan las Pistolas (los vehículos y monstruos, todo, con −1).
+    </p>
+  </li>
+  <li>
+    <h3>Cargar y combatir</h3>
+    <p>
+      Pulsa <em>Cargar</em> y elige un enemigo a 4 casillas o menos: tiras 2D6 y cada 3 puntos es
+      una casilla. Si llegas, quedas pegado a él y puedes <strong>combatir</strong>. El defensor que
+      sobrevive <strong>responde</strong> con sus armas de combate.
     </p>
   </li>
   <li>
     <h3>Los dados</h3>
-    <p>Cada ataque recorre esta cadena de tiradas de un dado de seis caras:</p>
+    <p>
+      Cada ataque recorre esta cadena de tiradas, que verás rodar en la bandeja de dados (pulsa una
+      línea del registro con 🎲 para volver a verla):
+    </p>
     <div class="cadena">
-      <span><b>Impactar</b><small>D6 igual o mayor que la habilidad del arma</small></span>
-      <span><b>Herir</b><small>según Fuerza contra Resistencia</small></span>
+      <span
+        ><b>Impactar</b
+        ><small>D6 igual o mayor que la habilidad del arma; un 6 es crítico</small></span
+      >
+      <span><b>Herir</b><small>según Fuerza contra Resistencia; un 6 es crítico</small></span>
       <span><b>Salvar</b><small>el defensor tira su salvación, empeorada por el FP</small></span>
       <span><b>Daño</b><small>resta heridas a la miniatura en curso</small></span>
     </div>
@@ -58,8 +82,27 @@
       </tbody>
     </table>
     <p class="nota">
-      Un 1 falla siempre y un 6 acierta siempre. Un objetivo en ruinas mejora en 1 su salvación.
+      Un 1 falla siempre y un 6 acierta siempre. Un objetivo en ruinas mejora en 1 su salvación. Las
+      armas tienen reglas como Fuego rápido, Impactos letales o Heridas devastadoras: pasa el ratón
+      por ellas en la ficha de la unidad para ver qué hacen.
     </p>
+  </li>
+  <li>
+    <h3>Estratagemas</h3>
+    <p>Cuestan 1 PM y cada una se puede usar una vez por turno:</p>
+    <ul class="estratagemas">
+      <li>
+        <strong>Granadas</strong>: seis dados contra un enemigo cercano; cada 4+ es una herida
+        mortal.
+      </li>
+      <li>
+        <strong>Fuego defensivo</strong>: la unidad dispara a quien la cargue, impactando con 6.
+      </li>
+      <li>
+        <strong>Cuerpo a tierra</strong>: la infantería se pone a cubierto y gana salvación de 6+.
+      </li>
+      <li><strong>Repetición</strong>: repite una carga fallida o un avance corto.</li>
+    </ul>
   </li>
   <li>
     <h3>Objetivos y victoria</h3>

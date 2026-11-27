@@ -18,17 +18,24 @@ import {
   AccionesDisponibles,
   Batalla as BatallaModelo,
   Casilla,
+  Estratagema,
+  Evento,
   Repeticion,
   UnidadBatalla,
 } from '../../models/batalla';
 import { AuthService } from '../../services/auth.service';
 import { BatallaService } from '../../services/batalla.service';
 import { mensajeError } from '../../services/mensaje-error';
+import { textoClaves } from '../../models/claves-arma';
 import { SonidoService } from '../../services/sonido.service';
 import { ComoSeJuega } from '../como-se-juega/como-se-juega';
 import { Ataque, Tablero3d } from '../tablero-3d/tablero-3d';
-import { numeroUnidad, vidaRestante } from '../tablero-3d/holograma';
-import { MOTIVOS, centro, puntosHex, textoEvento } from './batalla-texto';
+import { ETIQUETA_ORDEN, numeroUnidad, ordenSobre, vidaRestante } from '../tablero-3d/holograma';
+import { BandejaDados, Tirada, tiradaDe } from './bandeja-dados';
+import { ESTRATAGEMAS, MOTIVOS, centro, puntosHex, textoEvento } from './batalla-texto';
+
+/** What touching an enemy does: the usual order, or a charge or grenade picked with a button. */
+export type Modo = 'normal' | 'cargar' | 'granada';
 
 const RADIO = 30;
 const PASO_REPETICION = 700;
@@ -36,7 +43,7 @@ const CLAVE_VISTA = 'tk3-vista-3d';
 
 @Component({
   selector: 'app-batalla',
-  imports: [RouterLink, Tablero3d, ComoSeJuega],
+  imports: [RouterLink, Tablero3d, ComoSeJuega, BandejaDados],
   templateUrl: './batalla.html',
   styleUrl: './batalla.scss',
 })
@@ -78,6 +85,34 @@ export class Batalla implements OnInit {
   protected readonly batalla = signal<BatallaModelo | null>(null);
   protected readonly seleccion = signal<string | null>(null);
   protected readonly acciones = signal<AccionesDisponibles | null>(null);
+  protected readonly modo = signal<Modo>('normal');
+  /** Spend a command point re-rolling a failed charge or advance. */
+  protected readonly repetirConPm = signal(true);
+  /** Dice of the latest roll, shown for a while in the tray. */
+  protected readonly tirada = signal<Tirada | null>(null);
+  private temporizadorTirada?: ReturnType<typeof setTimeout>;
+  protected readonly estratagemas = ESTRATAGEMAS;
+  protected readonly etiquetaOrden = ETIQUETA_ORDEN;
+  protected readonly clavesArma = (a: { claves?: Parameters<typeof textoClaves>[0] }) =>
+    textoClaves(a.claves);
+
+  /** The actions as the board shows them: in charge or grenade mode, only those targets. */
+  protected readonly accionesVista = computed<AccionesDisponibles | null>(() => {
+    const a = this.acciones();
+    const modo = this.modo();
+    if (!a || modo === 'normal') {
+      return a && { ...a, granada: [] };
+    }
+    return {
+      ...a,
+      mover: [],
+      disparar: [],
+      combatir: [],
+      cargar: [],
+      granada: [],
+      [modo]: a[modo] ?? [],
+    };
+  });
   protected readonly enviando = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly presentes = signal<number[]>([]);
@@ -144,7 +179,7 @@ export class Batalla implements OnInit {
     if (!e) {
       return [];
     }
-    const alcanzables = new Set((this.acciones()?.mover ?? []).map(clave));
+    const alcanzables = new Set((this.accionesVista()?.mover ?? []).map(clave));
     const objetivos = new Set(e.tablero.objetivos.map(clave));
     const celdas = [];
     for (let fila = 0; fila < e.tablero.alto; fila++) {
@@ -168,7 +203,7 @@ export class Batalla implements OnInit {
 
   protected readonly unidades = computed(() => {
     const e = this.estado();
-    const acciones = this.acciones();
+    const acciones = this.accionesVista();
     return (e?.unidades ?? [])
       .filter((u) => u.miniaturas_vivas > 0)
       .map((u) => {
@@ -179,8 +214,8 @@ export class Batalla implements OnInit {
           y,
           etiqueta: u.id.split('-')[1],
           vida: (u.miniaturas_vivas - 1 + u.herida_actual / u.heridas) / u.miniaturas,
-          disparable: !!acciones?.disparar.includes(u.id),
-          atacable: !!acciones?.combatir.includes(u.id),
+          disparable: ordenSobre(acciones, u.id) === 'disparar',
+          atacable: ['combatir', 'cargar', 'granada'].includes(ordenSobre(acciones, u.id) ?? ''),
           gastada: e!.bando_activo === u.bando && u.ha_atacado,
         };
       });
@@ -210,7 +245,7 @@ export class Batalla implements OnInit {
   /** Every unit on the table, by side, to find and pick them by name. */
   protected readonly tropas = computed(() => {
     const e = this.estado();
-    const acciones = this.acciones();
+    const acciones = this.accionesVista();
     return this.fuerzas().map((f) => ({
       bando: f.bando,
       nombre: f.nombre,
@@ -221,11 +256,8 @@ export class Batalla implements OnInit {
           numero: numeroUnidad(u.id),
           vida: vidaRestante(u),
           gastada: e!.bando_activo === u.bando && u.ha_atacado,
-          accion: acciones?.combatir.includes(u.id)
-            ? 'Combatir'
-            : acciones?.disparar.includes(u.id)
-              ? 'Disparar'
-              : '',
+          accion: ETIQUETA_ORDEN[ordenSobre(acciones, u.id)!] ?? '',
+          marcas: marcas(u),
         })),
     }));
   });
@@ -242,7 +274,11 @@ export class Batalla implements OnInit {
     }
     const hasta = r?.fotogramas[this.paso()].secuencia ?? Infinity;
     const eventos = (r?.eventos ?? b.eventos).filter((e) => e.secuencia <= hasta);
-    return eventos.reverse().map((e) => ({ id: e.secuencia, texto: textoEvento(e, b.estado) }));
+    return eventos.reverse().map((e) => ({
+      id: e.secuencia,
+      texto: textoEvento(e, b.estado),
+      tirada: tiradaDe(e, this.nombre),
+    }));
   });
 
   protected readonly fuerzas = computed(() =>
@@ -258,6 +294,7 @@ export class Batalla implements OnInit {
         presente: this.presentes().includes(bando),
         faccion: datos?.faccion ?? '',
         puntos: e?.puntos[bando - 1] ?? 0,
+        mando: b?.estado.puntos_mando?.[bando - 1] ?? null,
         unidades: vivas.length,
       };
     }),
@@ -338,6 +375,7 @@ export class Batalla implements OnInit {
       document.removeEventListener('fullscreenchange', alCambiarPantalla);
       clearTimeout(this.temporizadorAnuncio);
       clearTimeout(this.temporizador);
+      clearTimeout(this.temporizadorTirada);
       clearInterval(this.reloj);
     });
   }
@@ -433,6 +471,9 @@ export class Batalla implements OnInit {
     if (evento?.tipo === 'ataque') {
       this.destellar([evento]);
     }
+    if (evento) {
+      this.mostrarDados([evento], false);
+    }
   }
 
   protected cambiarVista(): void {
@@ -475,12 +516,17 @@ export class Batalla implements OnInit {
     if (this.repeticion()) {
       return;
     }
-    const acciones = this.acciones();
     const elegida = this.seleccion();
-    if (elegida && acciones?.combatir.includes(u.id)) {
-      this.enviar({ tipo: 'combatir', unidad: elegida, objetivo: u.id });
-    } else if (elegida && acciones?.disparar.includes(u.id)) {
-      this.enviar({ tipo: 'disparar', unidad: elegida, objetivo: u.id });
+    const orden = elegida ? ordenSobre(this.accionesVista(), u.id) : null;
+    if (elegida && orden === 'cargar') {
+      this.enviar({
+        tipo: 'cargar',
+        unidad: elegida,
+        objetivo: u.id,
+        repetir: this.repetirConPm(),
+      });
+    } else if (elegida && orden) {
+      this.enviar({ tipo: orden, unidad: elegida, objetivo: u.id });
     } else {
       this.elegir(u);
     }
@@ -491,6 +537,36 @@ export class Batalla implements OnInit {
     if (elegida && alcanzable) {
       this.enviar({ tipo: 'mover', unidad: elegida, destino: casilla });
     }
+  }
+
+  protected cambiarModo(modo: Modo): void {
+    this.modo.update((actual) => (actual === modo ? 'normal' : modo));
+  }
+
+  protected avanzar(): void {
+    const elegida = this.seleccion();
+    if (elegida) {
+      this.enviar({ tipo: 'avanzar', unidad: elegida, repetir: this.repetirConPm() });
+    }
+  }
+
+  protected usarEstratagema(nombre: Estratagema): void {
+    const elegida = this.seleccion();
+    if (elegida) {
+      this.enviar({ tipo: 'estratagema', unidad: elegida, nombre });
+    }
+  }
+
+  protected verDados(tirada: Tirada | null): void {
+    if (tirada) {
+      clearTimeout(this.temporizadorTirada);
+      this.tirada.set(tirada);
+    }
+  }
+
+  protected cerrarDados(): void {
+    clearTimeout(this.temporizadorTirada);
+    this.tirada.set(null);
   }
 
   protected terminarTurno(): void {
@@ -524,7 +600,36 @@ export class Batalla implements OnInit {
     this.temporizador = setTimeout(() => this.ataques.set([]), 700);
   }
 
+  private readonly nombre = (id: string) =>
+    this.batalla()?.estado.unidades.find((u) => u.id === id)?.nombre ?? id;
+
+  /** Put the dice of new events in the tray (all of one action together) for a few seconds. */
+  private mostrarDados(eventos: Evento[], sonar = true): void {
+    const tiradas = eventos.flatMap((e) => tiradaDe(e, this.nombre) ?? []);
+    if (!tiradas.length) {
+      return;
+    }
+    const tirada =
+      tiradas.length === 1
+        ? tiradas[0]
+        : {
+            titulo: tiradas[0].titulo,
+            grupos: tiradas.flatMap((t, i) =>
+              t.grupos.map((g) => ({ ...g, titulo: i ? `${t.titulo} · ${g.titulo}` : g.titulo })),
+            ),
+          };
+    clearTimeout(this.temporizadorTirada);
+    this.tirada.set(tirada);
+    this.temporizadorTirada = setTimeout(() => this.tirada.set(null), 9000);
+    if (sonar) {
+      this.sonido.reproducir('dados');
+    }
+  }
+
   private elegir(u: UnidadBatalla): void {
+    if (u.id !== this.seleccion()) {
+      this.modo.set('normal');
+    }
     this.seleccion.set(u.id);
     // The server sends what every unit of the side in play can do: picking one is instant
     const b = this.batalla();
@@ -559,6 +664,8 @@ export class Batalla implements OnInit {
         cuerpo_a_cuerpo: accion.tipo === 'combatir',
       };
       this.destellar([this.ataqueAdelantado]);
+      this.acciones.set(null);
+    } else if (accion.tipo !== 'terminar_turno' && accion.tipo !== 'rendirse') {
       this.acciones.set(null);
     }
   }
@@ -601,7 +708,18 @@ export class Batalla implements OnInit {
     if (nuevos.length) {
       this.destellar(nuevos);
     }
-    if (b.eventos.some((e) => e.tipo === 'ataque' && e.secuencia > vista && e.destruida)) {
+    const recientes = b.eventos.filter((e) => e.secuencia > vista);
+    // The opening read shows no old dice; later ones show what was just rolled
+    if (this.batalla()) {
+      this.mostrarDados(recientes.filter((e) => e.tipo !== 'fin_turno'));
+    }
+    if (recientes.some((e) => e.tipo === 'carga' && e.exito)) {
+      this.sonido.reproducir('carga');
+    }
+    if (recientes.some((e) => e.tipo === 'estratagema')) {
+      this.sonido.reproducir('estratagema');
+    }
+    if (recientes.some((e) => (e.tipo === 'ataque' || e.tipo === 'granada') && e.destruida)) {
       setTimeout(() => this.sonido.reproducir('destruida'), 250);
     }
     const acaba = this.batalla()?.estado.estado === 'en_juego' && b.estado.estado === 'finalizada';
@@ -628,6 +746,15 @@ function leerVista(): boolean {
   } catch {
     return true;
   }
+}
+
+/** Rules 2 states worth a tag in the forces list. */
+function marcas(u: UnidadBatalla): string[] {
+  return [
+    u.acobardada ? 'Desmoralizada' : '',
+    u.en_guardia ? 'En guardia' : '',
+    u.cuerpo_a_tierra ? 'Cuerpo a tierra' : '',
+  ].filter(Boolean);
 }
 
 function clave(c: Casilla): string {

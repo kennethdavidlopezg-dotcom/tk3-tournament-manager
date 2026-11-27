@@ -1,0 +1,44 @@
+<section class="bandeja" role="status" aria-label="Tirada de dados">
+  <header>
+    <h2>{{ tirada().titulo }}</h2>
+    <button
+      type="button"
+      class="cerrar"
+      (click)="cerrar.emit()"
+      aria-label="Cerrar la bandeja de dados"
+    >
+      ×
+    </button>
+  </header>
+  @for (g of tirada().grupos; track $index; let gi = $index) {
+    <div class="grupo">
+      <h3>{{ g.titulo }}</h3>
+      @for (f of g.filas; track $index; let fi = $index) {
+        <div class="fila">
+          <span class="paso"
+            >{{ f.etiqueta }} <small>{{ f.umbral }}</small></span
+          >
+          <span class="dados" [attr.aria-label]="f.dados.length + ' dados'">
+            @for (d of f.dados; track $index; let di = $index) {
+              <i
+                class="dado"
+                [class]="d.resultado"
+                [style.animation-delay]="retraso(gi + fi, di, f.dados.length)"
+                [attr.data-valor]="d.valor"
+                >{{ d.valor }}</i
+              >
+            }
+          </span>
+          <span class="resumen">{{ f.resumen }}</span>
+        </div>
+      }
+      @if (g.efectos.length) {
+        <ul class="efectos">
+          @for (e of g.efectos; track $index) {
+            <li>{{ e }}</li>
+          }
+        </ul>
+      }
+    </div>
+  }
+</section>

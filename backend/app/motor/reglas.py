@@ -734,6 +734,7 @@ def _resolver_v2(
             "modificador_impactar": modificador,
             "herir": dados_herir,
             "necesaria_herir": necesaria_herir,
+            "modificador_herir": mod_herir,
             "critico_herir": critico_herir,
             "salvar": dados_salvar,
             "necesaria_salvar": necesaria_salvar,
