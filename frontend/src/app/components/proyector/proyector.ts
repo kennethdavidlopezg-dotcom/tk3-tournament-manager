@@ -14,10 +14,12 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {
   MAX_FIGURAS,
   TipoFigura,
-  escalaFigura,
+  escalaModelo,
+  esGrande,
   formacion,
   tipoFigura,
 } from '../tablero-3d/holograma';
+import { crearModelos } from '../tablero-3d/modelos';
 
 /** One unit of an army as the projector draws it. */
 export interface UnidadProyectada {
@@ -120,17 +122,7 @@ export class Proyector {
 
   private readonly lienzo = viewChild.required<ElementRef<HTMLDivElement>>('lienzo');
   private readonly tiempo = { value: 0 };
-  private readonly geo = {
-    cuerpo: new THREE.CapsuleGeometry(0.065, 0.15, 4, 10),
-    cabeza: new THREE.SphereGeometry(0.055, 12, 8),
-    arma: new THREE.BoxGeometry(0.03, 0.035, 0.2),
-    hombrera: new THREE.SphereGeometry(0.04, 8, 6),
-    asta: new THREE.CylinderGeometry(0.01, 0.01, 0.62, 6),
-    estandarte: new THREE.PlaneGeometry(0.15, 0.13),
-    casco: new THREE.BoxGeometry(0.8, 0.28, 1.05),
-    torreta: new THREE.CylinderGeometry(0.22, 0.28, 0.2, 8),
-    canon: new THREE.BoxGeometry(0.07, 0.07, 0.55),
-  };
+  private readonly modelos = crearModelos();
   private readonly bordes = new Map<THREE.BufferGeometry, THREE.EdgesGeometry>();
 
   private renderer?: THREE.WebGLRenderer;
@@ -296,7 +288,7 @@ export class Proyector {
       const tipo = tipoFigura(u);
       const n = Math.min(u.miniaturas, MAX_FIGURAS);
       const cluster = new THREE.Group();
-      formacion(n, tipo === 'vehiculo' ? 0.32 : 0.45).forEach(([fx, fz]) => {
+      formacion(n, esGrande(tipo) ? 0.32 : 0.45).forEach(([fx, fz]) => {
         const f = this.figura(tipo, u.heridas, mat, lin, n);
         f.position.set(fx, 0, fz);
         cluster.add(f);
@@ -341,36 +333,15 @@ export class Proyector {
     material: THREE.Material,
     aristas: THREE.LineBasicMaterial,
     enFormacion: number,
-  ): THREE.Group {
-    const g = new THREE.Group();
-    const pieza = (geo: THREE.BufferGeometry, x: number, y: number, z: number) => {
-      const m = new THREE.Mesh(geo, material);
-      m.position.set(x, y, z);
-      m.add(new THREE.LineSegments(this.bordesDe(geo), aristas));
-      g.add(m);
-      return m;
-    };
-    if (tipo === 'vehiculo') {
-      pieza(this.geo.casco, 0, 0.2, 0);
-      pieza(this.geo.torreta, 0, 0.44, -0.05);
-      pieza(this.geo.canon, 0, 0.46, 0.3);
-      g.scale.setScalar(heridas >= 16 ? 0.7 : 0.6);
-      return g;
-    }
-    pieza(this.geo.cuerpo, 0, 0.16, 0);
-    pieza(this.geo.cabeza, 0, 0.36, 0);
-    pieza(this.geo.hombrera, 0.075, 0.27, 0);
-    pieza(this.geo.hombrera, -0.075, 0.27, 0);
-    pieza(this.geo.arma, 0.08, 0.22, 0.07);
-    if (tipo === 'personaje') {
-      pieza(this.geo.asta, -0.11, 0.38, -0.04);
-      const bandera = pieza(this.geo.estandarte, -0.11, 0.6, 0.035);
-      bandera.rotation.y = Math.PI / 2;
-      g.scale.setScalar(2.1);
-    } else {
-      g.scale.setScalar(1.35 * escalaFigura(heridas) * (enFormacion > 6 ? 0.85 : 1));
-    }
-    return g;
+  ): THREE.Mesh {
+    const geo = this.modelos[tipo];
+    const m = new THREE.Mesh(geo, material);
+    m.add(new THREE.LineSegments(this.bordesDe(geo), aristas));
+    // The army preview packs units tighter: big models stay small
+    m.scale.setScalar(
+      esGrande(tipo) ? (heridas >= 16 ? 0.7 : 0.6) : escalaModelo(tipo, heridas, enFormacion),
+    );
+    return m;
   }
 
   private holograma(color: number, opacidad: number, realce: number): THREE.ShaderMaterial {
@@ -415,7 +386,7 @@ export class Proyector {
     cancelAnimationFrame(this.cuadro);
     this.controles?.dispose();
     this.materiales.forEach((m) => m.dispose());
-    Object.values(this.geo).forEach((g) => g.dispose());
+    Object.values(this.modelos).forEach((g) => g.dispose());
     this.bordes.forEach((b) => b.dispose());
     this.plinto?.traverse((o) => {
       if (o instanceof THREE.Mesh) {
