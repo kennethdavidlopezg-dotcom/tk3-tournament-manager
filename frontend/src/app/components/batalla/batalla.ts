@@ -31,7 +31,7 @@ import { SonidoService } from '../../services/sonido.service';
 import { ComoSeJuega } from '../como-se-juega/como-se-juega';
 import { Ataque, Tablero3d } from '../tablero-3d/tablero-3d';
 import { ETIQUETA_ORDEN, numeroUnidad, ordenSobre, vidaRestante } from '../tablero-3d/holograma';
-import { BandejaDados, Tirada, tiradaDe } from './bandeja-dados';
+import { BandejaDados, Tirada, duracionTirada, tiradaDe } from './bandeja-dados';
 import { ESTRATAGEMAS, MOTIVOS, centro, puntosHex, textoEvento } from './batalla-texto';
 
 /** What touching an enemy does: the usual order, or a charge or grenade picked with a button. */
@@ -90,6 +90,10 @@ export class Batalla implements OnInit {
   protected readonly repetirConPm = signal(true);
   /** Dice of the latest roll, shown for a while in the tray. */
   protected readonly tirada = signal<Tirada | null>(null);
+  protected readonly tiradas = computed(() => {
+    const t = this.tirada();
+    return t ? [t] : [];
+  });
   private temporizadorTirada?: ReturnType<typeof setTimeout>;
   protected readonly estratagemas = ESTRATAGEMAS;
   protected readonly etiquetaOrden = ETIQUETA_ORDEN;
@@ -557,16 +561,14 @@ export class Batalla implements OnInit {
     }
   }
 
+  /** Show a roll for a while; it fades and goes by itself. */
   protected verDados(tirada: Tirada | null): void {
     if (tirada) {
       clearTimeout(this.temporizadorTirada);
-      this.tirada.set(tirada);
+      // A fresh object restarts the strip even when the same roll is shown again
+      this.tirada.set({ ...tirada });
+      this.temporizadorTirada = setTimeout(() => this.tirada.set(null), duracionTirada(tirada));
     }
-  }
-
-  protected cerrarDados(): void {
-    clearTimeout(this.temporizadorTirada);
-    this.tirada.set(null);
   }
 
   protected terminarTurno(): void {
@@ -618,9 +620,7 @@ export class Batalla implements OnInit {
               t.grupos.map((g) => ({ ...g, titulo: i ? `${t.titulo} · ${g.titulo}` : g.titulo })),
             ),
           };
-    clearTimeout(this.temporizadorTirada);
-    this.tirada.set(tirada);
-    this.temporizadorTirada = setTimeout(() => this.tirada.set(null), 9000);
+    this.verDados(tirada);
     if (sonar) {
       this.sonido.reproducir('dados');
     }
