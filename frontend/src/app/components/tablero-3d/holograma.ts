@@ -135,6 +135,11 @@ export function ordenSobre(acciones: AccionesDisponibles | null, id: string): Or
   return ordenes.find((o) => (acciones[o] ?? []).includes(id)) ?? null;
 }
 
+/** The part of a "why not" before the colon, for small labels ("Sin línea de visión"). */
+export function motivoCorto(motivo: string): string {
+  return motivo.split(':')[0];
+}
+
 /** Remaining health of the whole unit, 0 to 1. */
 export function vidaRestante(u: UnidadBatalla): number {
   if (!u.miniaturas_vivas) {

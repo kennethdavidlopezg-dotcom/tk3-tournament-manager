@@ -4,7 +4,12 @@ The server owns the state: clients send actions, `aplicar` validates them, rolls
 returns the new state plus the events to persist. Nothing here touches FastAPI or the database.
 
 Rules version 2 adds advancing, 2D6 charges, fighting back, weapon abilities, battle-shock, command
-points and stratagems. Battles started under version 1 keep playing (and replaying) by its rules.
+points and stratagems; version 3, ruins and big models blocking line of sight. Battles keep playing
+(and replaying) by the version they started with.
+
+The player's throw: an action may carry `lanzamiento`, entropy from the dice gesture. It is mixed
+with the battle seed (kept from the players while the battle is on), so the roll depends on the
+throw yet nobody can work it out in advance. Events keep it, so replays roll the same dice.
 """
 
 import copy
@@ -13,7 +18,7 @@ import random
 from app.motor import hexes
 from app.motor.perfiles import ARMA_BASICA, tirar
 
-VERSION_REGLAS = 2
+VERSION_REGLAS = 3
 RONDAS = 5
 PUNTOS_POR_OBJETIVO = 5
 MAX_PUNTOS_TURNO = 15
@@ -28,6 +33,10 @@ CUERPO_A_TIERRA = "cuerpo_a_tierra"
 GRANADA = "granada"
 REPETICION = "repeticion"
 ESTRATAGEMAS = (FUEGO_DEFENSIVO, CUERPO_A_TIERRA)
+# Models tall enough to see (and be seen) over ruins and other big models
+ALTAS = {"towering", "aircraft", "titanic"}
+# Models big enough to block the line of sight of others
+TAPAN = {"vehicle", "monster"}
 
 # Per-turn flags of a unit, cleared when a turn ends
 _TURNO = {
@@ -104,6 +113,7 @@ def acciones_disponibles(estado: dict, unidad_id: str) -> dict:
         "combatir": [],
         "cargar": [],
         "granada": [],
+        "sin_disparo": {},
         "avanzar": False,
         "estratagemas": [],
         "repetir": False,
@@ -126,13 +136,16 @@ def acciones_disponibles(estado: dict, unidad_id: str) -> dict:
     usadas = estado["estratagemas_turno"]
     acobardada = unidad.get("acobardada", False)
     puede_usar = lambda nombre: mando >= 1 and nombre not in usadas and not acobardada  # noqa: E731
+    no_dispara = unidad["ha_disparado"] or unidad["retirada"] or not any(a["tipo"] == "distancia" for a in unidad["armas"])
     return {
         "mover": _destinos(estado, unidad) if _puede_mover(unidad) else [],
         "avanzar": _puede_mover(unidad) and not trabada and not unidad["avance"],
-        "disparar": (
-            []
-            if unidad["ha_disparado"] or unidad["retirada"]
-            else [e["id"] for e in enemigas if _armas_disparo(estado, unidad, e)]
+        "disparar": [] if no_dispara else [e["id"] for e in enemigas if _armas_disparo(estado, unidad, e)],
+        # Why each other enemy cannot be shot, for the board to tell the player
+        "sin_disparo": (
+            {}
+            if no_dispara
+            else {e["id"]: m for e in enemigas if (m := _disparo(estado, unidad, e)[1])}
         ),
         "cargar": (
             []
@@ -145,7 +158,7 @@ def acciones_disponibles(estado: dict, unidad_id: str) -> dict:
                 e["id"]
                 for e in enemigas
                 if hexes.distancia(unidad["posicion"], e["posicion"]) <= ALCANCE_GRANADA
-                and linea_de_vision(estado, unidad["posicion"], e["posicion"])
+                and _ve(estado, unidad, e)
             ]
             if puede_usar(GRANADA)
             and "grenades" in unidad.get("palabras_clave", [])
@@ -193,7 +206,16 @@ def aplicar(estado: dict, bando: int, accion: dict) -> tuple[dict, list[dict]]:
         acciones.update(avanzar=_avanzar, cargar=_cargar, granada=_granada, estratagema=_estratagema)
     if tipo not in acciones:
         raise AccionInvalida("Acción desconocida")
-    acciones[tipo](nuevo, eventos, bando, accion)
+    lanzamiento = accion.get("lanzamiento")
+    if lanzamiento:
+        nuevo["_lanzamiento"] = str(lanzamiento)
+    try:
+        acciones[tipo](nuevo, eventos, bando, accion)
+    finally:
+        nuevo.pop("_lanzamiento", None)
+    if lanzamiento:
+        for e in eventos:
+            e["lanzamiento"] = str(lanzamiento)
     return nuevo, eventos
 
 
@@ -262,10 +284,39 @@ def desempate(estado: dict) -> int:
     return random.Random(f"desempate:{estado['semilla']}").choice((1, 2))
 
 
-def linea_de_vision(estado: dict, desde, hasta) -> bool:
-    """No wall between both hexes (units and ruins do not block it)."""
+def linea_de_vision(estado: dict, desde, hasta, alto: bool = False) -> bool:
+    """Nothing blocks the line between both hexes (see `_obstaculo`)."""
+    return _obstaculo(estado, desde, hasta, alto) is None
+
+
+def _obstaculo(estado: dict, desde, hasta, alto: bool = False) -> str | None:
+    """What blocks the line between the centres of two hexes, or None.
+
+    Walls always block. Rules 3: ruins and big models (vehicles, monsters) in between block too,
+    unless the shooter or the target is tall enough to see over them (`alto`). The hexes at both
+    ends never block: a unit in ruins sees out and can be seen, with cover.
+    """
     terreno = estado["tablero"]["terreno"]
-    return all(terreno.get(hexes.clave(h)) != hexes.MURO for h in hexes.linea(desde, hasta)[1:-1])
+    v3 = estado.get("version_reglas", 1) >= 3
+    grandes = {} if not v3 or alto else {hexes.clave(u["posicion"]): u for u in _vivas(estado) if TAPAN & set(u.get("palabras_clave", []))}
+    for h in hexes.linea(desde, hasta)[1:-1]:
+        k = hexes.clave(h)
+        if terreno.get(k) == hexes.MURO:
+            return "un muro"
+        if v3 and not alto and terreno.get(k) == hexes.RUINAS:
+            return "unas ruinas"
+        if k in grandes:
+            return grandes[k]["nombre"]
+    return None
+
+
+def _alta(unidad: dict) -> bool:
+    return bool(ALTAS & set(unidad.get("palabras_clave", [])))
+
+
+def _ve(estado: dict, unidad: dict, objetivo: dict) -> bool:
+    """Line of sight between two units, tall ones seeing over ruins and big models."""
+    return linea_de_vision(estado, unidad["posicion"], objetivo["posicion"], _alta(unidad) or _alta(objetivo))
 
 
 def tirada_herir(fuerza: int, resistencia: int) -> int:
@@ -381,7 +432,7 @@ def _cargar(estado: dict, eventos: list[dict], bando: int, accion: dict) -> None
             for a in objetivo["armas"]
             if a["tipo"] == "distancia"
             and a["alcance"] >= distancia
-            and (linea_de_vision(estado, objetivo["posicion"], unidad["posicion"]) or a.get("claves", {}).get("fuego_indirecto"))
+            and (_ve(estado, objetivo, unidad) or a.get("claves", {}).get("fuego_indirecto"))
         ]
         if armas:
             _ataque(
@@ -631,7 +682,7 @@ def _resolver_v2(
 
     # Hit: a 6 is a critical hit, a 1 always misses; modifiers never go beyond ±1
     automatico = (arma["habilidad"] is None or claves.get("torrente")) and not solo_seis
-    sin_vision = arma["tipo"] == "distancia" and not linea_de_vision(estado, atacante["posicion"], objetivo["posicion"])
+    sin_vision = arma["tipo"] == "distancia" and not _ve(estado, atacante, objetivo)
     modificador = 0
     if arma["tipo"] == "distancia" and not solo_seis:
         if claves.get("pesada") and not atacante["ha_movido"]:
@@ -779,8 +830,11 @@ def _v2(estado: dict) -> bool:
 
 
 def _dados(estado: dict) -> random.Random:
-    """The dice of the next action: seeded by the battle and its sequence, so replays match."""
-    return random.Random(f"{estado['semilla']}:{estado['secuencia'] + 1}")
+    """The dice of the next roll: seeded by the battle, its sequence and the player's throw, so
+    replays match."""
+    lanzamiento = estado.get("_lanzamiento")
+    semilla = f"{estado['semilla']}:{estado['secuencia'] + 1}"
+    return random.Random(f"{semilla}:{lanzamiento}" if lanzamiento else semilla)
 
 
 def _gastar(estado: dict, bando: int, nombre: str, obligatorio: bool = True) -> bool:
@@ -814,10 +868,17 @@ def _armas_cuerpo(unidad: dict) -> list[dict]:
 
 def _accion_de(evento: dict) -> tuple[int, dict] | None:
     """The action that produced an event, to replay it: (side, action)."""
+    accion = _accion_sin_lanzamiento(evento)
+    if accion and evento.get("lanzamiento"):
+        accion[1]["lanzamiento"] = evento["lanzamiento"]
+    return accion
+
+
+def _accion_sin_lanzamiento(evento: dict) -> tuple[int, dict] | None:
     tipo, bando = evento["tipo"], evento["bando"]
     if "por" in evento:
         # Defensive fire comes before the charge that triggered it
-        return evento["por"]["bando"], evento["por"]["accion"]
+        return evento["por"]["bando"], dict(evento["por"]["accion"])
     if tipo == "movimiento":
         return bando, {"tipo": "mover", "unidad": evento["unidad"], "destino": evento["hasta"]}
     if tipo == "ataque":
@@ -902,28 +963,48 @@ def _vivas(estado: dict, bando: int | None = None) -> list[dict]:
 
 
 def _armas_disparo(estado: dict, unidad: dict, objetivo: dict) -> list[dict]:
-    """Ranged weapons that can shoot at `objetivo` now.
+    """Ranged weapons that can shoot at `objetivo` now."""
+    return _disparo(estado, unidad, objetivo)[0]
 
-    Rules 2: after advancing only Assault weapons fire; in melee only Pistols do, at the unit in
-    contact (vehicles and monsters fire everything at it); Indirect Fire needs no line of sight.
+
+def _disparo(estado: dict, unidad: dict, objetivo: dict) -> tuple[list[dict], str | None]:
+    """(weapons that can shoot at `objetivo` now, why none can).
+
+    Each weapon checks its own range. Rules 2: after advancing only Assault weapons fire; in melee
+    only Pistols do, at the unit in contact (vehicles and monsters fire everything at it); Indirect
+    Fire needs no line of sight.
     """
     distancia = hexes.distancia(unidad["posicion"], objetivo["posicion"])
-    vision = linea_de_vision(estado, unidad["posicion"], objetivo["posicion"])
-    armas = [a for a in unidad["armas"] if a["tipo"] == "distancia" and a["alcance"] >= distancia]
+    obstaculo = _obstaculo(estado, unidad["posicion"], objetivo["posicion"], _alta(unidad) or _alta(objetivo))
+    distancia_armas = [a for a in unidad["armas"] if a["tipo"] == "distancia"]
+    if not distancia_armas:
+        return [], "Sin armas a distancia"
+    armas = [a for a in distancia_armas if a["alcance"] >= distancia]
+    if not armas:
+        alcance = max(a["alcance"] for a in distancia_armas)
+        return [], f"Fuera de alcance: está a {distancia} casillas y sus armas llegan a {alcance}"
     if not _v2(estado):
-        return armas if vision else []
+        return (armas, None) if obstaculo is None else ([], f"Sin línea de visión: lo tapa {obstaculo}")
     trabada = any(hexes.distancia(unidad["posicion"], e["posicion"]) == 1 for e in _vivas(estado, 3 - unidad["bando"]))
     claves = lambda a: a.get("claves") or {}  # noqa: E731
     if trabada:
         if distancia != 1:
-            return []
-        grande = {"vehicle", "monster"} & set(unidad.get("palabras_clave", []))
+            return [], "Trabada en combate: solo puede disparar a la unidad pegada a ella"
+        grande = TAPAN & set(unidad.get("palabras_clave", []))
         armas = armas if grande else [a for a in armas if claves(a).get("pistola")]
+        if not armas:
+            return [], "Trabada en combate: solo disparan las pistolas"
     elif distancia == 1:
-        return []
+        return [], "Demasiado cerca: carga o combate"
     if unidad["avance"]:
         armas = [a for a in armas if claves(a).get("asalto")]
-    return [a for a in armas if vision or claves(a).get("fuego_indirecto")]
+        if not armas:
+            return [], "Ha avanzado: solo disparan las armas de Asalto"
+    if obstaculo is not None:
+        armas = [a for a in armas if claves(a).get("fuego_indirecto")]
+        if not armas:
+            return [], f"Sin línea de visión: lo tapa {obstaculo}"
+    return armas, None
 
 
 def _destinos(estado: dict, unidad: dict) -> list[list[int]]:

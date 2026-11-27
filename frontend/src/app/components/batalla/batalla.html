@@ -233,6 +233,10 @@
                 <span class="nombre">{{ t.unidad.nombre }}</span>
                 @if (t.accion) {
                   <span class="accion">{{ t.accion }}</span>
+                } @else if (t.bloqueo) {
+                  <span class="accion bloqueada" [title]="t.bloqueo">{{
+                    motivoCorto(t.bloqueo)
+                  }}</span>
                 }
                 @for (m of t.marcas; track m) {
                   <span class="marca">{{ m }}</span>
@@ -362,6 +366,18 @@
       </section>
     }
 
+    @if (lanzando(); as l) {
+      <app-cubilete
+        class="hud-cubilete"
+        [orden]="l.titulo"
+        [previstos]="l.previstos"
+        [etapas]="etapas()"
+        (lanzar)="lanzarDados($event)"
+        (cancelar)="cancelarTirada()"
+        (terminado)="tiradaTerminada()"
+      />
+    }
+
     <!-- Tracked by the roll itself: each new roll restarts the strip and its fade -->
     @for (t of tiradas(); track t) {
       <app-bandeja-dados class="hud-dados" [tirada]="t" />
@@ -410,6 +426,9 @@
         </div>
       } @else {
         <p class="pista" aria-live="polite">
+          @if (bloqueo(); as b) {
+            <span class="bloqueo">{{ b }}</span>
+          }
           @if (seleccionada() && accionesVista(); as a) {
             @if (modo() === 'cargar') {
               Toca el enemigo contra el que cargar.

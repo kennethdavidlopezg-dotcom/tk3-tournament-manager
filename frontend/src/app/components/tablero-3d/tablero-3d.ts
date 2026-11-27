@@ -24,6 +24,7 @@ import {
   formacion,
   mundo,
   numeroUnidad,
+  motivoCorto,
   ordenSobre,
   tipoFigura,
   vidaRestante,
@@ -818,13 +819,20 @@ export class Tablero3d {
         ? `${u.miniaturas_vivas}/${u.miniaturas} miniaturas · ${u.herida_actual}/${u.heridas} H`
         : `${u.herida_actual}/${u.heridas} heridas`;
     const orden = ordenSobre(acciones, u.id);
-    e.querySelector('.et-accion')!.textContent = orden ? ETIQUETA_ORDEN[orden] : '';
+    // An enemy the chosen unit cannot shoot says why: out of range, nothing in sight...
+    const motivo = orden ? null : (acciones?.sin_disparo?.[u.id] ?? null);
+    e.querySelector('.et-accion')!.textContent = orden
+      ? ETIQUETA_ORDEN[orden]
+      : motivo
+        ? motivoCorto(motivo)
+        : '';
+    e.classList.toggle('bloqueada', !!motivo);
     (e.querySelector('.et-vida span') as HTMLElement).style.width = `${vidaRestante(u) * 100}%`;
     e.classList.toggle('elegida', v.elegida);
     e.classList.toggle('objetivo', v.objetivo);
     e.classList.toggle('gastada', v.gastada);
     e.classList.toggle('resaltada', resaltada === u.id || this.hover === u.id);
-    e.title = u.nombre;
+    e.title = motivo ? `${u.nombre}: ${motivo}` : u.nombre;
   }
 
   private pintarCasillas(): void {

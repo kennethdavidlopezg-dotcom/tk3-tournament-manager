@@ -23,6 +23,9 @@ class AccionInput(BaseModel):
     objetivo: Optional[str] = Field(None, max_length=16)
     nombre: Optional[Literal["fuego_defensivo", "cuerpo_a_tierra"]] = Field(None, description="Estratagema a usar")
     repetir: Optional[bool] = Field(None, description="Gastar 1 PM en repetir una carga o avance fallidos")
+    lanzamiento: Optional[str] = Field(
+        None, max_length=64, pattern=r"^[A-Za-z0-9_-]+$", description="Entropía del gesto con el que el jugador lanza los dados"
+    )
 
 
 class Bando(BaseModel):
@@ -67,6 +70,7 @@ class AccionesDisponibles(BaseModel):
     combatir: list[str]
     cargar: list[str] = []
     granada: list[str] = []
+    sin_disparo: dict[str, str] = Field({}, description="Por qué no puede disparar a cada otro enemigo")
     avanzar: bool = False
     estratagemas: list[str] = []
     repetir: bool = False
